@@ -159,21 +159,23 @@ done
 # R8 shrink OPT-IN ONLY (TV_R8=1) until stage-4 device proof. TV_R8=0
 # builds the old unshrunk APK with d8.
 if [ "${TV_R8:-0}" = "1" ]; then
-  R8BIN="${TV_R8_BIN:-$D8BT/r8}"
-  if [ ! -x "$R8BIN" ] && [ ! -f "$R8BIN" ]; then
-    echo "R8 FAIL: $R8BIN not found (needs build-tools 31+)."
-    echo "  set TV_R8_BIN or build unshrunk with TV_R8=0"
-    exit 1
-  fi
+  # build-tools ships no r8 launcher; R8 lives inside lib/d8.jar.
+  if [ -n "${TV_R8_BIN:-}" ]; then R8CMD=("$TV_R8_BIN")
+  elif [ -f "$D8BT/r8" ]; then R8CMD=("$D8BT/r8")
+  elif [ -f "$D8BT/lib/d8.jar" ]; then R8CMD=("$JH/bin/java" -cp "$D8BT/lib/d8.jar" com.android.tools.r8.R8)
+  else echo "R8 FAIL: no r8 launcher or lib/d8.jar under $D8BT"; exit 1; fi
   phase r8_start
-  echo "R8: shrink-only via $R8BIN"
-  "$R8BIN" --release --min-api 24 \
+  echo "R8: shrink-only via ${R8CMD[*]}"
+  echo "-printusage $OUT/r8-usage.txt" > "$OUT/r8-print.pro"
+  "${R8CMD[@]}" --release --min-api 24 \
     --lib "$AJAR" \
     --output "$OUT/dex" \
     --pg-conf "$ROOT/app/proguard-rules.pro" \
     --pg-conf "$ROOT/app/r8-manual.pro" \
+    --pg-conf "$OUT/r8-print.pro" \
     "$OUT/classes.jar" $JARS
   phase r8_end
+  echo "R8 usage report: $OUT/r8-usage.txt ($(wc -l < "$OUT/r8-usage.txt" 2>/dev/null || echo 0) lines)"
 else
   echo "R8: disabled (TV_R8=0) -> d8, unshrunk APK"
   "$D8BT/d8" --min-api 24 --lib "$AJAR" --output "$OUT/dex" "$OUT/classes.jar" $JARS

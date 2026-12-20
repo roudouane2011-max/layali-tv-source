@@ -162,11 +162,13 @@ if [ "${TV_R8:-0}" = "1" ]; then
   fi
   phase r8_start
   echo "R8: shrink-only via $R8BIN"
+  echo "-printusage $(cygpath -w "$OUT/r8-usage.txt")" > "$OUT/r8-print.pro"
   "$R8BIN" --release --min-api 24 \
     --lib "$(cygpath -w "$AJAR")" \
     --output "$(cygpath -w "$OUT/dex")" \
     --pg-conf "$(cygpath -w "$ROOT/app/proguard-rules.pro")" \
     --pg-conf "$(cygpath -w "$ROOT/app/r8-manual.pro")" \
+    --pg-conf "$(cygpath -w "$OUT/r8-print.pro")" \
     "$(cygpath -w "$OUT/classes.jar")" $WJARS
   phase r8_end
 else
