@@ -30,8 +30,10 @@ public final class Telemetry {
 
     private Telemetry() {}
 
+    /** OFF unless the user said yes (was opt-out; that is not consent
+     *  under GDPR for the EU users this app reaches). */
     public static boolean enabled() {
-        return Store.settingInt("telemetry", 1) == 1;
+        return Store.settingInt("telemetry", 0) == 1;
     }
 
     public static long lastSentMs() {
@@ -39,7 +41,8 @@ public final class Telemetry {
         catch (Exception e) { return 0; }
     }
 
-    /** First-launch notice, once. Returns true when shown. */
+    /** First-launch consent question, once. Returns true when shown.
+     *  Nothing is sent until the user answers "allow". */
     public static boolean maybeShowNotice(final Activity a) {
         if (!Store.accountPref("telemetry_notice_seen").isEmpty()) return false;
         Store.putAccountPref("telemetry_notice_seen", "1");
@@ -47,7 +50,8 @@ public final class Telemetry {
         new AlertDialog.Builder(a)
                 .setTitle(R.string.telemetry_title)
                 .setMessage(R.string.telemetry_notice)
-                .setPositiveButton(R.string.telemetry_ok, null)
+                .setPositiveButton(R.string.telemetry_allow, (d, w) ->
+                        Store.putSetting("telemetry", 1))
                 .setNegativeButton(R.string.telemetry_off, (d, w) ->
                         Store.putSetting("telemetry", 0))
                 .show();

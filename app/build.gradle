@@ -5,6 +5,16 @@ plugins {
 // OAuth secret injection removed 2026-12-20 (QA): unused in code,
 // a client secret must never ship inside the APK.
 
+// Single source of truth for the app identity — also read by
+// build-win.sh + merge_manifest.py (manual aapt2 pipeline).
+def versionProps = new Properties()
+def versionFile = rootProject.file('version.properties')
+if (versionFile.exists()) {
+    versionFile.withInputStream { versionProps.load(it) }
+}
+def appVersionCode = (versionProps.getProperty('versionCode', '1')).trim().toInteger()
+def appVersionName = versionProps.getProperty('versionName', '1.0').trim()
+
 android {
     namespace 'dev.layali.tv'
     compileSdk 34
@@ -13,8 +23,8 @@ android {
         applicationId 'dev.layali.tv'
         minSdk 24
         targetSdk 34
-        versionCode 102
-        versionName '1.101'
+        versionCode appVersionCode
+        versionName appVersionName
     }
 
     buildFeatures {
@@ -37,7 +47,16 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            // R8 + resource shrinking: the unshrunk APK carried Guava,
+            // the Kotlin stdlib and 25 MB of ML Kit into a 1.6 GB TV.
+            // Keeps for the reflective parts live in proguard-rules.pro.
+            // NOTE: build-win.sh (the shipping pipeline) does not run
+            // R8 — flip minifyEnabled back to false if the two outputs
+            // must stay byte-comparable.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
     }
@@ -45,6 +64,17 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Report-only for now (abortOnError false): the point is that a new
+    // API-level or permission mistake shows up in the build log instead
+    // of crashing an Android 7 box. Flip abortOnError to true once the
+    // first clean run is confirmed.
+    lint {
+        check 'NewApi', 'MissingPermission'
+        abortOnError false
+        textReport true
+        textOutput 'stdout'
     }
 }
 
@@ -54,10 +84,9 @@ dependencies {
     implementation 'androidx.media3:media3-ui:1.4.1'
     implementation 'androidx.recyclerview:recyclerview:1.3.0'
     implementation 'com.google.mlkit:translate:17.0.1'
+
+    // The pure-Java suites under /test stay on their own runner
+    // (tools/run-tests.sh); this makes `./gradlew test` real for the
+    // policy tests in app/src/test.
+    testImplementation 'junit:junit:4.13.2'
 }
-
-
-
-
-
-

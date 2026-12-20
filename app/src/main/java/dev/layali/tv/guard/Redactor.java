@@ -4,13 +4,24 @@ import java.util.regex.Pattern;
 
 /** Removes credentials and hosts from any text before it is stored or shown. Pure Java. */
 public final class Redactor {
-    private static final Pattern CREDS = Pattern.compile("(?i)(https?://)[^/\\s@]+:[^/\\s@]*@");
+    /**
+     * scheme://user:pass@ — for ANY scheme, not just http(s). Measured
+     * leak (2026-12-20): rtsp://user:pass@host came out as
+     * "rtsp://<host>:pass@<host>" and mms://user:pass@host passed
+     * through untouched, i.e. provider passwords survived into the
+     * report the owner shares by hand.
+     */
+    private static final Pattern CREDS = Pattern.compile(
+            "(?i)([a-z][a-z0-9+.\\-]*://)[^/\\s@]+@");
     private static final Pattern XTREAM = Pattern.compile(
             "(?i)/(live|movie|series|timeshift|streaming|hls|play)/[^/\\s?]+/[^/\\s?]+/");
     private static final Pattern KV = Pattern.compile(
             "(?i)\\b(password|passwd|pwd|pass|token|username|user|secret|auth|apikey|api_key|key)=([^&\\s\"'<>]+)");
+    /** Host stripping covers the schemes IPTV lines actually use,
+     *  including the ones that carry credentials (rtsp/rtmp/udp/mms). */
     private static final Pattern HOST = Pattern.compile(
-            "(?i)(https?|rtmp|rtsp)://(?:\\[[^\\]]+\\]|[^/\\s?#:]+)(?::\\d+)?");
+            "(?i)(https?|rtmps?|rtmpt?|rtsp|rtsps?|udp|rtp|mms|mmsh|ftp|ftps)"
+                    + "://(?:\\[[^\\]]+\\]|[^/\\s?#:]+)(?::\\d+)?");
     private static final Pattern EMAIL = Pattern.compile(
             "(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}");
     private static final Pattern BARE_HOST = Pattern.compile(

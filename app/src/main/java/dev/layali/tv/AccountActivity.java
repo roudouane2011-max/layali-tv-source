@@ -594,6 +594,12 @@ public class AccountActivity extends LayaliActivity {
         panel.addView(btns, blp);
         cancel.setOnClickListener(v -> d.dismiss());
         ok.setOnClickListener(v -> {
+            long lockMs = Store.pinLockedMs(pid);
+            if (lockMs > 0) {
+                toast(getString(R.string.pin_locked, PinPolicy.secondsToWait(lockMs)));
+                pin.setText("");
+                return;
+            }
             if (Store.verifyPin(pid, pin.getText().toString())) {
                 d.dismiss();
                 action.run();
@@ -647,6 +653,12 @@ public class AccountActivity extends LayaliActivity {
         panel.addView(btns, blp);
         cancel.setOnClickListener(v -> d.dismiss());
         ok.setOnClickListener(v -> {
+            long lockMs = Store.pinLockedMs(p.id);
+            if (lockMs > 0) {
+                toast(getString(R.string.pin_locked, PinPolicy.secondsToWait(lockMs)));
+                pin.setText("");
+                return;
+            }
             if (Store.verifyPin(p.id, pin.getText().toString())) {
                 d.dismiss();
                 Store.setCurrentProfile(p.id);

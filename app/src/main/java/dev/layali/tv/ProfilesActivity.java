@@ -352,6 +352,13 @@ public class ProfilesActivity extends LayaliActivity {
         panel.addView(btns, blp2);
         cancel.setOnClickListener(v -> d.dismiss());
         ok.setOnClickListener(v -> {
+            long lockMs = Store.pinLockedMs(profileId);
+            if (lockMs > 0) {
+                Toast.makeText(ProfilesActivity.this, getString(R.string.pin_locked,
+                        PinPolicy.secondsToWait(lockMs)), Toast.LENGTH_SHORT).show();
+                pin.setText("");
+                return;
+            }
             if (Store.verifyPin(profileId, pin.getText().toString())) {
                 d.dismiss();
                 onOk.run();

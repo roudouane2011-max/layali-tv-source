@@ -6,10 +6,7 @@
     <string name="search_series">ابحث في المسلسلات</string>
     <string name="chip_all">الكل</string>
     <string name="chip_fav">المفضلة</string>
-    <string name="btn_refresh">تحديث</string>
-    <string name="btn_sources">المصدر</string>
-    <string name="hero_live">مباشر</string>
-    <string name="hero_fav_add">أضف إلى المفضلة</string>
+                <string name="hero_fav_add">أضف إلى المفضلة</string>
     <string name="hero_fav_remove">احذف من المفضلة</string>
     <string name="press_again_exit">اضغط رجوع مرة أخرى للخروج</string>
     <string name="hero_watch">شاهد الآن</string>
@@ -34,8 +31,7 @@
     <string name="match_remind_soon">%1$s تبدأ قريباً</string>
     <string name="hero_featured_tonight">مميّز الليلة</string>
     <string name="fav_added">أُضيف إلى المفضلة</string>
-    <string name="hero_play">تشغيل</string>
-    <string name="hero_none">أضف مصدراً للبدء</string>
+        <string name="hero_none">أضف مصدراً للبدء</string>
     <string name="state_loading">جارٍ تحميل القنوات…</string>
     <string name="state_no_source">لا يوجد مصدر بعد. افتح «المصدر» لإضافة قائمتك.</string>
     <string name="state_error">تعذّر تحميل القائمة (%1$s)</string>
@@ -43,11 +39,9 @@
     <string name="count_channels">%1$d قناة</string>
     <string name="count_movies">%1$d فيلم</string>
     <string name="count_series">%1$d مسلسل</string>
-    <string name="tip_fav">اضغط مطولاً على OK لإضافة قناة إلى المفضلة</string>
-    <string name="fav_on">أُضيفت إلى المفضلة</string>
+        <string name="fav_on">أُضيفت إلى المفضلة</string>
     <string name="fav_off">أُزيلت من المفضلة</string>
-    <string name="source_title">مصدرك</string>
-    <string name="privacy_note">يُحفظ الرابط وكلمة المرور مشفّرَين على هذا الجهاز فقط.</string>
+        <string name="privacy_note">يُحفظ الرابط وكلمة المرور مشفّرَين على هذا الجهاز فقط.</string>
     <string name="source_m3u">رابط M3U</string>
     <string name="source_xtream">Xtream</string>
     <string name="field_name">الاسم (اختياري)</string>
@@ -83,8 +77,7 @@
     <string name="field_epg">رابط الدليل EPG (اختياري لمصادر M3U)</string>
     <string name="btn_settings">الإعدادات</string>
     <string name="set_title">الإعدادات</string>
-    <string name="set_note">تُطبَّق التغييرات في التشغيل التالي.</string>
-    <string name="set_abr">الجودة التكيفية (ABR)</string>
+        <string name="set_abr">الجودة التكيفية (ABR)</string>
     <string name="set_buffer">حجم المخزن</string>
     <string name="set_audio_lang">لغة الصوت المفضلة</string>
     <string name="set_sub_lang">لغة الترجمة</string>
@@ -98,9 +91,7 @@
     <string name="os_user_hint">اسم مستخدم OpenSubtitles</string>
     <string name="os_pass_hint">كلمة السر (محفوظة · فارغة = الإبقاء عليها)</string>
     <string name="set_epg_auto">جلب دليل البرامج تلقائيًا</string>
-    <string name="set_display">وضع العرض</string>
-    <string name="set_display_note">اختر كيف يبدو التطبيق: تلقائي يكشف الجهاز، هاتف يستخدم شريطًا سفليًا، تلفاز يستخدم شريطًا جانبيًا وتركيز الريموت.</string>
-    <string name="disp_auto">تلقائي</string>
+            <string name="disp_auto">تلقائي</string>
     <string name="disp_phone">هاتف</string>
     <string name="disp_tv">تلفاز</string>
     <string name="val_on">تشغيل</string>
@@ -115,26 +106,20 @@
     <string name="nav_home">الرئيسية</string>
     <string name="see_all">عرض الكل</string>
     <string name="more_title">المزيد</string>
-    <string name="search_label">بحث</string>
-    <string name="home_channels">القنوات المباشرة</string>
-    <string name="home_remaining">متبقي %1$s</string>
+            <string name="home_remaining">متبقي %1$s</string>
     <string name="dur_hm">%1$d س %2$d د</string>
     <string name="dur_m">%1$d د</string>
-    <string name="hero_movie">فيلم</string>
-    <string name="hero_series">مسلسل</string>
-    <string name="nav_movies">الأفلام</string>
+            <string name="nav_movies">الأفلام</string>
     <string name="nav_series">المسلسلات</string>
     <string name="nav_sources">المصادر</string>
     <string name="nav_fav">المفضلة</string>
-    <string name="nav_profile">البروفايل</string>
-    <string name="mode_movies">الأفلام</string>
+        <string name="mode_movies">الأفلام</string>
     <string name="mode_series">المسلسلات</string>
     <string name="mode_fav">مفضلتي</string>
     <string name="browse_empty">لا شيء هنا بعد</string>
     <string name="detail_watch">شاهد الآن</string>
     <string name="detail_streams">روابط البث (%1$d)</string>
-    <string name="profiles_short">البروفايلات</string>
-    <string name="profiles_title">من يشاهد؟</string>
+        <string name="profiles_title">من يشاهد؟</string>
     <string name="profiles_switch">تبديل البروفايل</string>
     <string name="profiles_continue">متابعة</string>
     <string name="profiles_edit">تعديل البروفايل</string>
@@ -143,10 +128,8 @@
     <string name="profiles_cancel">إلغاء</string>
     <string name="profiles_delete">حذف البروفايل</string>
     <string name="profiles_name_hint">اسم البروفايل</string>
-    <string name="profiles_current">الحالي</string>
-    <string name="src_save_edit">حفظ التعديل</string>
-    <string name="src_cancel_edit">إلغاء التعديل</string>
-    <string name="src_delete_confirm">حذف المصدر «%1$s»؟</string>
+        <string name="src_save_edit">حفظ التعديل</string>
+        <string name="src_delete_confirm">حذف المصدر «%1$s»؟</string>
     <string name="src_deleted">حُذف المصدر</string>
     <string name="src_undo">تراجع</string>
     <string name="src_toggle_active_confirm">إيقاف المصدر النشط؟</string>
@@ -162,10 +145,8 @@
     <string name="sources_delete">حذف</string>
     <string name="sources_active">نشط</string>
     <string name="sources_empty">لا توجد مصادر بعد. أضف قائمتك الأولى.</string>
-    <string name="sources_note">الروابط وكلمات المرور مشفّرة على هذا الجهاز فقط.</string>
-    <string name="set_sources">إدارة المصادر</string>
-    <string name="set_profile">البروفايلات</string>
-    <string name="set_diag">التشخيص</string>
+        <string name="set_sources">إدارة المصادر</string>
+        <string name="set_diag">التشخيص</string>
     <string name="profiles_color">لون الصورة</string>
     <string name="player_prev_ep">الحلقة السابقة</string>
     <string name="player_next_ep">الحلقة التالية</string>
@@ -175,8 +156,7 @@
     <string name="screen_fit">احتواء</string>
     <string name="screen_fill">ملء</string>
     <string name="screen_stretch">تمديد</string>
-    <string name="set_screen">وضع الشاشة الافتراضي</string>
-    <string name="channel_offline">غير متاحة</string>
+        <string name="channel_offline">غير متاحة</string>
     <string name="set_hide_bad">إخفاء القنوات غير المتاحة</string>
     <string name="set_hide_adult">إخفاء قنوات البالغين (+18)</string>
     <string name="adult_blocked">قناة بالغين مخفية بفلتر +18</string>
@@ -191,12 +171,10 @@
     <string name="player_settings">الإعدادات</string>
     <string name="acct_title">حساب Layali والمزامنة</string>
     <string name="acct_account">الحساب</string>
-    <string name="home_featured">مميز</string>
-    <string name="home_details">التفاصيل</string>
+        <string name="home_details">التفاصيل</string>
     <string name="acct_signin">الدخول بحساب Google</string>
     <string name="acct_saved">تم الحفظ</string>
-    <string name="entry_tagline">قنواتك وأفلامك ومسلسلاتك — في كل مكان</string>
-    <string name="entry_welcome">اربط اشتراكك للبدء</string>
+        <string name="entry_welcome">اربط اشتراكك للبدء</string>
     <string name="entry_m3u">لدي رابط M3U</string>
     <string name="entry_xtream">لدي اسم مستخدم وكلمة مرور Xtream</string>
     <string name="source_stremio">Stremio</string>
@@ -210,12 +188,7 @@
     <string name="preset_sports">الرياضة (مجاني)</string>
     <string name="preset_news">الأخبار (مجاني)</string>
     <string name="channel_unavailable">غير متاح</string>
-    <string name="src_disconnected_banner">مصدر غير متاح: %1$s — قنواته مخفية</string>
-    <string name="src_disconnected_shown">مصدر غير متصل: %1$s — قنواته موسومة غير متاحة</string>
-    <string name="rail_pinned">ثُبّت قسم %1$s في المقدمة</string>
-    <string name="rail_hidden">أُخفي قسم %1$s (اضغط «الكل» لاستعادته)</string>
-    <string name="rail_normal">عاد قسم %1$s لطبيعته</string>
-    <string name="home_continue">متابعة المشاهدة</string>
+                        <string name="home_continue">متابعة المشاهدة</string>
     <string name="search_recent">عمليات بحث حديثة</string>
     <string name="search_start_hint">ابدأ الكتابة للبحث في الأفلام والمسلسلات والقنوات</string>
     <string name="sort_label">ترتيب</string>
@@ -224,11 +197,11 @@
     <string name="sort_quality">الجودة</string>
     <string name="detail_cast">طاقم التمثيل</string>
     <string name="detail_director">إخراج</string>
-    <string name="because_you_watched">لأنك شاهدت %1$s</string>
-    <string name="profile_kids">ملف الأطفال</string>
+        <string name="profile_kids">ملف الأطفال</string>
     <string name="profile_pin_hint">الرقم السري (اختياري)</string>
     <string name="profile_pin_title">أدخل الرقم السري</string>
     <string name="profile_pin_wrong">رقم سري خاطئ</string>
+    <string name="pin_locked">محاولات خاطئة كثيرة — أعد المحاولة بعد %1$d ثانية</string>
     <string name="import_title">استيراد ملف مصادر</string>
     <string name="import_note">يُفحص كل رابط فحصًا خفيفًا (معلومات الاشتراك فقط، بلا تنزيل كامل). لا يُضاف شيء حتى تحدد.</string>
     <string name="import_choose">اختر ملفًا</string>
@@ -269,10 +242,7 @@
     <string name="subs_confirm_msg">ستُحذف البيانات المحفوظة من هذا الجهاز.</string>
     <string name="subs_key_preview">مفتاح API %1$s</string>
     <string name="src_expires">ينتهي %1$s</string>
-    <string name="src_move_up">نقل لأعلى</string>
-    <string name="src_move_down">نقل لأسفل</string>
-    <string name="sources_actions">إجراءات المصدر</string>
-    <string name="player_alt_used">يُشغَّل من: %1$s</string>
+                <string name="player_alt_used">يُشغَّل من: %1$s</string>
     <string name="sources_reconnect">إعادة اتصال</string>
     <string name="sources_reconnected">تم الاتصال</string>
     <string name="sources_still_down">ما زال لا يرد: %1$s</string>
@@ -281,8 +251,7 @@
     <string name="diag_title">التشخيص</string>
     <string name="diag_send_report">إرسال التقرير</string>
     <string name="diag_send_text">تقرير تشخيص Layali TV مرفق.</string>
-    <string name="diag_share">مشاركة</string>
-    <string name="diag_save">حفظ ملف</string>
+        <string name="diag_save">حفظ ملف</string>
     <string name="diag_clear">مسح</string>
     <string name="diag_run_check">فحص شامل الآن</string>
     <string name="diag_area_code">أخطاء الكود</string>
@@ -325,21 +294,11 @@
     <string name="catalog_partial">حُدّث %1$d/%2$d مصدر، فشل %3$d</string>
     <string name="catalog_cancel">إلغاء</string>
     <string name="catalog_cancelled">أُلغي التحديث</string>
-    <string name="sb_title">حساب Layali</string>
-    <string name="sb_explain">سجّل الدخول بحساب Google مرة واحدة — مصادرك وبروفايلاتك تتزامن مشفّرة بين الهاتف والتلفاز. الاستعمال كضيف يبقى مجانيًا بلا حساب.</string>
-    <string name="sb_signin">الدخول بحساب Google</string>
-    <string name="sb_pair_tv">ربط هذا التلفاز برمز</string>
-    <string name="sb_confirm_title">ربط تلفاز</string>
+                    <string name="sb_confirm_title">ربط تلفاز</string>
     <string name="sb_confirm_hint">أدخل الرمز المكوّن من 6 أرقام الظاهر على التلفاز</string>
     <string name="sb_confirm_btn">ربط التلفاز</string>
     <string name="sb_sync_now">مزامنة الآن</string>
-    <string name="sb_signout">تسجيل الخروج (البيانات المحلية تبقى)</string>
-    <string name="sb_signed_in_as">مسجّل كـ %1$s</string>
-    <string name="sb_guest">ضيف — غير مسجّل</string>
-    <string name="sb_last_sync">آخر مزامنة: %1$s</string>
-    <string name="sb_never">لم تتم المزامنة بعد</string>
-    <string name="sb_result">آخر نتيجة: %1$s</string>
-    <string name="pair_title">ربط هذا التلفاز</string>
+                            <string name="pair_title">ربط هذا التلفاز</string>
     <string name="pair_explain">في هاتفك افتح Layali ← الحساب ← ربط تلفاز، وأدخل هذا الرمز. الرمز يعمل مرة واحدة وينتهي بعد 10 دقائق.</string>
     <string name="pair_new_code">رمز جديد</string>
     <string name="pair_waiting">في انتظار التأكيد…</string>
@@ -393,8 +352,8 @@
     <string name="update_verify_failed">فشل التحقق من التحديث وتم تجاهله.</string>
     <string name="set_update_check">فحص التحديثات</string>
     <string name="telemetry_title">التشخيص</string>
-    <string name="telemetry_notice">يرسل Layali ملخص تشخيص يوميًا مجهولًا (نوع الانهيار، عدّادات التقطع والأخطاء حسب نوع المصدر، إصدار التطبيق). لا كلمات سر ولا عناوين ولا أسماء قنوات ولا سجل مشاهدة أبدًا. يمكنك إيقافه من الإعدادات.</string>
-    <string name="telemetry_ok">حسنًا</string>
+    <string name="telemetry_notice">هل تسمح لـ«ليالي» بإرسال ملخّص تشخيص يومي مجهول الهوية (نوع العطل، عدد الانقطاعات والأخطاء حسب نوع المصدر، إصدار التطبيق)؟ لا كلمات مرور ولا عناوين ولا أسماء قنوات ولا سجل مشاهدة. لا يُرسل أي شيء إلا بموافقتك، ويمكنك تغيير ذلك من الإعدادات في أي وقت.</string>
+        <string name="telemetry_allow">السماح</string>
     <string name="telemetry_off">إيقاف</string>
     <string name="telemetry_is_off">إرسال التشخيص موقوف.</string>
     <string name="telemetry_sent">أُرسل التشخيص.</string>
@@ -417,27 +376,22 @@
     <string name="fav_undo">تراجع</string>
     <string name="search_voice">بحث صوتي</string>
     <string name="search_voice_unavailable">البحث الصوتي غير متاح على هذا الجهاز.</string>
-    <string name="search_keyboard">لوحة عربية</string>
-    <string name="watchnext_missing">هذا البرنامج لم يعد في الكتالوج.</string>
+        <string name="watchnext_missing">هذا البرنامج لم يعد في الكتالوج.</string>
 
     <string name="set_cat_playback">التشغيل</string>
     <string name="set_cat_audio">الصوت والترجمة</string>
     <string name="set_cat_content">المحتوى والعائلة</string>
     <string name="set_cat_sources">المصادر</string>
     <string name="set_cat_system">النظام</string>
-    <string name="set_cat_playback_d">الجودة والمخزن وملاءمة الصورة</string>
-    <string name="set_cat_audio_d">لغة الصوت والترجمة</string>
-    <string name="set_cat_content_d">الدليل وفلاتر العائلة</string>
-    <string name="set_cat_sources_d">القوائم وصحة البث</string>
-    <string name="set_cat_system_d">العرض واللغة والتشخيص</string>
-    <string name="set_screen_fit">ملاءمة الصورة (المشغّل)</string>
-    <string name="set_display_ui">عرض التطبيق (هاتف / تلفاز)</string>
+                            <string name="set_display_ui">عرض التطبيق (هاتف / تلفاز)</string>
     <string name="set_sub_size">حجم الترجمة</string>
     <string name="val_small">صغير</string>
     <string name="val_large">كبير</string>
     <string name="val_xlarge">كبير جدًا</string>
     <string name="set_app_lang">لغة التطبيق</string>
     <string name="set_about">عن Layali</string>
+    <string name="m_uiaudit">تدقيق التخطيط</string>
+    <string name="d_uiaudit">تشخيص: يفحص تخطيط كل شاشة بعد استقرارها (يستهلك إطارات الواجهة). إيقافه = التشغيل الطبيعي.</string>
     <string name="set_clear_cache">مسح ذاكرة الصور والكتالوج</string>
     <string name="set_cache_cleared">تم مسح الذاكرة: %1$d ملف</string>
     <string name="about_whatsapp">واتساب</string>
@@ -464,8 +418,7 @@
     <string name="d_display">شريط الهاتف أو شريط التلفاز الجانبي</string>
     <string name="d_applang">لغة الواجهة، عربي أو إنجليزي</string>
     <string name="d_diag">فحص شامل: كود وواجهة وبث وترجمة وصوت</string>
-    <string name="d_update">الإصدار الحالي %1$s — اضغط للفحص</string>
-    <string name="d_about">الإصدار ومعلومات التطبيق</string>
+        <string name="d_about">الإصدار ومعلومات التطبيق</string>
     <string name="d_cache">الصور وملفات الكتالوج فقط؛ المصادر محفوظة</string>
 
     <string name="m_quality">جودة البث المفضلة</string><string name="m_ratio">نسبة عرض الصورة</string>
@@ -480,9 +433,8 @@
     <string name="v_retry">إعادة محاولة تلقائية</string><string name="v_alertonly">إظهار تنبيه فقط</string><string name="v_stop">إيقاف التشغيل</string>
     <string name="v_transparent">شفافة</string><string name="v_dark">داكنة</string><string name="v_none">بدون</string>
     <string name="v_custom">الترتيب المخصص</string><string name="v_provider">ترتيب المزوّد</string><string name="v_alpha">أبجدي</string>
-    <string name="v_change_pin">تغيير الرمز</string><string name="v_open">فتح</string><string name="v_add">إضافة</string>
-    <string name="v_6h">كل 6 ساعات</string><string name="v_12h">كل 12 ساعة</string><string name="v_daily">يوميًا</string><string name="v_manual">يدوي فقط</string>
-    <string name="v_updatenow">تحديث الآن</string><string name="v_reset">إعادة تعيين</string><string name="v_merged">مدمج</string><string name="v_new">جديد</string>
+    <string name="v_change_pin">تغيير الرمز</string><string name="v_open">فتح</string>    <string name="v_6h">كل 6 ساعات</string><string name="v_12h">كل 12 ساعة</string><string name="v_daily">يوميًا</string><string name="v_manual">يدوي فقط</string>
+    <string name="v_updatenow">تحديث الآن</string><string name="v_reset">إعادة تعيين</string><string name="v_new">جديد</string>
     <string name="set_count">%1$d إعدادًا · الأسهم للتنقل · OK للتغيير أو الفتح</string>
     <string name="set_reset_done">أُعيدت الإعدادات إلى الافتراضية</string>
     <string name="set_refresh_started">بدأ تحديث الكتالوج</string>
@@ -505,30 +457,16 @@
     <string name="acct_devices">الأجهزة المرتبطة</string>
     <string name="acct_devices_both">هذا الجهاز + حسابك</string>
     <string name="acct_this_device">هذا الجهاز</string>
-    <string name="acct_devices_toast">الأجهزة المرتبطة: هذا التلفاز + الهاتف</string>
-    <string name="acct_devices_signin">سجّل الدخول لربط أجهزتك</string>
-    <string name="acct_sources_status">حالة المصادر</string>
-    <string name="acct_source">مصدر</string>
-    <string name="acct_connected">● متصل</string>
-    <string name="acct_disconnected">● غير متصل</string>
-    <string name="acct_unchecked">● غير مفحوص</string>
-    <string name="acct_sources">المصادر</string>
-    <string name="acct_no_sources">لا مصادر مفعّلة</string>
-    <string name="acct_free_catalogue">الكتالوج المجاني</string>
-    <string name="acct_free_connected">الكتالوج المجاني متصل</string>
-    <string name="acct_manage_sources">إدارة المصادر</string>
-    <string name="acct_in_settings">في الإعدادات</string>
+        <string name="acct_devices_signin">سجّل الدخول لربط أجهزتك</string>
+                                            <string name="acct_in_settings">في الإعدادات</string>
     <string name="acct_sign_out">تسجيل الخروج</string>
     <string name="acct_sync_on_pending">مفعّلة · لم تتم بعد</string>
     <string name="acct_on">مفعّلة</string>
     <string name="acct_off">غير مفعّلة</string>
     <string name="acct_no_kids">لا بروفايل أطفال</string>
-    <string name="acct_one_disconnected">● مصدر غير متصل</string>
-    <string name="acct_all_connected">● كل المصادر متصلة</string>
-    <string name="acct_status_dot">● حالة المصادر</string>
-    <string name="acct_current">الحالي</string>
+                <string name="acct_current">الحالي</string>
     <string name="acct_add">إضافة</string>
-    <string name="acct_pin_sub">أدخل الرمز من أربع خانات للتبديل إلى بروفايل الأطفال</string>
+    <string name="acct_pin_sub">أدخل الرمز السري للتبديل إلى بروفايل الأطفال</string>
     <string name="acct_cancel">إلغاء</string>
     <string name="acct_confirm">تأكيد</string>
     <string name="acct_switched_kids">تم التبديل إلى بروفايل الأطفال</string>
@@ -539,10 +477,7 @@
     <string name="acct_linked_email">مرتبط · %1$s</string>
     <string name="acct_last_sync">مفعّلة · آخر مزامنة %1$s</string>
     <string name="acct_switched_to">تم التبديل إلى بروفايل %1$s</string>
-    <string name="acct_src_ok">%1$s متصل ويعمل</string>
-    <string name="acct_src_bad">%1$s غير متصل</string>
-    <string name="acct_src_unchecked">%1$s لم يُفحص بعد</string>
-    <string name="free_tv_name">الكتالوج المجاني</string>
+                <string name="free_tv_name">الكتالوج المجاني</string>
     <string name="free_nature_name">طبيعة مجانية</string>
     <string name="free_radio_name">راديو مجاني</string>
     <string name="profile_default">بروفايل</string>

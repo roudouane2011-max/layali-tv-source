@@ -1441,12 +1441,61 @@ public final class Store {
         }
     }
 
+    // ---- PIN attempt lockout (PinPolicy) ----
+    // Keys: "pin_fail_<profileId>" -> "<consecutiveFails>|<lastFailAtMs>".
+    // Without this, the kids gate could be tried until it opened.
+
+    /** {consecutiveFails, lastFailAtMs} — epoch ms needs a long. */
+    private static long[] readPinFails(int id) {
+        if (sp == null) return new long[]{0L, 0L};
+        String raw = sp.getString("pin_fail_" + id, "");
+        if (raw == null || raw.isEmpty()) return new long[]{0L, 0L};
+        int bar = raw.indexOf('|');
+        if (bar <= 0) return new long[]{0L, 0L};
+        try {
+            int fails = Integer.parseInt(raw.substring(0, bar).trim());
+            long last = Long.parseLong(raw.substring(bar + 1).trim());
+            return new long[]{Math.max(0L, fails), last};
+        } catch (Exception e) {
+            return new long[]{0L, 0L};
+        }
+    }
+
+    private static void writePinFails(int id, int fails, long lastFailAt) {
+        if (sp == null) return;
+        if (fails <= 0) sp.edit().remove("pin_fail_" + id).apply();
+        else sp.edit().putString("pin_fail_" + id, fails + "|" + lastFailAt).apply();
+    }
+
+    /** Alias kept for the PIN-set path: a new PIN forgets old failures. */
+
+    /** Milliseconds the PIN pad stays locked (0 = usable). */
+    public static synchronized long pinLockedMs(int id) {
+        if (sp == null) return 0L;
+        long[] s = readPinFails(id);
+        return PinPolicy.lockRemainingMs((int) s[0], s[1], System.currentTimeMillis());
+    }
+
+    public static synchronized void clearPinFails(int id) {
+        writePinFails(id, 0, 0L);
+    }
+
     public static synchronized boolean verifyPin(int id, String pin) {
         String p = pin == null ? "" : pin.trim();
+        long now = System.currentTimeMillis();
+        long[] state = readPinFails(id);
+        int fails = (int) state[0];
+        long lastFailAt = state[1];
+        // Locked pad: refuse even a CORRECT pin (the gate is the delay).
+        if (PinPolicy.locked(fails, lastFailAt, now)) return false;
         List<ProfileInfo> list = readProfiles();
         for (ProfileInfo prof : list) {
             if (prof.id == id) {
-                if (!pinMatches(prof.pinHash, p)) return false;
+                if (!pinMatches(prof.pinHash, p)) {
+                    writePinFails(id, PinPolicy.afterFailure(fails, lastFailAt, now), now);
+                    return false;
+                }
+                clearPinFails(id);
                 if (prof.pinHash != null && !prof.pinHash.startsWith("pbkdf2$")) {
                     prof.pinHash = hashPin(p); // upgrade legacy hash in place
                     writeProfiles(list);
@@ -1472,6 +1521,7 @@ public final class Store {
         List<ProfileInfo> list = readProfiles();
         for (ProfileInfo p : list) if (p.id == id) p.pinHash = h;
         writeProfiles(list);
+        clearPinFails(id); // a new PIN (or a cleared one) forgets old failures
     }
 
     // ---- sources (encrypted list; legacy single "src" migrates on first read) ----

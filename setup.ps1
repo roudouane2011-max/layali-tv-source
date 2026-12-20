@@ -1,4 +1,4 @@
-# Copies the proven pipeline pieces (libs, Cairo fonts, merge_manifest.py, build-win.sh)
+﻿# Copies the proven pipeline pieces (libs, Cairo fonts, merge_manifest.py, build-win.sh)
 # from the existing tvplayer-v3 project into this one, and adapts build-win.sh.
 param([string]$Source = 'D:\App\DevAdminPanel\tvplayer-v3')
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,16 @@ Get-ChildItem -LiteralPath "$Source\libs" -File |
     Where-Object { $_.Name -notlike 'zxing*' } |
     Copy-Item -Destination "$root\libs" -Force
 
-Copy-Item -LiteralPath "$Source\merge_manifest.py" -Destination $root -Force
+# NEVER overwrite pipeline pieces that already exist and were fixed here
+# (the old behaviour clobbered merge_manifest.py and build-win.sh from
+# another project, silently undoing later fixes such as version.properties
+# injection, permission merging and the TV_* overrides).
+function Copy-IfMissing($src, $dst) {
+    if (Test-Path -LiteralPath $dst) { Write-Output "keep    : $dst (already present)" ; return }
+    Copy-Item -LiteralPath $src -Destination $dst -Force
+    Write-Output "copy    : $dst"
+}
+Copy-IfMissing "$Source\merge_manifest.py" "$root\merge_manifest.py"
 
 $fonts = "$root\app\src\main\assets\fonts"
 New-Item -ItemType Directory -Force $fonts | Out-Null
@@ -25,7 +34,14 @@ $t = $t.Replace('CN=TV Player Phase0,O=EL GOLEA DEV', 'CN=ITPV ELGOLEA Dev,O=EL 
 # debug keystore of this project uses the public Android debug password (never use it for a release key)
 # Phase 0: passwords are never written into build-win.sh (env / ../layali-keys/signing.properties).
 
-[IO.File]::WriteAllText("$root\build-win.sh", $t, $utf8)
+if (Test-Path -LiteralPath "$root\build-win.sh") {
+    # Existing script wins: it carries the version.properties wiring, the
+    # TV_* overrides and the early environment checks.
+    Write-Output 'keep    : build-win.sh (already present)'
+} else {
+    [IO.File]::WriteAllText("$root\build-win.sh", $t, $utf8)
+    Write-Output 'copy    : build-win.sh'
+}
 
 '--- setup summary ---'
 'libs copied      : ' + (Get-ChildItem "$root\libs" -File).Count

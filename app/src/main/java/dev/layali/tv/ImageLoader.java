@@ -597,8 +597,7 @@ public final class ImageLoader {
                     File cached = diskFile(app,
                             backdropCacheKey(app, cleanUrl, 1280, 720));
                     if (cached != null && cached.isFile() && cached.length() > 0) {
-                        byte[] fromCache = java.nio.file.Files
-                                .readAllBytes(cached.toPath());
+                        byte[] fromCache = IoUtil.readAll(cached);
                         // Corrupt cached bytes must not pin a broken Hero:
                         // bounds-validate, else fall through to download.
                         if (validImageBounds(fromCache)) bytes = fromCache;

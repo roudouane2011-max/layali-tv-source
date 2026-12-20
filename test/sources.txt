@@ -1,0 +1,74 @@
+# Pure-Java sources compiled by the test gate (tools/run-tests.sh
+# and run_tests.ps1). One class per line, relative to
+# app/src/main/java/dev/layali/tv/.
+#
+# Rule enforced by test/ApiLevelTest.java: every .java under
+# app/src/main/java that has no android/androidx/org.json/com.google
+# import MUST be listed here (or in test/excluded.txt with a reason),
+# so a new pure class can never sit outside the gate unnoticed.
+IoUtil
+Channel
+M3uParser
+Source
+ContentFilter
+SubtitleFetcher
+XmltvParser
+StreamScore
+SyncReport
+SbConfig
+SbCrypto
+SbJson
+SbSession
+SbPairing
+SbMerge
+WatchHistoryMerge
+SbClient
+StreamErrors
+Catchup
+HealthPolicy
+UpdatePolicy
+TelemetryPolicy
+HeroPolicy
+EpgProgramme
+ImageCachePolicy
+RailFocusPolicy
+LogoFitPolicy
+SplashMotion
+FreshnessPolicy
+LazyPolicy
+RefreshPolicy
+FreeCatalog
+SleepPolicy
+FavUndo
+ArabicKeyboard
+GuidePolicy
+WatchNextPolicy
+SettingsPolicy
+CategoryOrderPolicy
+LicencePolicy
+TmdbPolicy
+TopBarPolicy
+HeroSnapshotPolicy
+HomePolicy
+MatchPolicy
+NewsPolicy
+DiagPolicy
+TrustPolicy
+PlatformCapabilities
+HomeRowsSnapshotCodec
+BrowseFocusPolicy
+FocusDirectionPolicy
+FocusLanding
+NavPolicy
+NetPolicy
+PinPolicy
+# guard/
+guard/Level
+guard/Event
+guard/Redactor
+guard/RollingSum
+guard/EventLog
+guard/Breadcrumbs
+guard/Diagnosis
+guard/BufferProfile
+guard/Watchdog

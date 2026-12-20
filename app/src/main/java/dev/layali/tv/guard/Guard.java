@@ -33,6 +33,9 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import dev.layali.tv.BuildConfig;
+import dev.layali.tv.Store;
+
 /**
  * Facade of the guard: one shared event log, localized UI alerts, crash notice, report builder.
  * Nothing leaves the device: reports are shown on screen or saved to a file the user shares by hand.
@@ -105,6 +108,16 @@ public final class Guard {
 
     public static void log(Level level, String tag, String msg) {
         LOG.add(System.currentTimeMillis(), level, tag, msg);
+        // logcat used to be completely silent for this package (every
+        // line went to the on-device file only), which made field bugs
+        // undebuggable with the one tool every developer has. Debug
+        // builds only: a release APK keeps its no-logcat promise.
+        if (BuildConfig.DEBUG) {
+            int prio = level == Level.ERROR ? android.util.Log.ERROR
+                    : level == Level.WARN ? android.util.Log.WARN
+                    : android.util.Log.INFO;
+            android.util.Log.println(prio, "Layali/" + tag, msg == null ? "" : msg);
+        }
     }
 
     private static final java.util.Set<String> IGNORED_SEEN =
@@ -116,9 +129,53 @@ public final class Guard {
      *  caller's behaviour is unchanged. */
     public static void ignored(String tag, Throwable e) {
         String key = tag + ":" + (e == null ? "?" : e.getClass().getSimpleName());
-        if (IGNORED_SEEN.add(key))
-            log(Level.WARN, tag, "ignored " + key);
+        if (IGNORED_SEEN.add(key)) {
+            // The class name alone was not actionable: record the
+            // redacted message and the first app frame, once per
+            // (tag, class) per process so there is no log flood.
+            StringBuilder b = new StringBuilder("ignored ").append(key);
+            String msg = e == null ? null : e.getMessage();
+            if (msg != null && !msg.isEmpty()) {
+                b.append(" — ").append(Redactor.clean(msg));
+            }
+            String frame = firstAppFrame(e);
+            if (!frame.isEmpty()) b.append(" @ ").append(frame);
+            log(Level.WARN, tag, b.toString());
+        }
         count("ignored." + tag);
+    }
+
+    /** First stack frame that belongs to this app, "Class.method:line". */
+    private static String firstAppFrame(Throwable e) {
+        if (e == null) return "";
+        StackTraceElement[] st = e.getStackTrace();
+        if (st == null) return "";
+        for (StackTraceElement el : st) {
+            if (el == null) continue;
+            String cls = el.getClassName();
+            if (cls != null && cls.startsWith("dev.layali")) {
+                int dot = cls.lastIndexOf('.');
+                return cls.substring(dot + 1) + "." + el.getMethodName()
+                        + ":" + el.getLineNumber();
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Are the layout/focus audits allowed to run? They walk the view
+     * tree 350 ms after every screen settles (up to 600 views plus an
+     * O(n^2) sibling check) — pure UI-thread jank on a 1.6 GB TV box
+     * when it runs in release for a diagnostics feature nobody asked
+     * for. Debug builds and the Settings toggle keep it available.
+     */
+    public static boolean auditsEnabled() {
+        if (BuildConfig.DEBUG) return true;
+        try {
+            return Store.settingInt("uiaudit", 0) == 1;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static void count(String key) { LOG.count(key, 1); }
@@ -430,7 +487,7 @@ public final class Guard {
      * Runs after layout; violations are logged and shown as one alert (rate-limited).
      */
     public static void auditViewTree(final View root, final String screen) {
-        if (root == null) return;
+        if (root == null || !auditsEnabled()) return;
         // Delay briefly so this measures the settled layout, not a mid-measure frame.
         root.postDelayed(new Runnable() {
             @Override public void run() {
@@ -455,7 +512,7 @@ public final class Guard {
      *  the remote. Phone touch focus may legitimately be null — caller
      *  gates this to TV only. */
     public static void auditFocus(final View root, final String screen) {
-        if (root == null) return;
+        if (root == null || !auditsEnabled()) return;
         root.postDelayed(new Runnable() {
             @Override public void run() {
                 try {

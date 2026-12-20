@@ -24,11 +24,29 @@ if [ -z "$LAYALI_KS_PASS" ] || [ -z "$LAYALI_KEY_PASS" ]; then
   echo "SIGNING FAIL: set LAYALI_KS_PASS/LAYALI_KEY_PASS or create $SIGNPROPS (outside project, never commit)"
   exit 1
 fi
-VER=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$APP/src/main/AndroidManifest.xml" | head -1)
+# Identity: version.properties is the ONE source (shared with app/build.gradle).
+VPROPS="$ROOT/version.properties"
+VER=$(sed -n 's/^versionName=//p' "$VPROPS" 2>/dev/null | tr -d '\r' | head -1)
+VCODE=$(sed -n 's/^versionCode=//p' "$VPROPS" 2>/dev/null | tr -d '\r' | head -1)
+if [ -z "$VER" ] || [ -z "$VCODE" ]; then
+  echo "VERSION FAIL: $VPROPS must define versionCode and versionName"
+  exit 1
+fi
+VFLAGS="--version-code $VCODE --version-name $VER"
 APKOUT="${TV_APKOUT:-$OUT/layali-tv-v${VER:-unknown}.apk}"
 PY="${TV_PY:-python}"
 
 phase() { echo "PHASE $1 $(date +%s)"; }
+
+# Fail early and clearly when this machine is not the owner's: every path
+# above is overridable (TV_SDK / TV_BT / TV_AJAR / TV_JH / TV_ROOT).
+for need in "$AJAR" "$BT/aapt2.exe" "$BT/zipalign.exe" "$BT/apksigner.bat" "$JH/bin/javac"; do
+  if [ ! -e "$need" ]; then
+    echo "BUILD ENV FAIL: missing $need"
+    echo "  set TV_SDK / TV_BT / TV_AJAR / TV_JH (see docs/BUILD.md)"
+    exit 1
+  fi
+done
 
 phase aar_extract_start
 for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
@@ -66,7 +84,8 @@ echo "extra-packages: $EXTRA_PKGS"
 
 # 2) Merge manifests
 "$PY" "$ROOT/merge_manifest.py" \
-  "$APP/src/main/AndroidManifest.xml" "$OUT/aars" "$OUT/AndroidManifest.xml"
+  "$APP/src/main/AndroidManifest.xml" "$OUT/aars" "$OUT/AndroidManifest.xml" \
+  "$VPROPS"
 phase aar_extract_end
 
 # 3) Compile library + app resources
@@ -90,6 +109,7 @@ fi
   -A "$OUT/assets" --java "$OUT/gen" \
   --extra-packages "$EXTRA_PKGS" \
   --min-sdk-version 24 --target-sdk-version 34 \
+  $VFLAGS \
   --auto-add-overlay $RESZIPS
 phase aapt2_compile_end
 

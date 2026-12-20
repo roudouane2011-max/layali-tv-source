@@ -1,6 +1,6 @@
 package dev.layali.tv;
 
-import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Toast;
@@ -8,23 +8,91 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.layali.tv.guard.Guard;
+
 /**
- * Watch-Next deep link target (point 3): layali://watchnext/<key> resumes
- * the item from the loaded catalogue; unknown keys land on Home honestly.
+ * Watch-Next deep link target (point 3): layali://watchnext/&lt;key&gt;
+ * resumes the item from the catalogue; unknown keys land on Home
+ * honestly.
+ *
+ * v1.103 fix: resolution is asynchronous with a deadline. The old
+ * implementation called Catalog.get().ensureLoaded() (which only
+ * *posts* the load) and then walked Catalog.get().all() on the same
+ * UI frame — on a cold start that list is empty, so every external
+ * Watch-Next tap showed "missing" and dumped the user on Home. Now:
+ * DB first (instant, works cold), then the resident catalogue until a
+ * deadline, then the honest fallback. The kids/+18 gate still applies.
  */
 public class DeepLinkActivity extends LayaliActivity {
+
+    /** How long to keep waiting for the resident catalogue after the
+     *  DB miss (a key that is not in the snapshot yet). */
+    private static final long WAIT_MS = 12_000L;
+    private static final long POLL_MS = 120L;
+
+    private volatile boolean alive = true;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Store.init(this);
-        String key = WatchNextPolicy.keyFrom(getIntent() == null ? null
+        final String key = WatchNextPolicy.keyFrom(getIntent() == null ? null
                 : String.valueOf(getIntent().getData()));
         Catalog.get().ensureLoaded(this);
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final Channel found = resolve(key, app);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (!alive || isFinishing()) return;
+                        open(found);
+                    }
+                });
+            }
+        }, "layali-deeplink").start();
+    }
+
+    @Override protected void onDestroy() {
+        alive = false;
+        super.onDestroy();
+    }
+
+    /** DB first, then the resident catalogue until the deadline. */
+    private Channel resolve(String key, Context app) {
+        if (key == null || key.isEmpty()) return null;
         Channel found = null;
-        for (Channel c : Catalog.get().all()) {
-            if (c.key().equals(key)) { found = c; break; }
+        try {
+            CatalogDb db = new CatalogDb(app);
+            try {
+                found = db.findByKey(key);
+            } finally {
+                db.close();
+            }
+        } catch (Throwable t) {
+            Guard.ignored("deeplink", t);
         }
-        // v1.93: deep link must not bypass kids/adult gate.
-        if (found != null && Catalog.get().isAdultBlocked(found)) found = null;
+        long deadline = System.currentTimeMillis() + WAIT_MS;
+        while (found == null && alive && System.currentTimeMillis() < deadline) {
+            List<Channel> all = Catalog.get().all();
+            for (int i = 0; i < all.size(); i++) {
+                Channel c = all.get(i);
+                if (c != null && key.equals(c.key())) { found = c; break; }
+            }
+            if (found == null) {
+                try {
+                    Thread.sleep(POLL_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        // v1.93: deep link must not bypass the kids/adult gate.
+        if (found != null && Catalog.get().isAdultBlocked(found)) return null;
+        return found;
+    }
+
+    private void open(Channel found) {
         if (found != null) {
             List<Channel> one = new ArrayList<>();
             one.add(found);

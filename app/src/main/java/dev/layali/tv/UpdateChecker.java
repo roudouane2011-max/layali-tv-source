@@ -205,15 +205,41 @@ public final class UpdateChecker {
         } finally { c.disconnect(); }
     }
 
+    /**
+     * Open over HTTPS only, following redirects BY HAND.
+     *
+     * The old code validated only the first URL and then let the
+     * platform follow whatever the server returned — including a
+     * downgrade to plain HTTP. The APK payload stays protected by
+     * sha256 + signing-certificate checks, but the manifest itself had
+     * no such cover, so a redirect cheapened the attack. Now every hop
+     * must be https and a 3xx is resolved, never auto-followed.
+     */
     private static HttpURLConnection open(String url) throws Exception {
-        if (!UpdatePolicy.isHttpsUrl(url)) throw new Exception("https only");
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(30000);
-        c.setRequestProperty("User-Agent", "LayaliTV");
-        int code = c.getResponseCode();
-        if (code < 200 || code >= 300) throw new Exception("http " + code);
-        return c;
+        String target = url;
+        for (int hop = 0; hop < 5; hop++) {
+            if (!UpdatePolicy.isHttpsUrl(target)) throw new Exception("https only");
+            HttpURLConnection c = (HttpURLConnection) new URL(target).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", "LayaliTV");
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String next = c.getHeaderField("Location");
+                c.disconnect();
+                if (next == null || next.trim().isEmpty())
+                    throw new Exception("redirect without location");
+                target = new URL(new URL(target), next.trim()).toString();
+                continue;
+            }
+            if (code < 200 || code >= 300) {
+                c.disconnect();
+                throw new Exception("http " + code);
+            }
+            return c;
+        }
+        throw new Exception("too many redirects");
     }
 
     private static void toast(final Activity a, final String msg) {
