@@ -502,8 +502,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // Tapping opens the unified search screen (grouped movies/series/live).
         search.setFocusable(false);
         search.setCursorVisible(false);
-        // Search icon in the background's purple family, lighter shade
-        // (soft lavender BRAND_SOFT; measured contrast 8.7:1 vs purple bg).
+        // Search icon in the muted gold family, lighter shade
+        // (muted gold BRAND_SOFT; contrast checked against cinematic black).
         android.graphics.drawable.Drawable searchIcon =
                 getDrawable(R.drawable.ic_nav_search).mutate();
         searchIcon.setTint(Theme.BRAND_SOFT);
@@ -660,7 +660,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         cwBox.setOrientation(LinearLayout.VERTICAL);
         cwBox.setGravity(Gravity.START); // WRAP title hugs the start edge (RTL-safe)
         cwBox.setPadding(dp(tv ? 48 : 14), 0, dp(tv ? 48 : 14), 0);
-        if (fixedHero) cwBox.setBackground(null); // rows float over the scene, no purple panel
+        if (fixedHero) cwBox.setBackground(null); // rows float over the scene, no panel
         cwBox.setVisibility(View.GONE);
         TextView cwTitle = Theme.text(this, getString(R.string.home_continue), 18, Theme.TEXT, true);
         // Start padding = card side padding (7dp): title text aligns
@@ -797,7 +797,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // TV: no side padding so the header Hero is truly full-bleed;
         // channel cards regain the 48dp safe margin by decoration.
         grid.setPadding(tv ? 0 : dp(14), tv ? 0 : dp(14), tv ? 0 : dp(14), dp(22));
-        // Owner v1.59 B: NO black/purple background under the rows —
+        // Owner v1.59 B: NO background panel under the rows —
         // the fixed Hero backdrop is the only background, rows scroll
         // over the scene. Text readability comes from shadows only.
         if (tv) {
@@ -2518,7 +2518,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 TmdbClient.init(HomeActivity.this);
                 if (tvHero && TmdbClient.configured() && !candidates.isEmpty()) {
                     if (!snapshotShowing) {
-                        // Honest purple featured fallback while enrichment
+                        // Honest black featured fallback while enrichment
                         // populates; each backdrop-proven title joins live.
                         heroItems = new ArrayList<>();
                         if (heroCarousel != null) {
@@ -2528,7 +2528,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                             if (discoveryBox != null) discoveryBox.setPadding(0, 0, 0, 0);
                         }
                     }
-                    // Snapshot showing: NEVER reset to empty purple; the
+                    // Snapshot showing: NEVER reset to empty black; the
                     // pipeline refreshes behind it and swaps by policy.
                     startHeroPipeline(candidates);
                 } else if (tvHero && snapshotShowing) {
@@ -2716,7 +2716,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     discoveryBox.setPadding(0,
                             dp(TopBarPolicy.TOPBAR_HEIGHT_DP + 8), 0, 0);
                 break;
-            default: // KEEP: snapshot (or honest purple) stays
+            default: // KEEP: snapshot (or honest black) stays
                 if (!snapshotShowing && proven.isEmpty() && pipelineDone
                         && matchFixture == null) {
                     heroCarousel.setVisibility(View.GONE);
