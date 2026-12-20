@@ -515,7 +515,7 @@ public final class SbSync {
             if (newestRemote == null || SbMerge.wins(r, newestRemote)) {
                 newestRemote = r;
             }
-            applyProfileRecord(r);
+            applyProfileRecord(uid, r);
         }
         if (newestRemote != null) {
             applied = applySourcesRecord(s.userId, newestRemote);
@@ -628,12 +628,20 @@ public final class SbSync {
                     new JSONObject(longMapJson(
                         Store.favoriteTombsForUuid(p.uuid))));
                 payload.put("sources_enc_blob", cipher);
+                String historyPlain;
+                try { historyPlain = historyPlainJson(p.uuid); }
+                catch (Exception e) { return null; }
+                String historyCipher = SbCrypto.encrypt(accountId, historyPlain);
+                if (historyCipher == null || historyCipher.isEmpty()) return null;
+                // Watch history contains stream URLs (which may carry credentials),
+                // so it is encrypted with the same account-scoped AES-GCM envelope.
+                payload.put("history_enc_blob", historyCipher);
                 // App language rides the profile settings blob so it
                 // follows the account across devices (LWW by stamp).
                 payload.put("applang", Store.hasSetting("applang")
                     ? Store.settingInt("applang", 0) : -1);
                 payload.put("applang_at", Store.settingAt("applang"));
-                payload.put("v", 2);
+                payload.put("v", 3);
                 payload.put("prof_tombs",
                     new JSONObject(longMapJson(Store.exportProfileTombs())));
                 payload.put("settings", settingsJson());
@@ -650,6 +658,7 @@ public final class SbSync {
                     ? Store.settingInt("applang", 0) : -1)
                 + "@" + Store.settingAt("applang")
                 + "|" + Store.exportProfileTombs()
+                + "|" + SbCrypto.sha256Hex(historyPlain)
                 + "|" + settingsJson().toString();
             String hash = SbCrypto.sha256Hex(hashInput);
             String hashKey = "sb_hash_" + p.uuid;
@@ -692,7 +701,7 @@ public final class SbSync {
         return m;
     }
 
-    private static void applyProfileRecord(SbMerge.Record r) {
+    private static void applyProfileRecord(String accountId, SbMerge.Record r) {
         try {
             JSONObject p = new JSONObject(r.payload);
             Store.applyRemoteProfile(r.profileId,
@@ -701,6 +710,7 @@ public final class SbSync {
             Store.applyRemoteFavorites(r.profileId,
                 parseLongMap(p.optJSONObject("fav_stamps")),
                 parseLongMap(p.optJSONObject("fav_tombs")));
+            applyHistoryRecord(accountId, r.profileId, p);
             int remoteLang = p.optInt("applang", -1);
             long remoteLangAt = p.optLong("applang_at", 0);
             if (remoteLang >= 0 && remoteLang <= 1
@@ -715,6 +725,67 @@ public final class SbSync {
             }
             applySettings(p.optJSONObject("settings"));
         } catch (Exception ignored) {}
+    }
+
+    /** Stable plaintext representation; the entire object is encrypted before upload. */
+    private static String historyPlainJson(String profileUuid) throws Exception {
+        JSONObject root = new JSONObject();
+        JSONArray entries = new JSONArray();
+        for (Store.HistoryEntry e : Store.historyForUuid(profileUuid)) {
+            JSONObject row = new JSONObject();
+            row.put("key", e.key == null ? "" : e.key);
+            row.put("name", e.name == null ? "" : e.name);
+            row.put("group", e.group == null ? "" : e.group);
+            row.put("logo", e.logo == null ? "" : e.logo);
+            row.put("url", e.url == null ? "" : e.url);
+            row.put("pos", e.positionMs);
+            row.put("dur", e.durationMs);
+            row.put("at", e.at);
+            entries.put(row);
+        }
+        root.put("entries", entries);
+        root.put("tombs", new JSONObject(longMapJson(Store.historyTombsForUuid(profileUuid))));
+        return root.toString();
+    }
+
+    private static void applyHistoryRecord(String accountId, String profileUuid,
+                                            JSONObject payload) {
+        String encrypted = payload.optString("history_enc_blob", "");
+        if (encrypted.isEmpty()) return; // older clients did not publish watch history
+        try {
+            String plain = SbCrypto.decrypt(accountId, encrypted);
+            if (plain == null) {
+                Guard.log(Level.WARN, "sb", "watch history decrypt failed; local history preserved");
+                return;
+            }
+            JSONObject root = new JSONObject(plain);
+            JSONArray rows = root.optJSONArray("entries");
+            if (rows == null) return; // malformed payload: never clear local history
+            List<Store.HistoryEntry> entries = new ArrayList<>();
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.optJSONObject(i);
+                if (row == null) continue;
+                String key = row.optString("key", "");
+                if (key.isEmpty()) continue;
+                Store.HistoryEntry e = new Store.HistoryEntry();
+                e.key = key;
+                e.name = row.optString("name", "");
+                e.group = row.optString("group", "");
+                e.logo = row.optString("logo", "");
+                e.url = row.optString("url", "");
+                e.positionMs = Math.max(0L, row.optLong("pos", 0));
+                e.durationMs = Math.max(0L, row.optLong("dur", 0));
+                e.at = Math.max(0L, row.optLong("at", 0));
+                entries.add(e);
+            }
+            Map<String, Long> tombs = parseLongMap(root.optJSONObject("tombs"));
+            if (Store.mergeHistoryForUuid(profileUuid, entries, tombs)) {
+                // Local-only entries also need to be published after the union merge.
+                noteLocalChange();
+            }
+        } catch (Exception e) {
+            Guard.log(Level.WARN, "sb", "watch history payload rejected; local history preserved");
+        }
     }
 
     /** Settings payload: {key:{v,at}} for every synced key present. */
