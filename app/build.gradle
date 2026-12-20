@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+}
+
+// OAuth client secret (build-time only): read from ../layali-keys/oauth.properties
+// (outside the project, never committed) or the LAYALI_OAUTH_SECRET env var. Injected into
+// BuildConfig as XOR-obfuscated hex so the plain secret never appears in source or strings.
+def oauthProps = new Properties()
+def oauthFile = rootProject.file('../layali-keys/oauth.properties')
+if (oauthFile.exists()) oauthFile.withInputStream { oauthProps.load(it) }
+def oauthSecret = System.getenv('LAYALI_OAUTH_SECRET') ?: oauthProps.getProperty('clientSecret', '')
+def oauthHex = oauthSecret.getBytes('UTF-8').collect { String.format('%02x', (it ^ 0x5A) & 0xFF) }.join()
+
+android {
+    namespace 'dev.layali.tv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'dev.layali.tv'
+        minSdk 24
+        targetSdk 34
+        versionCode 94
+        versionName '1.93'
+        buildConfigField 'String', 'OAUTH_SECRET_XOR', "\"${oauthHex}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            // Phase 0: keystore + passwords live OUTSIDE the project
+            // (../layali-keys/signing.properties, never committed) or in env vars.
+            def signProps = new Properties()
+            def signFile = rootProject.file('../layali-keys/signing.properties')
+            if (signFile.exists()) signFile.withInputStream { signProps.load(it) }
+            storeFile file(signProps.getProperty('storeFile', '../layali-keys/layali-release.keystore'))
+            storePassword System.getenv('LAYALI_KS_PASS') ?: signProps.getProperty('storePassword', '')
+            keyAlias signProps.getProperty('keyAlias', 'layali')
+            keyPassword System.getenv('LAYALI_KEY_PASS') ?: signProps.getProperty('keyPassword', '')
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
+    implementation 'androidx.media3:media3-ui:1.4.1'
+    implementation 'androidx.recyclerview:recyclerview:1.3.0'
+    implementation 'com.google.mlkit:translate:17.0.1'
+}
+
+
+
+
+
+

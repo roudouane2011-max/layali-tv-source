@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Provider streams may be plain HTTP (product requirement, warned
+     in the source form), but our own services are HTTPS-only:
+     cleartext to these domains is blocked platform-side. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">supabase.co</domain>
+        <domain includeSubdomains="true">elgoleadevl.com</domain>
+    </domain-config>
+</network-security-config>

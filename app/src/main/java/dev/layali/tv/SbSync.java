@@ -1,0 +1,979 @@
+package dev.layali.tv;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+
+import dev.layali.tv.guard.Guard;
+import dev.layali.tv.guard.Level;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Supabase account glue — the sellable sign-in (Google via Supabase,
+ * publishable key only, TV pairing by code, sources sync as a
+ * client-encrypted blob, guest merge without loss). Offline-first:
+ * local data is always the working copy; sync runs in the background
+ * and never blocks the UI. Signing out removes the session only —
+ * local sources/profiles stay (guest again). This is the sole
+ * account/sync path (owner order 2026-12-15).
+ */
+public final class SbSync {
+    public interface Callback { void onDone(boolean ok, String message); }
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static volatile SbSession cached;
+    private static volatile boolean loaded = false;
+    // Dedicated locks: SYNC_LOCK is held for a whole network round and
+    // must never be the monitor the UI thread touches via signedIn()
+    // (that was the 2.5-4.7s session-start freeze). SESSION_LOCK only
+    // guards the cached-session fields, held for microseconds.
+    private static final Object SYNC_LOCK = new Object();
+    private static final Object SESSION_LOCK = new Object();
+    /** Single-flight token refresh: concurrent callers must not each
+     *  spend the same rotating refresh token (reuse can revoke the
+     *  whole session family server-side). */
+    private static final Object REFRESH_LOCK = new Object();
+    /** Account generation: bumped whenever the signed-in account
+     *  identity changes (sign-in, sign-out, account switch). Async
+     *  work captures it and aborts instead of applying/pushing one
+     *  account's data under another account's session. */
+    private static volatile long accountGen = 0;
+    private static volatile long lastChangeMs = 0;
+    private static volatile long lastPushMs = 0;
+    private static final ScheduledExecutorService exec =
+            Executors.newSingleThreadScheduledExecutor();
+    private static volatile int lastAppliedSources = -1;
+    private static volatile boolean lastChanged = false;
+    /** Debounce/retry scheduling state, guarded by SCHEDULE_LOCK.
+     *  At most one scheduled sync task exists at a time: extra
+     *  noteLocalChange() calls coalesce into it (or pull it earlier
+     *  when a long failure-retry wait is pending). */
+    private static final Object SCHEDULE_LOCK = new Object();
+    private static boolean schedulePending = false;
+    private static ScheduledFuture<?> scheduleFuture;
+    private static long scheduleFireAtMs = 0;
+    private static long scheduleGen = 0;
+    /** Consecutive scheduled-sync failures (exec thread only). */
+    private static int scheduleAttempt = 0;
+    /** Retry-After from the last failed round, -1 = none. */
+    private static volatile long lastRetryAfterMs = -1L;
+    /** syncNow coalescing: one round running + at most one queued
+     *  follow-up; further callers join the follow-up's callbacks
+     *  instead of each queueing a full round on SYNC_LOCK. */
+    private static final Object SYNC_COALESCE_LOCK = new Object();
+    private static boolean syncNowRunning = false;
+    private static boolean syncNowQueued = false;
+    private static final List<Callback> queuedSyncCallbacks =
+            new ArrayList<>();
+
+    /** Settings synced field-by-field with per-field stamps (v1.44).
+     *  displaymode stays device-local; freecat has its own flag. */
+    static final String[] SYNCED_SETTINGS = {
+        "quality", "screenmode", "resume", "nextep", "sleepdef",
+        "healthbeh", "audiolang", "volnorm", "sublang", "subsize",
+        "subbg", "catorder", "radiohome", "hideadult", "epgauto",
+        "autorefresh", "buffer", "abr", "subfont", "hidebad", "applang"
+    };
+
+    public static final class DeviceInfo {
+        public String id = "", name = "", kind = "", appVersion = "";
+        public String lastSeen = "", revokedAt = "";
+        public boolean thisDevice;
+    }
+
+    public interface DevicesCallback {
+        void onDevices(boolean activated, List<DeviceInfo> list);
+    }
+
+    private SbSync() {}
+
+    public static SbSession session() {
+        if (!loaded) {
+            synchronized (SESSION_LOCK) {
+                if (!loaded) {
+                    cached = SbSession.fromJson(Store.loadSbSession());
+                    loaded = true;
+                }
+            }
+        }
+        return cached;
+    }
+
+    public static boolean signedIn() {
+        SbSession s = session();
+        return s != null && s.valid();
+    }
+
+    public static String accountEmail() {
+        SbSession s = session();
+        return s == null ? "" : s.email;
+    }
+
+    /**
+     * Session with a LIVE access token, refreshing first when expired.
+     * Synchronous — call off the UI thread. Pairing confirm MUST use
+     * this (Siro field defect: stale token misreported as expired code).
+     */
+    public static SbSession freshSession(boolean force) {
+        SbSession s = session();
+        if (s == null || !SbConfig.configured()) return s;
+        if (!force && !s.needsRefresh(System.currentTimeMillis())) return s;
+        synchronized (REFRESH_LOCK) {
+            SbSession cur = session();
+            if (cur == null) return null; // signed out while waiting
+            if (!cur.refreshToken.equals(s.refreshToken)) {
+                // Another thread already refreshed (or the account
+                // changed): never spend the rotated-out token again.
+                return cur.userId.equals(s.userId) ? cur : null;
+            }
+            if (!force && !cur.needsRefresh(System.currentTimeMillis())) {
+                return cur;
+            }
+            long gen = accountGen;
+            SbSession next = SbClient.fromConfig().refresh(cur);
+            if (next != null && next.userId.isEmpty()) {
+                next.userId = cur.userId;
+                next.email = cur.email;
+            }
+            if (next != null) {
+                // Signed out / switched account during the network
+                // call: do not resurrect the old account's session.
+                if (gen != accountGen) return null;
+                SbSession now = session();
+                if (now == null || !now.userId.equals(cur.userId)) {
+                    return null;
+                }
+                saveSession(next);
+                return next;
+            }
+            // Refresh failed: fall back to the stale session only if
+            // it is still the current account.
+            SbSession now = session();
+            return (now != null && now.userId.equals(cur.userId))
+                    ? cur : null;
+        }
+    }
+
+    public static void saveSession(SbSession s) {
+        synchronized (SESSION_LOCK) {
+            String oldId = cached == null ? "" : cached.userId;
+            String newId = s == null ? "" : s.userId;
+            if (!oldId.equals(newId)) accountGen++;
+            cached = s;
+            loaded = true;
+        }
+        Store.saveSbSession(s == null ? null : s.toJson());
+    }
+
+    /** True while the account captured at {@code gen} is still the
+     *  signed-in account. Async rounds check this before applying
+     *  remote data or pushing. */
+    private static boolean accountStill(long gen, String userId) {
+        if (gen != accountGen) return false;
+        SbSession s = session();
+        return s != null && s.userId.equals(userId);
+    }
+
+    public static String deviceId() {
+        String id = Store.accountPref("sb_device_id");
+        if (id == null || id.isEmpty()) {
+            id = UUID.randomUUID().toString();
+            Store.putAccountPref("sb_device_id", id);
+        }
+        return id;
+    }
+
+    // ---- sign-in (phone/browser PKCE; TV uses pairing) ----
+
+    public static void signInBrowser(Activity a) {
+        String verifier = SbCrypto.pkceVerifier();
+        Store.putAccountPref("sb_pkce_verifier", verifier);
+        String url = SbClient.fromConfig().googleAuthorizeUrl(verifier);
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            Guard.log(Level.WARN, "sb", "no browser for sign-in");
+        }
+    }
+
+    /** Deep-link return layali://auth-callback?code=… → session + first sync. */
+    public static void handleCallback(String code, final Callback cb) {
+        final String verifier = Store.accountPref("sb_pkce_verifier");
+        final long gen = accountGen;
+        new Thread(() -> {
+            SbSession s = (code == null || verifier == null
+                    || verifier.isEmpty())
+                ? null
+                : SbClient.fromConfig().exchangeCode(code, verifier);
+            if (s == null || gen != accountGen) {
+                // Account changed while exchanging: do not overwrite
+                // the newer sign-in/sign-out with this stale result.
+                post(cb, false, "sb_signin_failed");
+                return;
+            }
+            Store.putAccountPref("sb_pkce_verifier", "");
+            saveSession(s);
+            boolean ok = syncNowInternal();
+            post(cb, true, ok ? "sb_synced" : "sb_signed_in_sync_pending");
+        }).start();
+    }
+
+    /** Phone confirms a TV pairing code (fresh token first, 401 retry). */
+    public static void confirmPairing(final String code, final Callback cb) {
+        new Thread(() -> {
+            SbSession s = freshSession(false);
+            if (s == null) { post(cb, false, "pair_signin_first"); return; }
+            long gen = accountGen;
+            String uid = s.userId;
+            SbPairing.ConfirmResult r =
+                SbClient.fromConfig().confirmPairing(s, code);
+            if (r == SbPairing.ConfirmResult.UNAUTHENTICATED
+                    && accountStill(gen, uid)) {
+                s = freshSession(true);
+                if (s != null && accountStill(gen, uid)) {
+                    r = SbClient.fromConfig().confirmPairing(s, code);
+                }
+            }
+            post(cb, r == SbPairing.ConfirmResult.CONFIRMED,
+                r.messageKey);
+        }).start();
+    }
+
+    public static void signOut() {
+        SbSession s = session();
+        saveSession(null);
+        Store.putAccountPref("sb_last_sync_at", "");
+        Store.putAccountPref("sb_last_result", "");
+        if (s != null && SbConfig.configured()) {
+            new Thread(() -> SbClient.fromConfig().signOut(s)).start();
+        }
+    }
+
+    // ---- sync orchestration ----
+
+    public static void noteLocalChange() {
+        lastChangeMs = System.currentTimeMillis();
+        schedule();
+    }
+
+    private static void schedule() {
+        scheduleDelayed(SbMerge.DEBOUNCE_MS);
+    }
+
+    /**
+     * Queue the one scheduled sync task. Nothing is queued when
+     * signed out/unconfigured or when every local change is already
+     * pushed (lastChangeMs <= lastPushMs) — the old code rescheduled
+     * unconditionally whenever shouldPush() was false, so after a
+     * successful push it re-armed itself every DEBOUNCE_MS forever,
+     * once per noteLocalChange() chain. A request that would fire
+     * sooner than the pending task (a fresh edit during a long
+     * failure-retry wait) replaces it; a later one coalesces.
+     */
+    private static void scheduleDelayed(long delayMs) {
+        if (!signedIn() || !SbConfig.configured()) return;
+        if (lastChangeMs <= lastPushMs) return; // nothing to push
+        long now = System.currentTimeMillis();
+        long fireAt = now + Math.max(0L, delayMs);
+        synchronized (SCHEDULE_LOCK) {
+            if (schedulePending && fireAt >= scheduleFireAtMs - 250L) {
+                return; // coalesce into the pending task
+            }
+            if (scheduleFuture != null) scheduleFuture.cancel(false);
+            schedulePending = true;
+            scheduleFireAtMs = fireAt;
+            final long gen = ++scheduleGen;
+            try {
+                scheduleFuture = exec.schedule(() -> {
+                    synchronized (SCHEDULE_LOCK) {
+                        if (gen == scheduleGen) {
+                            schedulePending = false;
+                            scheduleFuture = null;
+                        }
+                    }
+                    runScheduledSync();
+                }, Math.max(0L, delayMs), TimeUnit.MILLISECONDS);
+            } catch (RuntimeException e) {
+                schedulePending = false;
+                scheduleFuture = null;
+            }
+        }
+    }
+
+    private static void runScheduledSync() {
+        if (!signedIn() || !SbConfig.configured()) return;
+        if (lastChangeMs <= lastPushMs) return; // already pushed: stop
+        long now = System.currentTimeMillis();
+        if (!SbMerge.shouldPush(lastChangeMs, lastPushMs, now)) {
+            // Only the debounce is outstanding (a newer edit landed
+            // after this task was queued): wait out the remainder,
+            // once — never re-arm blindly.
+            long wait = lastChangeMs + SbMerge.DEBOUNCE_MS - now;
+            scheduleDelayed(Math.max(1L, wait));
+            return;
+        }
+        boolean ok;
+        try { ok = syncNowInternal(); }
+        catch (Throwable t) { ok = false; }
+        if (ok) {
+            scheduleAttempt = 0;
+            // A change that landed during the round still needs its
+            // own push; otherwise the chain ends here.
+            if (lastChangeMs > lastPushMs) schedule();
+            return;
+        }
+        // Failure retry with backoff, only while there is still an
+        // unpushed change under a live sign-in (a revoked device
+        // signs out in registerAndCheckDevice, which stops this).
+        if (!signedIn() || !SbConfig.configured()) return;
+        if (lastChangeMs <= lastPushMs) return;
+        long delay = NetPolicy.backoffMs(scheduleAttempt++);
+        long retryAfter = lastRetryAfterMs;
+        if (retryAfter > delay) {
+            delay = Math.min(retryAfter, NetPolicy.MAX_RETRY_AFTER_MS);
+        }
+        scheduleDelayed(delay);
+    }
+
+    public static void syncInBackground() {
+        if (!signedIn() || !SbConfig.configured()) return;
+        syncNow(null); // coalesced; never piles rounds onto exec
+    }
+
+    /**
+     * Manual sync, coalesced: if a round is already running, the
+     * caller joins at most one queued follow-up round (started after
+     * the current one, so it sees the latest local state) instead of
+     * queueing its own full round behind SYNC_LOCK.
+     */
+    public static void syncNow(final Callback cb) {
+        synchronized (SYNC_COALESCE_LOCK) {
+            if (syncNowRunning) {
+                syncNowQueued = true;
+                queuedSyncCallbacks.add(cb);
+                return;
+            }
+            syncNowRunning = true;
+        }
+        new Thread(() -> runSyncNowCoalesced(cb)).start();
+    }
+
+    private static void runSyncNowCoalesced(Callback first) {
+        List<Callback> batch = null;
+        while (true) {
+            boolean ok;
+            try { ok = syncNowInternal(); }
+            catch (Throwable t) { ok = false; }
+            String msg = ok ? "sb_synced" : "sb_sync_failed";
+            if (batch == null) {
+                post(first, ok, msg);
+            } else {
+                for (Callback cb : batch) post(cb, ok, msg);
+            }
+            synchronized (SYNC_COALESCE_LOCK) {
+                if (!syncNowQueued) {
+                    syncNowRunning = false;
+                    return;
+                }
+                syncNowQueued = false;
+                batch = new ArrayList<>(queuedSyncCallbacks);
+                queuedSyncCallbacks.clear();
+            }
+        }
+    }
+
+    public static int lastAppliedSources() { return lastAppliedSources; }
+    public static boolean lastSyncChanged() { return lastChanged; }
+    public static long lastSyncAt() {
+        try {
+            return Long.parseLong(Store.accountPref("sb_last_sync_at"));
+        } catch (Exception e) { return 0; }
+    }
+    public static String lastResult() {
+        String r = Store.accountPref("sb_last_result");
+        return r == null ? "" : r;
+    }
+
+    /**
+     * One full sync round. Guest merge = this same path on first
+     * sign-in: local profiles/sources union with the account's
+     * (per-profile LWW + per-source union in Store), nothing lost.
+     * Returns true on success; honest counts in lastResult().
+     */
+    public static boolean syncNowInternal() {
+        synchronized (SYNC_LOCK) {
+            return syncRoundLocked();
+        }
+    }
+
+    private static boolean syncRoundLocked() {
+        lastRetryAfterMs = -1L;
+        SbSession s = freshSession(false);
+        if (s == null || !SbConfig.configured()) return false;
+        long gen = accountGen;
+        String uid = s.userId;
+        SbClient client = SbClient.fromConfig();
+        String raw = client.pullRecordsRaw(s);
+        if (raw == null && accountStill(gen, uid)) {
+            // One forced-refresh retry (stale token), then honest failure.
+            s = freshSession(true);
+            if (s != null && accountStill(gen, uid)) {
+                raw = client.pullRecordsRaw(s);
+            }
+        }
+        if (!accountStill(gen, uid)) {
+            Guard.log(Level.WARN, "sb", "sync aborted: account changed");
+            return false;
+        }
+        if (raw == null) {
+            lastRetryAfterMs = client.lastRetryAfterMs();
+            recordResult("sb_sync_failed");
+            return false;
+        }
+        List<SbMerge.Record> remote = parseRowsStrict(raw);
+        if (remote == null) {
+            // Malformed pull: merging against an empty/garbled remote
+            // and pushing would overwrite the account's real records.
+            // Abort the whole round; nothing applied, nothing pushed.
+            Guard.log(Level.WARN, "sb", "sync aborted: malformed pull");
+            recordResult("sb_sync_failed");
+            return false;
+        }
+        // Build local records BEFORE applying anything: an encrypt
+        // failure must abort the push, not ship an empty sources blob
+        // over the account's real one.
+        // Push watermark: local changes stamped after this instant
+        // are not in the snapshot below, so a successful push must
+        // not mark them pushed (lastPushMs = completion time did
+        // exactly that and silently dropped mid-round edits).
+        long pushWatermarkMs = System.currentTimeMillis() - 1L;
+        List<SbMerge.Record> local = localRecords(uid);
+        if (local == null) {
+            Guard.log(Level.WARN, "sb", "sync aborted: local encrypt failed");
+            recordResult("sb_sync_failed");
+            return false;
+        }
+        // Profile tombstones (v1.44): union local + every payload's map
+        // (pure computation here; applied below, after the account
+        // check), never resurrect or re-push the dead.
+        Map<String, Long> tombs = Store.exportProfileTombs();
+        for (SbMerge.Record r : remote) {
+            try {
+                tombs = SbMerge.unionTombs(tombs, parseLongMap(
+                    new JSONObject(r.payload).optJSONObject("prof_tombs")));
+            } catch (Exception ignored) {}
+        }
+        int[] dropped = new int[1];
+        List<SbMerge.Record> merged = SbMerge.filterTombstoned(
+                SbMerge.merge(local, remote, dropped), tombs);
+        if (!registerAndCheckDevice(client, s)) {
+            recordResult("device_revoked");
+            return false;
+        }
+        if (!accountStill(gen, uid)) {
+            Guard.log(Level.WARN, "sb", "sync aborted before apply: account changed");
+            return false;
+        }
+        // Tombstones are applied only now, under the account they
+        // came from: applying them earlier deleted local profiles
+        // (and issued server deletes) even when the account had
+        // switched mid-round and the round was about to abort.
+        for (Map.Entry<String, Long> e : tombs.entrySet()) {
+            Store.applyProfileTombstone(e.getKey(), e.getValue());
+        }
+        // Best-effort server cleanup of tombstoned rows (own-row delete;
+        // harmless failure when the policy is not pasted yet).
+        for (SbMerge.Record r : remote) {
+            if (!accountStill(gen, uid)) break;
+            long tomb = tombs.getOrDefault(r.profileId, 0L);
+            if (SbMerge.tombstoneWins(tomb, r.updatedAt)) {
+                try { client.deleteRecord(s, r.profileId); }
+                catch (Exception ignored) {}
+            }
+        }
+
+        int before = Store.loadSources().size();
+        int applied = -1;
+        SbMerge.Record newestRemote = null;
+        for (SbMerge.Record r : remote) {
+            long tomb = tombs.getOrDefault(r.profileId, 0L);
+            if (SbMerge.tombstoneWins(tomb, r.updatedAt)) continue;
+            if (newestRemote == null || SbMerge.wins(r, newestRemote)) {
+                newestRemote = r;
+            }
+            applyProfileRecord(r);
+        }
+        if (newestRemote != null) {
+            applied = applySourcesRecord(s.userId, newestRemote);
+        }
+        lastAppliedSources = applied;
+        lastChanged = Store.loadSources().size() != before || applied > 0;
+
+        if (!accountStill(gen, uid)) {
+            Guard.log(Level.WARN, "sb", "sync aborted before push: account changed");
+            return false;
+        }
+        boolean ok = client.pushRecords(s, SbMerge.toPush(merged, remote));
+        if (ok) {
+            lastPushMs = pushWatermarkMs;
+            Store.putAccountPref("sb_last_sync_at",
+                Long.toString(System.currentTimeMillis()));
+            recordResult("applied=" + Math.max(0, applied)
+                + " profiles=" + merged.size()
+                + " sources=" + Store.loadSources().size()
+                + (dropped[0] > 0 ? " dropped=" + dropped[0] : ""));
+        } else {
+            lastRetryAfterMs = client.lastRetryAfterMs();
+            recordResult("sb_sync_failed");
+        }
+        Guard.log(Level.INFO, "sb", "sync ok=" + ok
+            + " applied=" + applied + " profiles=" + merged.size());
+        return ok;
+    }
+
+    private static void recordResult(String r) {
+        Store.putAccountPref("sb_last_result", r);
+        Store.putAccountPref("sb_last_result_at",
+            Long.toString(System.currentTimeMillis()));
+    }
+
+    static List<SbMerge.Record> parseRows(String body) {
+        List<SbMerge.Record> strict = parseRowsStrict(body);
+        return strict == null ? new ArrayList<>() : strict;
+    }
+
+    /** Strict pull parsing: null = malformed (not a JSON array, a
+     *  non-object row, a missing profile_id, or a payload that is
+     *  present but not an object). An empty array is a legitimately
+     *  empty account and returns an empty list. Callers must abort
+     *  the round on null instead of merging against garbage. */
+    static List<SbMerge.Record> parseRowsStrict(String body) {
+        if (body == null) return null;
+        String t = body.trim();
+        if (!t.startsWith("[") || !t.endsWith("]")) return null;
+        List<SbMerge.Record> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(t);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) return null;
+                SbMerge.Record r = new SbMerge.Record();
+                r.profileId = o.optString("profile_id", "");
+                if (r.profileId.isEmpty()) return null;
+                r.updatedAt = o.optLong("updated_at", 0);
+                // v1.93: future/negative stamps would win LWW forever.
+                if (r.updatedAt < 0 || r.updatedAt > System.currentTimeMillis() + 86_400_000L) return null;
+                r.deviceId = o.optString("device_id", "");
+                if (o.has("payload") && !o.isNull("payload")) {
+                    JSONObject p = o.optJSONObject("payload");
+                    if (p == null) return null;
+                    if (p.has("prof_tombs") && !p.isNull("prof_tombs")
+                            && p.optJSONObject("prof_tombs") == null) {
+                        return null;
+                    }
+                    if (p.has("sources_enc_blob")
+                            && !p.isNull("sources_enc_blob")
+                            && !(p.opt("sources_enc_blob") instanceof String)) {
+                        return null;
+                    }
+                    r.payload = p.toString();
+                } else {
+                    r.payload = "{}";
+                }
+                out.add(r);
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return out;
+    }
+
+    /** Local records; sources leave only as SbCrypto ciphertext.
+     *  Returns null when the sources plaintext or its encryption
+     *  fails: the caller must abort the push rather than overwrite
+     *  the account's blob with an empty/unencrypted one. */
+    static List<SbMerge.Record> localRecords(String accountId) {
+        List<SbMerge.Record> out = new ArrayList<>();
+        String sourcesPlain;
+        try { sourcesPlain = Store.sourcesPlainJson(); }
+        catch (Exception e) { return null; }
+        if (sourcesPlain == null || sourcesPlain.isEmpty()) return null;
+        String cipher = SbCrypto.encrypt(accountId, sourcesPlain);
+        if (cipher == null || cipher.isEmpty()) return null;
+        for (Store.ProfileInfo p : Store.profiles()) {
+            if (p.uuid == null || p.uuid.isEmpty()) continue;
+            JSONObject payload = new JSONObject();
+            try {
+                payload.put("name", p.name);
+                payload.put("color", p.color);
+                payload.put("kids", p.kids);
+                payload.put("fav_stamps",
+                    new JSONObject(longMapJson(
+                        Store.favoriteStampsForUuid(p.uuid))));
+                payload.put("fav_tombs",
+                    new JSONObject(longMapJson(
+                        Store.favoriteTombsForUuid(p.uuid))));
+                payload.put("sources_enc_blob", cipher);
+                // App language rides the profile settings blob so it
+                // follows the account across devices (LWW by stamp).
+                payload.put("applang", Store.hasSetting("applang")
+                    ? Store.settingInt("applang", 0) : -1);
+                payload.put("applang_at", Store.settingAt("applang"));
+                payload.put("v", 2);
+                payload.put("prof_tombs",
+                    new JSONObject(longMapJson(Store.exportProfileTombs())));
+                payload.put("settings", settingsJson());
+            } catch (Exception e) {
+                return null; // partial payload must never be pushed
+            }
+            // Change detection on plaintext payload minus ciphertext
+            // (IV changes every encryption).
+            String hashInput = p.name + "|" + p.color + "|" + p.kids
+                + "|" + Store.favoriteStampsForUuid(p.uuid)
+                + "|" + Store.favoriteTombsForUuid(p.uuid)
+                + "|" + SbCrypto.sha256Hex(sourcesPlain)
+                + "|" + (Store.hasSetting("applang")
+                    ? Store.settingInt("applang", 0) : -1)
+                + "@" + Store.settingAt("applang")
+                + "|" + Store.exportProfileTombs()
+                + "|" + settingsJson().toString();
+            String hash = SbCrypto.sha256Hex(hashInput);
+            String hashKey = "sb_hash_" + p.uuid;
+            String updKey = "sb_updated_" + p.uuid;
+            long updated = parseLong(Store.accountPref(updKey));
+            if (!hash.equals(Store.accountPref(hashKey))) {
+                updated = Math.max(System.currentTimeMillis(),
+                    Math.max(p.updatedAt, updated + 1));
+                Store.putAccountPref(hashKey, hash);
+                Store.putAccountPref(updKey, Long.toString(updated));
+            }
+            SbMerge.Record r = new SbMerge.Record();
+            r.profileId = p.uuid;
+            r.updatedAt = updated;
+            r.deviceId = deviceId();
+            r.payload = payload.toString();
+            out.add(r);
+        }
+        return out;
+    }
+
+    private static String longMapJson(Map<String, Long> m) {
+        JSONObject o = new JSONObject();
+        try {
+            for (Map.Entry<String, Long> e : m.entrySet()) {
+                o.put(e.getKey(), e.getValue());
+            }
+        } catch (Exception ignored) {}
+        return o.toString();
+    }
+
+    private static Map<String, Long> parseLongMap(JSONObject o) {
+        Map<String, Long> m = new HashMap<>();
+        if (o == null) return m;
+        java.util.Iterator<String> it = o.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            m.put(k, o.optLong(k));
+        }
+        return m;
+    }
+
+    private static void applyProfileRecord(SbMerge.Record r) {
+        try {
+            JSONObject p = new JSONObject(r.payload);
+            Store.applyRemoteProfile(r.profileId,
+                p.optString("name", ""), p.optInt("color", 0),
+                r.updatedAt, null, p.optBoolean("kids", false));
+            Store.applyRemoteFavorites(r.profileId,
+                parseLongMap(p.optJSONObject("fav_stamps")),
+                parseLongMap(p.optJSONObject("fav_tombs")));
+            int remoteLang = p.optInt("applang", -1);
+            long remoteLangAt = p.optLong("applang_at", 0);
+            if (remoteLang >= 0 && remoteLang <= 1
+                    && remoteLangAt > Store.settingAt("applang")) {
+                boolean changed = !Store.hasSetting("applang")
+                    || Store.settingInt("applang", 0) != remoteLang;
+                Store.putSettingRemote("applang", remoteLang, remoteLangAt);
+                if (changed) {
+                    Guard.log(Level.INFO, "sb", "applang synced=" + remoteLang);
+                    MAIN.post(LayaliActivity::recreateResumedForLanguage);
+                }
+            }
+            applySettings(p.optJSONObject("settings"));
+        } catch (Exception ignored) {}
+    }
+
+    /** Settings payload: {key:{v,at}} for every synced key present. */
+    static JSONObject settingsJson() {
+        JSONObject o = new JSONObject();
+        try {
+            for (String k : SYNCED_SETTINGS) {
+                if (!Store.hasSetting(k)) continue;
+                JSONObject f = new JSONObject();
+                f.put("v", Store.settingInt(k, 0));
+                f.put("at", Store.settingAt(k));
+                o.put(k, f);
+            }
+        } catch (Exception ignored) {}
+        return o;
+    }
+
+    /** Field-level LWW apply; language flip recreates front screen. */
+    static void applySettings(JSONObject o) {
+        if (o == null) return;
+        boolean langChanged = false;
+        for (String k : SYNCED_SETTINGS) {
+            JSONObject f = o.optJSONObject(k);
+            if (f == null) continue;
+            long at = f.optLong("at", 0);
+            if (!SbMerge.fieldWins(at, Store.settingAt(k))) continue;
+            int v = f.optInt("v", 0);
+            if ("applang".equals(k) && (v < 0 || v > 1)) continue;
+            boolean changed = !Store.hasSetting(k)
+                    || Store.settingInt(k, 0) != v;
+            Store.putSettingRemote(k, v, at);
+            if ("applang".equals(k) && changed) langChanged = true;
+        }
+        if (langChanged) MAIN.post(LayaliActivity::recreateResumedForLanguage);
+    }
+
+    /** Decrypt + union-merge sources; returns merged count or -1. */
+    private static int applySourcesRecord(String accountId,
+                                          SbMerge.Record r) {
+        try {
+            JSONObject p = new JSONObject(r.payload);
+            String plain = SbCrypto.decrypt(accountId,
+                p.optString("sources_enc_blob", ""));
+            if (plain == null) return -1;
+            return Store.mergeRemoteSourcesDetailed(plain)[0];
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+
+    // ---- device registry (prepared schema; honest when absent) ----
+
+    private static String deviceName() {
+        String m = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL;
+        String maker = android.os.Build.MANUFACTURER == null
+                ? "" : android.os.Build.MANUFACTURER;
+        String n = (maker + " " + m).trim();
+        return n.isEmpty() ? "Android" : n;
+    }
+
+    private static String deviceKind() {
+        String k = Store.accountPref("sb_device_kind");
+        return "tv".equals(k) ? "tv" : "phone";
+    }
+
+    /** Register this device and honour a remote revocation.
+     *  Returns false only when this device was revoked. */
+    private static boolean registerAndCheckDevice(SbClient client,
+                                                  SbSession s) {
+        try {
+            client.registerDevice(s, deviceId(), deviceName(),
+                    deviceKind(), Store.accountPref("sb_app_version"));
+            SbClient.Resp r = client.listDevices(s);
+            if (!r.ok) return true; // not activated yet: never block sync
+            for (DeviceInfo d : parseDevices(r.body)) {
+                if (d.thisDevice && d.revokedAt != null
+                        && !d.revokedAt.isEmpty()
+                        && !"null".equals(d.revokedAt)) {
+                    Guard.log(Level.WARN, "sb", "this device revoked");
+                    // Only sign out if the revoked account is still
+                    // the current one (not a newer sign-in).
+                    SbSession now = session();
+                    if (now != null && now.userId.equals(s.userId)) {
+                        signOut();
+                    }
+                    return false;
+                }
+            }
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    static List<DeviceInfo> parseDevices(String body) {
+        List<DeviceInfo> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(body);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                DeviceInfo d = new DeviceInfo();
+                d.id = o.optString("device_id", "");
+                d.name = o.optString("name", "");
+                d.kind = o.optString("device_kind", "");
+                d.appVersion = o.optString("app_version", "");
+                d.lastSeen = o.optString("last_seen", "");
+                d.revokedAt = o.isNull("revoked_at")
+                        ? "" : o.optString("revoked_at", "");
+                d.thisDevice = d.id.equals(deviceId());
+                if (!d.id.isEmpty()) out.add(d);
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    public static void fetchDevices(final DevicesCallback cb) {
+        new Thread(() -> {
+            SbSession s = freshSession(false);
+            if (s == null || !SbConfig.configured()) {
+                MAIN.post(() -> cb.onDevices(false, new ArrayList<>()));
+                return;
+            }
+            long gen = accountGen;
+            SbClient client = SbClient.fromConfig();
+            client.registerDevice(s, deviceId(), deviceName(),
+                    deviceKind(), Store.accountPref("sb_app_version"));
+            SbClient.Resp r = client.listDevices(s);
+            boolean activated = r.ok && accountStill(gen, s.userId);
+            List<DeviceInfo> list = activated
+                    ? parseDevices(r.body) : new ArrayList<>();
+            MAIN.post(() -> cb.onDevices(activated, list));
+        }).start();
+    }
+
+    public static void revokeDevice(final String id, final Callback cb) {
+        new Thread(() -> {
+            SbSession s = freshSession(false);
+            if (s == null) { post(cb, false, "not_activated"); return; }
+            long gen = accountGen;
+            String uid = s.userId;
+            // The refresh above can take seconds: if the account
+            // switched meanwhile, this revoke belongs to the old
+            // account and must not be sent (or reported) as the
+            // current account's action.
+            if (!accountStill(gen, uid)) {
+                post(cb, false, "revoke_failed");
+                return;
+            }
+            SbClient.Resp r = SbClient.fromConfig().revokeDevice(s, id);
+            if (r.ok && accountStill(gen, uid)) post(cb, true, "revoked");
+            else post(cb, false, SbClient.notActivated(r)
+                    ? "not_activated" : "revoke_failed");
+        }).start();
+    }
+
+    /** Account deletion: server RPC first; local sign-out only on
+     *  success. Prepared schema absent = honest not_activated. */
+    public static void deleteAccount(final Callback cb) {
+        new Thread(() -> {
+            SbSession s = freshSession(false);
+            if (s == null || !SbConfig.configured()) {
+                post(cb, false, "not_activated");
+                return;
+            }
+            long gen = accountGen;
+            SbClient.Resp r = SbClient.fromConfig().deleteAccount(s);
+            if (r.ok) {
+                // Do not sign out a different account that signed in
+                // while the deletion RPC was in flight.
+                if (accountStill(gen, s.userId)) signOut();
+                post(cb, true, "delete_done");
+            } else {
+                post(cb, false, SbClient.notActivated(r)
+                        ? "not_activated" : "delete_failed");
+            }
+        }).start();
+    }
+
+    // ---- backup export / restore (user's own file, explicit action) ----
+
+    /** Full backup JSON: profiles, favourites, settings, sources.
+     *  Contains source credentials — the UI warns before sharing. */
+    public static String exportBackupJson() {
+        try {
+            JSONObject w = new JSONObject();
+            w.put("app", "layali");
+            w.put("version", 1);
+            w.put("exportedAt", System.currentTimeMillis());
+            JSONArray profs = new JSONArray();
+            for (Store.ProfileInfo p : Store.profiles()) {
+                JSONObject o = new JSONObject();
+                o.put("uuid", p.uuid == null ? "" : p.uuid);
+                o.put("name", p.name);
+                o.put("color", p.color);
+                o.put("kids", p.kids);
+                o.put("updatedAt", p.updatedAt);
+                o.put("fav_stamps", new JSONObject(longMapJson(
+                        Store.favoriteStampsForUuid(p.uuid))));
+                o.put("fav_tombs", new JSONObject(longMapJson(
+                        Store.favoriteTombsForUuid(p.uuid))));
+                profs.put(o);
+            }
+            w.put("profiles", profs);
+            w.put("prof_tombs",
+                    new JSONObject(longMapJson(Store.exportProfileTombs())));
+            w.put("settings", settingsJson());
+            w.put("sources", new JSONObject(Store.sourcesPlainJson()));
+            return w.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Merge a backup file into this device. False = not a backup. */
+    public static boolean importBackupJson(String text) {
+        try {
+            JSONObject w = new JSONObject(text);
+            if (!"layali".equals(w.optString("app"))) return false;
+            Map<String, Long> tombs = parseLongMap(
+                    w.optJSONObject("prof_tombs"));
+            for (Map.Entry<String, Long> e : tombs.entrySet())
+                Store.applyProfileTombstone(e.getKey(), e.getValue());
+            JSONArray profs = w.optJSONArray("profiles");
+            if (profs != null) {
+                for (int i = 0; i < profs.length(); i++) {
+                    JSONObject o = profs.optJSONObject(i);
+                    if (o == null) continue;
+                    String uuid = o.optString("uuid", "");
+                    if (uuid.isEmpty()) continue;
+                    long upd = o.optLong("updatedAt", 0);
+                    if (SbMerge.tombstoneWins(
+                            tombs.getOrDefault(uuid, 0L), upd)) continue;
+                    Store.applyRemoteProfile(uuid, o.optString("name", ""),
+                            o.optInt("color", 0), upd, null,
+                            o.optBoolean("kids", false));
+                    Store.applyRemoteFavorites(uuid,
+                            parseLongMap(o.optJSONObject("fav_stamps")),
+                            parseLongMap(o.optJSONObject("fav_tombs")));
+                }
+            }
+            applySettings(w.optJSONObject("settings"));
+            JSONObject sources = w.optJSONObject("sources");
+            if (sources != null) {
+                Store.mergeRemoteSourcesDetailed(sources.toString());
+            }
+            noteLocalChange();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static long parseLong(String s) {
+        try { return s == null ? 0 : Long.parseLong(s); }
+        catch (Exception e) { return 0; }
+    }
+
+    private static void post(final Callback cb, final boolean ok,
+                             final String msg) {
+        if (cb != null) MAIN.post(() -> cb.onDone(ok, msg));
+    }
+}

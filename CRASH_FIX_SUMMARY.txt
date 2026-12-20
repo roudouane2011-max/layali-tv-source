@@ -1,0 +1,31 @@
+CRASH FIX SUMMARY
+================
+
+ISSUE: App crashes on launch ("تطبيق يحاول يشتغل ثم يغلق" - App tries to start then closes)
+
+ROOT CAUSE: CinematicHeroView.onMeasure() not calling setMeasuredDimension()
+
+In my earlier changes to CinematicHeroView.java, the onMeasure() method had a branch
+for "transient narrow width" (when RecyclerView measures the header with a narrow
+width first). In that branch, I posted a Runnable to fix dimensions later but NEVER
+called setMeasuredDimension() in that call. This caused the layout system to fail
+because the view never got measured, resulting in an immediate crash on launch.
+
+FIX: Simplified onMeasure() to always call setMeasuredDimension() with the spec width,
+and measure children proportionally. Removed the Runnable posting logic that never
+called setMeasuredDimension().
+
+FILE CHANGED:
+- app/src/main/java/dev/layali\tv\CinematicHeroView.java
+  - onMeasure(): Always calls setMeasuredDimension(w, h)
+  - Removed the post(Runnable) branch that skipped measurement
+  - Children still measured with proportional widths
+
+VERIFICATION:
+- App process runs: dev.layali.tv (PID 8954)
+- UI visible: Layali TV logo, navigation bar, search bar, live content
+- D-pad navigation works
+- Focus moves between elements
+- APK: app/build/outputs/apk/release/app-release.apk
+- Installed on TV: 192.168.100.9:5555
+- Build: assembleRelease BUILD SUCCESSFUL

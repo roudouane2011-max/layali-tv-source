@@ -1,0 +1,33 @@
+package dev.layali.tv;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+/** Mobile redesign gate (owner decisions 2026-12-16, v1.42). */
+public class MobileTest {
+    static int pass, fail;
+    static void check(String n, boolean ok){ if(ok)pass++; else {fail++; System.out.println("FAIL: "+n);} }
+    static String read(String rel){ try{return new String(Files.readAllBytes(Paths.get(rel)),StandardCharsets.UTF_8);}catch(Exception e){return "";} }
+    public static void main(String[] a){
+        String pkg="app/src/main/java/dev/layali/tv/";
+        String ui=read(pkg+"UiAdaptive.java"), acct=read(pkg+"AccountActivity.java"),
+          src=read(pkg+"SourcesActivity.java"), set=read(pkg+"SettingsActivity.java"),
+          nav=read(pkg+"AppNav.java"), live=read(pkg+"LiveActivity.java"),
+          browse=read(pkg+"BrowseActivity.java"), hero=read(pkg+"HeroCarousel.java"),
+          detail=read(pkg+"DetailActivity.java"), guide=read(pkg+"GuideActivity.java"),
+          player=read(pkg+"PlayerActivity.java"), theme=read(pkg+"Theme.java");
+        check("phone columns by width", ui.contains("widthDp / 110"));
+        check("account phone single column", acct.contains("phone ? LinearLayout.VERTICAL") && acct.contains("phone ? 16 : 44"));
+        check("sources list+add fullscreen form", src.contains("showPhoneForm") && src.contains("right.setVisibility(View.GONE)"));
+        check("settings phone grouped list", set.contains("rowView(c, i)") && set.contains("int cols = gridCols"));
+        check("phone settings entry in bottom bar", nav.contains("addPhoneAction(c, st, bar, R.drawable.ic_nav_settings"));
+        check("bottom bar transparent kept", nav.contains("No background container: floating icons"));
+        check("phone bars locale direction", live.contains("LAYOUT_DIRECTION_LOCALE") && browse.contains("LAYOUT_DIRECTION_LOCALE"));
+        check("full screen hero phone", hero.contains("Phone Hero full screen") && hero.contains("bindRich"));
+        check("detail stacked portrait", detail.contains("phonePortrait"));
+        check("guide phone name col", guide.contains("? 190 : 120"));
+        check("player panels clamped", player.contains("widthPixels - dp(32)"));
+        check("touch targets phone", theme.contains("setMinimumHeight(dp(c, 48))"));
+        check("version 1.93/92", read("app/src/main/AndroidManifest.xml").contains("1.93"));
+        System.out.println("MobileTest: "+pass+" passed, "+fail+" failed");
+        if(fail>0) System.exit(1);
+    }
+}

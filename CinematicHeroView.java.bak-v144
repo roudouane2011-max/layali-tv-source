@@ -1,0 +1,321 @@
+package dev.layali.tv;
+
+import android.content.Context;
+import android.graphics.Outline;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.os.Build;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * Cinematic Home hero (owner-approved mockup nmwdhj-hero-lsynmy-y-layali,
+ * «روعه طبقه» 2026-12-16). Full-bleed provider artwork behind a purple
+ * shade, gold-outlined badge, big title, meta line, description, gold
+ * Watch button + round favourite/details actions, floating sharp poster
+ * on TV. No backdrop from the provider: the poster itself is enlarged
+ * and blurred over the purple gradient — never a broken screen.
+ * Home only: every other page keeps the single plain purple.
+ */
+public final class CinematicHeroView extends FrameLayout {
+    private final ImageView backdrop;
+    private final ImageView floatPoster;
+    private final View shade;
+    private final LinearLayout content;
+    private final TextView badge;
+    private final TextView title;
+    private final TextView meta;
+    private final TextView desc;
+    private final TextView watchButton;
+    private final TextView favButton;
+    private final TextView infoButton;
+    private final boolean tv;
+
+    private static final int PLUM = 0xFF1D0321;
+    private static final int PLUM_SOFT = 0xFF3D1157;
+
+    public CinematicHeroView(Context context, boolean isTv) {
+        super(context);
+        tv = isTv;
+        setFocusable(false);
+        // Purple gradient base: the honest fallback when no artwork loads.
+        GradientDrawable base = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{PLUM_SOFT, 0xFF2A0A3E, PLUM});
+        base.setCornerRadius(Theme.dp(context, 18));
+        setBackground(base);
+        setClipToOutline(true);
+        setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(),
+                        Theme.dp(v.getContext(), 18));
+            }
+        });
+
+        backdrop = new ImageView(context);
+        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        backdrop.setScaleX(1.08f);
+        backdrop.setScaleY(1.08f);
+        backdrop.setAlpha(1f);
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                backdrop.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                        Theme.dp(context, 18), Theme.dp(context, 18),
+                        android.graphics.Shader.TileMode.CLAMP));
+            } catch (Throwable ignored) {}
+        }
+        backdrop.setContentDescription(null);
+        backdrop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        addView(backdrop, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
+        shade = new View(context);
+        shade.setBackground(buildShade(context));
+        addView(shade, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
+        floatPoster = new ImageView(context);
+        floatPoster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        floatPoster.setClipToOutline(true);
+        floatPoster.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(),
+                        Theme.dp(v.getContext(), 14));
+            }
+        });
+        floatPoster.setElevation(Theme.dp(context, 12));
+        floatPoster.setVisibility(isTv ? View.VISIBLE : View.GONE);
+        addView(floatPoster, new FrameLayout.LayoutParams(1, 1));
+
+        content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = Theme.dp(context, isTv ? 34 : 18);
+        content.setPadding(pad, Theme.dp(context, 14), pad, Theme.dp(context, 34));
+        addView(content, new FrameLayout.LayoutParams(1, LayoutParams.MATCH_PARENT));
+
+        badge = Theme.text(context, "", 12, Theme.GOLD, true);
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setColor(0x59000000);
+        badgeBg.setCornerRadius(Theme.dp(context, 999));
+        badgeBg.setStroke(Math.max(1, Theme.dp(context, 1.5f)), Theme.GOLD);
+        badge.setBackground(badgeBg);
+        badge.setPadding(Theme.dp(context, 13), Theme.dp(context, 4),
+                Theme.dp(context, 13), Theme.dp(context, 4));
+        badge.setIncludeFontPadding(false);
+        content.addView(badge, new LinearLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+
+        title = Theme.text(context, "", isTv ? 34 : 24, Theme.TEXT, true);
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setShadowLayer(Theme.dp(context, 10), 0, Theme.dp(context, 2), 0xCC000000);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        titleLp.topMargin = Theme.dp(context, 10);
+        content.addView(title, titleLp);
+
+        meta = Theme.text(context, "", isTv ? 14 : 13, 0xFFF3E9FB, true);
+        meta.setMaxLines(1);
+        meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        metaLp.topMargin = Theme.dp(context, 6);
+        content.addView(meta, metaLp);
+
+        desc = Theme.text(context, "", isTv ? 14 : 13, 0xFFEFE6F7, false);
+        desc.setMaxLines(isTv ? 3 : 2);
+        desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        desc.setLineSpacing(0, 1.35f);
+        LinearLayout.LayoutParams descLp = new LinearLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        descLp.topMargin = Theme.dp(context, 8);
+        content.addView(desc, descLp);
+
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams actionsLp = new LinearLayout.LayoutParams(
+                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        actionsLp.topMargin = Theme.dp(context, 16);
+        content.addView(actions, actionsLp);
+
+        watchButton = Theme.text(context,
+                "\u25B6  " + context.getString(R.string.hero_watch),
+                isTv ? 15 : 14, 0xFF2A1503, true);
+        watchButton.setGravity(Gravity.CENTER);
+        watchButton.setPadding(Theme.dp(context, 30), Theme.dp(context, 12),
+                Theme.dp(context, 30), Theme.dp(context, 12));
+        watchButton.setIncludeFontPadding(false);
+        watchButton.setMinHeight(Theme.dp(context, 48));
+        watchButton.setFocusable(true);
+        watchButton.setBackground(watchBg(context, false));
+        watchButton.setOnFocusChangeListener((v, f) -> {
+            v.setBackground(watchBg(v.getContext(), f));
+            v.animate().scaleX(f ? 1.05f : 1f).scaleY(f ? 1.05f : 1f)
+                    .setDuration(Theme.FOCUS_MS).start();
+        });
+        actions.addView(watchButton);
+
+        favButton = roundButton(context, "+");
+        infoButton = roundButton(context, "i");
+        LinearLayout.LayoutParams favLp = new LinearLayout.LayoutParams(
+                Theme.dp(context, 50), Theme.dp(context, 50));
+        favLp.setMarginStart(Theme.dp(context, 12));
+        actions.addView(favButton, favLp);
+        LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(
+                Theme.dp(context, 50), Theme.dp(context, 50));
+        infoLp.setMarginStart(Theme.dp(context, 10));
+        actions.addView(infoButton, infoLp);
+    }
+
+    private GradientDrawable watchBg(Context c, boolean focused) {
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFFFFD34D, Theme.GOLD});
+        g.setCornerRadius(Theme.dp(c, 12));
+        if (focused) g.setStroke(Theme.dp(c, 3), 0xFFFFFFFF);
+        return g;
+    }
+
+    private TextView roundButton(Context c, String glyph) {
+        TextView t = Theme.text(c, glyph, 20, Theme.TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setFocusable(true);
+        t.setBackground(roundBg(c, false, false));
+        t.setOnFocusChangeListener((v, f) -> {
+            boolean added = Boolean.TRUE.equals(v.getTag());
+            v.setBackground(roundBg(v.getContext(), f, added));
+            ((TextView) v).setTextColor(f || added ? Theme.GOLD : Theme.TEXT);
+            v.animate().scaleX(f ? 1.08f : 1f).scaleY(f ? 1.08f : 1f)
+                    .setDuration(Theme.FOCUS_MS).start();
+        });
+        return t;
+    }
+
+    private GradientDrawable roundBg(Context c, boolean focused, boolean added) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x59000000);
+        g.setCornerRadius(Theme.dp(c, 12));
+        g.setStroke(Theme.dp(c, focused ? 3 : 1.5f),
+                focused || added ? Theme.GOLD : 0x99FFFFFF);
+        return g;
+    }
+
+    /** Purple shade: strong at reading-start, bottom fade into the page. */
+    private LayerDrawable buildShade(Context c) {
+        boolean rtl = UiAdaptive.isRtl(c);
+        GradientDrawable side = new GradientDrawable(
+                rtl ? GradientDrawable.Orientation.RIGHT_LEFT
+                        : GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xC7180324, 0x66180324, 0x0D180324, 0x00180324});
+        side.setGradientType(GradientDrawable.LINEAR_GRADIENT);
+        GradientDrawable bottom = new GradientDrawable(
+                GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0xB31D0321, 0x001D0321});
+        GradientDrawable top = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x8C12021C, 0x0012021C});
+        return new LayerDrawable(new android.graphics.drawable.Drawable[]{side, bottom, top});
+    }
+
+    @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int w = MeasureSpec.getSize(widthMeasureSpec);
+        int h = MeasureSpec.getSize(heightMeasureSpec);
+        if (w <= 0 || h <= 0) { setMeasuredDimension(1, 1); return; }
+        int contentW = Math.round(w * (tv ? 0.58f : 0.94f));
+        content.measure(MeasureSpec.makeMeasureSpec(contentW, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+        setMeasuredDimension(w, h);
+    }
+
+    @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        int w = right - left, h = bottom - top;
+        if (w <= 0 || h <= 0) return;
+        boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int contentW = Math.round(w * (tv ? 0.58f : 0.94f));
+        if (rtl) content.layout(w - contentW, 0, w, h);
+        else content.layout(0, 0, contentW, h);
+        if (tv) {
+            int pw = Math.max(Theme.dp(getContext(), 110),
+                    Math.min(Theme.dp(getContext(), 190), Math.round(w * 0.16f)));
+            int ph = Math.round(pw * 1.5f);
+            if (ph > h - Theme.dp(getContext(), 40)) {
+                ph = h - Theme.dp(getContext(), 40);
+                pw = Math.round(ph / 1.5f);
+            }
+            int end = Math.round(w * 0.055f);
+            int y = (h - ph) / 2 - Theme.dp(getContext(), 8);
+            if (rtl) floatPoster.layout(end, y, end + pw, y + ph);
+            else floatPoster.layout(w - end - pw, y, w - end, y + ph);
+        }
+    }
+
+    public boolean isTv() { return tv; }
+
+    public boolean requestInitialFocus() {
+        return watchButton.getVisibility() == View.VISIBLE && watchButton.requestFocus();
+    }
+
+    /** Legacy bind kept for placeholder/empty states. */
+    public void bind(String label, String heading, String description, String imageUrl,
+                     View.OnClickListener playAction, View.OnClickListener detailsAction) {
+        bindRich(label, heading, "", description, imageUrl, false,
+                playAction, null, detailsAction);
+    }
+
+    public void bindRich(String label, String heading, String metaLine, String description,
+                         String imageUrl, boolean isFav,
+                         View.OnClickListener playAction,
+                         View.OnClickListener favAction,
+                         View.OnClickListener detailsAction) {
+        String badgeText = label == null || label.trim().isEmpty()
+                ? getContext().getString(R.string.hero_featured_tonight) : label;
+        SpannableString bs = new SpannableString("\u25CF  " + badgeText);
+        bs.setSpan(new ForegroundColorSpan(0xFFFF4545), 0, 1,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        badge.setText(bs);
+        title.setText(heading == null ? "" : heading);
+        meta.setText(metaLine == null ? "" : metaLine);
+        meta.setVisibility(metaLine == null || metaLine.isEmpty() ? View.GONE : View.VISIBLE);
+        desc.setText(description == null ? "" : description);
+        desc.setVisibility(description == null || description.isEmpty() ? View.GONE : View.VISIBLE);
+
+        watchButton.setOnClickListener(playAction);
+        watchButton.setVisibility(playAction == null ? View.GONE : View.VISIBLE);
+        favButton.setOnClickListener(favAction);
+        favButton.setVisibility(favAction == null ? View.GONE : View.VISIBLE);
+        favButton.setTag(isFav);
+        favButton.setText(isFav ? "\u2713" : "+");
+        favButton.setTextColor(isFav ? Theme.GOLD : Theme.TEXT);
+        favButton.setBackground(roundBg(getContext(), favButton.isFocused(), isFav));
+        infoButton.setOnClickListener(detailsAction);
+        infoButton.setVisibility(detailsAction == null ? View.GONE : View.VISIBLE);
+
+        if (imageUrl == null || imageUrl.trim().isEmpty()) {
+            backdrop.setTag(null);
+            backdrop.setImageDrawable(null);
+            floatPoster.setTag(null);
+            floatPoster.setImageDrawable(null);
+            floatPoster.setVisibility(View.GONE);
+        } else {
+            // Low-memory decode sizes: backdrop is blurred, poster is small.
+            ImageLoader.load(backdrop, imageUrl, tv ? 960 : 720, tv ? 540 : 405);
+            if (tv) {
+                floatPoster.setVisibility(View.VISIBLE);
+                ImageLoader.load(floatPoster, imageUrl, 320, 480);
+            }
+        }
+        shade.setBackground(buildShade(getContext()));
+    }
+}

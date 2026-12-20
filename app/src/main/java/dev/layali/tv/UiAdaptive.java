@@ -1,0 +1,128 @@
+package dev.layali.tv;
+
+import android.app.ActivityManager;
+import android.app.UiModeManager;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.view.View;
+
+/**
+ * Form-factor detection so the same APK adapts to phones, tablets and TV boxes.
+ *
+ * Modes:
+ *  - AUTO   : detect automatically (default)
+ *  - PHONE  : force phone UI (bottom bar, small text, touch-friendly)
+ *  - TV     : force TV UI (left rail, large text, D-pad focus, overscan safe)
+ *
+ * The manual override is persisted per-device and takes precedence over auto-detection.
+ * Auto-detection covers GMS TV boxes (Leanback / UI_MODE_TYPE_TELEVISION) as well as
+ * cheap non-GMS boxes (IRIS 4K, etc.) that lack Leanback: no touchscreen + landscape
+ * + large screen => treated as TV.
+ */
+public final class UiAdaptive {
+    private static final String PREF_MODE = "ui_display_mode";
+    // 0 = AUTO, 1 = PHONE, 2 = TV
+    private static final int MODE_AUTO = 0;
+    private static final int MODE_PHONE = 1;
+    private static final int MODE_TV = 2;
+
+    private UiAdaptive() {}
+
+    /** The user's forced display mode, or MODE_AUTO when not set. */
+    public static int displayMode(Context c) {
+        SharedPreferences sp = Store.sp();
+        if (sp == null) return MODE_AUTO;
+        return sp.getInt(PREF_MODE, MODE_AUTO);
+    }
+
+    /** Persist the user's forced display mode. Callers should refresh UI after setting. */
+    public static void setDisplayMode(Context c, int mode) {
+        SharedPreferences sp = Store.sp();
+        if (sp == null) return;
+        sp.edit().putInt(PREF_MODE, mode).apply();
+    }
+
+    /** True when the effective mode (respecting manual override) is TV. */
+    public static boolean isTV(Context c) {
+        int mode = displayMode(c);
+        if (mode == MODE_TV) return true;
+        if (mode == MODE_PHONE) return false;
+        return isTvByHardware(c);
+    }
+
+    /** Hardware-based detection only (ignores manual override). */
+    public static boolean isTvByHardware(Context c) {
+        // 1) GMS TV: Android TV / Google TV / Fire TV report UI_MODE_TYPE_TELEVISION.
+        try {
+            UiModeManager um = (UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
+            if (um != null && um.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
+                return true;
+        } catch (Exception ignored) {}
+        // 2) Leanback-capable devices (most certified TV boxes).
+        try {
+            if (c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK))
+                return true;
+        } catch (Exception ignored) {}
+        // 3) Cheap non-GMS boxes (e.g. IRIS 4K): no touchscreen, landscape, large screen.
+        try {
+            PackageManager pm = c.getPackageManager();
+            boolean noTouch = !pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+            Configuration cfg = c.getResources().getConfiguration();
+            boolean landscape = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE;
+            boolean large = cfg.smallestScreenWidthDp >= 600 && cfg.screenWidthDp >= 960;
+            if (noTouch && landscape && large) return true;
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    /** True when the device is likely low-end (32-bit, ≤2GB RAM, no GMS TV features).
+     * Used to disable expensive animations and auto-carousels on cheap boxes like IRIS 4K. */
+    public static boolean isLowEnd(Context c) {
+        try {
+            ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) {
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                // ≤ ~1.5GB total RAM usually indicates a low-end box
+                if (mi.totalMem < 1600L * 1024 * 1024) return true;
+            }
+        } catch (Exception ignored) {}
+        // 32-bit process indicator: no 64-bit native support
+        try {
+            String abi = android.os.Build.CPU_ABI;
+            String abi2 = android.os.Build.CPU_ABI2;
+            if (abi.contains("64") || abi2.contains("64") || abi.contains("x86_64")
+                    || abi.contains("arm64") || abi2.contains("arm64"))
+                return false; // 64-bit capable
+        } catch (Exception ignored) {}
+        return true; // assume low-end if we can't confirm 64-bit
+    }
+
+    public static boolean isPhone(Context c) {
+        return !isTV(c);
+    }
+
+    public static boolean isPortrait(Context c) {
+        return c.getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+    }
+
+    public static boolean isRtl(Context c) {
+        return c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+    }
+
+    /** Poster grid columns: 3 on phones, 6 on a 960dp TV (owner decision
+     *  2026-12-15: 6 columns, 2 rows visible), up to 8 on wider TVs. */
+    public static int posterColumns(Context c) {
+        int w = c.getResources().getConfiguration().screenWidthDp;
+        return columnsForWidth(w, isTV(c));
+    }
+
+    /** Pure column rule (unit-testable). */
+    public static int columnsForWidth(int widthDp, boolean tv) {
+        if (!tv) return Math.max(2, Math.min(6, widthDp / 110));
+        // Owner 2026-12-17: posters ~25% smaller -> 8 across on 960dp TV.
+        return Math.max(6, Math.min(10, (widthDp - 190) / 96));
+    }
+}

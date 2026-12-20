@@ -1,0 +1,334 @@
+package dev.layali.tv;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * EPG guide grid (point 3): live channels x time, RTL right-to-left as
+ * approved in Siro (window start at the right, later programmes to the
+ * left, channel names on the right edge). DPAD up/down moves the row,
+ * left/right shifts the window by 30 min, OK plays the channel.
+ * Data (guide fix 2026-12-15): rows render instantly from the catalogue;
+ * programme blocks fill per visible channel (Xtream get_epg) instead of
+ * waiting on the bulk xmltv.php download that kept blocks on
+ * "Loading guide data…" for over a minute on the TV. Bulk XMLTV is used
+ * only when it is the source's actual EPG mode (M3U + EPG URL).
+ */
+public class GuideActivity extends LayaliActivity {
+    private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+    private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+    private static final int MAX_ROWS = 300;
+
+    private GuideView guide;
+    private TextView stateText;
+    private final List<Channel> rows = new ArrayList<>();
+    private long winStart;
+    private int sel;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(Theme.BG);
+        getWindow().setNavigationBarColor(Theme.BG);
+        Store.init(this);
+        winStart = GuidePolicy.windowStart(System.currentTimeMillis());
+        setContentView(build());
+        Catalog.get().ensureLoaded(this);
+        rebuildAsync();
+        if (Catalog.get().epgMode() == 2) {
+            Catalog.get().ensureBulkEpg(this::rebuildAsync);
+        }
+    }
+
+    private int dp(float v) { return Theme.dp(this, v); }
+
+    private View build() {
+        FrameLayout root = new FrameLayout(this);
+        Theme.applyBackground(root);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiAdaptive.isTV(this) ? Theme.safePad(this) : dp(16);
+        col.setPadding(pad, dp(24), pad, dp(16));
+        root.addView(col, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
+        TextView back = Theme.pill(this, "\u2039", false);
+        back.setOnClickListener(v -> finish());
+        bar.addView(back);
+        TextView title = Theme.text(this, getString(R.string.nav_guide), 22, Theme.TEXT, true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        tlp.setMarginStart(dp(10));
+        bar.addView(title, tlp);
+        TextView hint = Theme.text(this, getString(R.string.guide_hint), 12, Theme.MUTED, false);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+        hlp.setMarginStart(dp(16));
+        bar.addView(hint, hlp);
+        col.addView(bar, new LinearLayout.LayoutParams(MATCH, WRAP));
+
+        guide = new GuideView();
+        guide.setFocusable(true);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(MATCH, 0, 1f);
+        glp.topMargin = dp(14);
+        col.addView(guide, glp);
+        guide.requestFocus();
+
+        stateText = Theme.text(this, "", 15, Theme.MUTED, false);
+        stateText.setGravity(Gravity.CENTER);
+        stateText.setVisibility(View.GONE);
+        root.addView(stateText, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER));
+        return AppNav.wrap(this, root, AppNav.TAB_GUIDE);
+    }
+
+    /**
+     * Collect guide rows off the main thread (catalogue can hold 100k+
+     * records): live channels that carry an EPG id first (their blocks can
+     * fill), then the rest, capped. Rows show immediately; blocks arrive
+     * per visible channel via fetchVisibleEpg().
+     */
+    private void rebuildAsync() {
+        new Thread(() -> {
+            // EPG belongs to the active source: its channels first (free
+            // catalogue rows have tvg-id slugs the panel cannot answer),
+            // then numeric-id channels, then the rest.
+            String active = Catalog.get().activeSourceLabel();
+            List<Channel> mine = new ArrayList<>();
+            List<Channel> numeric = new ArrayList<>();
+            List<Channel> rest = new ArrayList<>();
+            for (Channel c : Catalog.get().all()) {
+                if (c.kind() != Channel.KIND_LIVE) continue;
+                if (!active.isEmpty() && active.equals(c.sourceName)) {
+                    if (mine.size() < MAX_ROWS) mine.add(c);
+                } else if (GuidePolicy.numericId(c.epgId)) {
+                    if (numeric.size() < MAX_ROWS) numeric.add(c);
+                } else if (rest.size() < MAX_ROWS) {
+                    rest.add(c);
+                }
+                if (mine.size() >= MAX_ROWS) break;
+            }
+            List<Channel> out = new ArrayList<>(mine);
+            for (Channel c : numeric) {
+                if (out.size() >= MAX_ROWS) break;
+                out.add(c);
+            }
+            for (Channel c : rest) {
+                if (out.size() >= MAX_ROWS) break;
+                out.add(c);
+            }
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                rows.clear();
+                rows.addAll(out);
+                if (sel >= rows.size()) sel = Math.max(0, rows.size() - 1);
+                boolean anyBlock = false;
+                for (Channel c : rows) {
+                    if (!Catalog.get().epgFor(c).isEmpty()) { anyBlock = true; break; }
+                }
+                if (rows.isEmpty()) {
+                    stateText.setText(R.string.guide_empty);
+                    stateText.setVisibility(View.VISIBLE);
+                } else if (!anyBlock && (Catalog.get().epgMode() == 0
+                        || Catalog.get().isEpgBulkLoaded())) {
+                    // Honest empty state: no EPG source, or EPG arrived empty.
+                    stateText.setText(R.string.guide_empty);
+                    stateText.setVisibility(View.VISIBLE);
+                } else {
+                    stateText.setVisibility(View.GONE);
+                }
+                guide.invalidate();
+                fetchVisibleEpg();
+            });
+        }).start();
+    }
+
+    private boolean bulkFallbackTried;
+
+    /**
+     * Fetch EPG for the visible page (+buffer); each arrival redraws blocks.
+     * If the panel's per-channel EPG yields nothing for the whole page,
+     * fall back once to bulk XMLTV in the background (cached file paints
+     * first) — rows stay visible meanwhile, never a stuck loading screen.
+     */
+    private void fetchVisibleEpg() {
+        if (rows.isEmpty() || Catalog.get().epgMode() != 1) return;
+        int visible = guide.getHeight() > 0
+                ? Math.max(1, (guide.getHeight() - dp(30)) / dp(54)) : 12;
+        int[] range = GuidePolicy.fetchRange(sel, visible, rows.size());
+        final int[] pending = {0};
+        final boolean[] any = {false};
+        for (int i = range[0]; i < range[1]; i++) {
+            final Channel c = rows.get(i);
+            if (!Catalog.get().epgFor(c).isEmpty()) any[0] = true;
+            if (c.epgId.isEmpty() || Catalog.get().epgKnown(c)) continue;
+            pending[0]++;
+            Catalog.get().ensureEpgFor(this, c, () -> {
+                if (isFinishing()) return;
+                if (!Catalog.get().epgFor(c).isEmpty()) any[0] = true;
+                guide.invalidate();
+                if (--pending[0] <= 0 && !any[0] && !bulkFallbackTried) {
+                    bulkFallbackTried = true;
+                    stateText.setText(R.string.guide_loading);
+                    stateText.setVisibility(View.VISIBLE);
+                    Catalog.get().ensureBulkEpg(() -> {
+                        stateText.setVisibility(View.GONE);
+                        rebuildAsync();
+                    });
+                }
+            });
+        }
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        // Long-press OK must play once, not relaunch the player on
+        // every key repeat.
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() > 0
+                && (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER
+                || e.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                || e.getKeyCode() == KeyEvent.KEYCODE_NUMPAD_ENTER
+                || e.getKeyCode() == KeyEvent.KEYCODE_BACK))
+            return true;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && guide.hasFocus()) {
+            switch (e.getKeyCode()) {
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    if (sel < rows.size() - 1) { sel++; guide.invalidate(); fetchVisibleEpg(); }
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    if (sel > 0) { sel--; guide.invalidate(); fetchVisibleEpg(); }
+                    else AppNav.focusTopBar(this); // v1.93: no Up trap at row 0
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                    // RTL: left = later; LTR: left = earlier (v1.93).
+                    winStart = UiAdaptive.isRtl(this) ? winStart + 30L * 60_000L
+                            : Math.max(GuidePolicy.windowStart(System.currentTimeMillis()),
+                                    winStart - 30L * 60_000L);
+                    guide.invalidate();
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    winStart = UiAdaptive.isRtl(this)
+                            ? Math.max(GuidePolicy.windowStart(System.currentTimeMillis()),
+                                    winStart - 30L * 60_000L)
+                            : winStart + 30L * 60_000L;
+                    guide.invalidate();
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                    playSelected();
+                    return true;
+                default:
+                    break;
+            }
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    private void playSelected() {
+        if (sel < 0 || sel >= rows.size()) return;
+        Catalog.get().setPlaylist(new ArrayList<>(rows));
+        Intent i = new Intent(this, PlayerActivity.class);
+        i.putExtra("pos", sel);
+        startActivity(i);
+    }
+
+    private final class GuideView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.getDefault());
+
+        GuideView() { super(GuideActivity.this); }
+
+        @Override protected void onDraw(Canvas cv) {
+            super.onDraw(cv);
+            float w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            float nameW = dp(UiAdaptive.isTV(getContext()) ? 190 : 120);
+            float gridW = w - nameW;
+            float headerH = dp(30);
+            float rowH = dp(54);
+            long now = System.currentTimeMillis();
+
+            // Header ticks (RTL: earlier at right).
+            paint.setColor(Theme.MUTED);
+            paint.setTextSize(dp(UiAdaptive.isTV(getContext()) ? 12 : 13));
+            paint.setTypeface(Theme.regular(getContext()));
+            paint.setTextAlign(Paint.Align.CENTER);
+            for (long t : GuidePolicy.ticks(winStart)) {
+                float x = GuidePolicy.xFor(t, winStart, gridW);
+                cv.drawText(hm.format(new Date(t)), x, dp(20), paint);
+                paint.setColor(0x33FFFFFF);
+                cv.drawLine(x, headerH, x, h, paint);
+                paint.setColor(Theme.MUTED);
+            }
+
+            int visible = Math.max(1, (int) ((h - headerH) / rowH));
+            int first = Math.max(0, Math.min(sel - visible / 2,
+                    Math.max(0, rows.size() - visible)));
+            for (int vi = 0; vi < visible && first + vi < rows.size(); vi++) {
+                int idx = first + vi;
+                Channel c = rows.get(idx);
+                float top = headerH + vi * rowH;
+                boolean selected = idx == sel;
+                if (selected) {
+                    paint.setColor(0x33D6A52C);
+                    cv.drawRect(0, top, w, top + rowH, paint);
+                }
+                // Channel name on the right edge (RTL leading side).
+                paint.setColor(selected ? Color.WHITE : Theme.TEXT);
+                paint.setTextSize(dp(14));
+                paint.setTypeface(Theme.bold(getContext()));
+                paint.setTextAlign(Paint.Align.RIGHT);
+                String name = TextUtils.ellipsize(c.name, new android.text.TextPaint(paint),
+                        nameW - dp(16), TextUtils.TruncateAt.END).toString();
+                cv.drawText(name, w - dp(8), top + rowH / 2 + dp(5), paint);
+
+                for (EpgProgramme p : Catalog.get().epgFor(c)) {
+                    float[] blk = GuidePolicy.block(p.startMs, p.endMs, winStart, gridW);
+                    if (blk == null) continue;
+                    RectF r = new RectF(blk[0] + dp(2), top + dp(5),
+                            blk[1] - dp(2), top + rowH - dp(5));
+                    boolean current = p.covers(now);
+                    paint.setColor(current ? Theme.BRAND : 0xFF1C1A17);
+                    cv.drawRoundRect(r, dp(8), dp(8), paint);
+                    if (r.width() > dp(56)) {
+                        paint.setColor(Color.WHITE);
+                        paint.setTextSize(dp(12));
+                        paint.setTypeface(Theme.regular(getContext()));
+                        paint.setTextAlign(Paint.Align.RIGHT);
+                        String t = TextUtils.ellipsize(p.title,
+                                new android.text.TextPaint(paint), r.width() - dp(14),
+                                TextUtils.TruncateAt.END).toString();
+                        cv.drawText(t, r.right - dp(7), top + rowH / 2 + dp(4), paint);
+                    }
+                }
+            }
+
+            // Now line.
+            if (now >= winStart && now < winStart + GuidePolicy.WINDOW_MS) {
+                float x = GuidePolicy.xFor(now, winStart, gridW);
+                paint.setColor(Theme.ACCENT);
+                paint.setStrokeWidth(dp(2));
+                cv.drawLine(x, headerH, x, h, paint);
+                paint.setStrokeWidth(0);
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The ONE unified window/page background base (mirrored in Theme.BG). -->
+    <color name="bg_unified">#08090D</color>
+    <color name="splash_bg">#08090D</color>
+</resources>

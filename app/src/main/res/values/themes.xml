@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App theme: pins the window background so no activity flashes the default
+         Material background before its unified root paints. -->
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_unified</item>
+        <item name="android:colorAccent">#D6A52C</item>
+    </style>
+    <style name="SplashTheme" parent="@style/AppTheme">
+        <item name="android:windowBackground">@drawable/splash_bg</item>
+    </style>
+</resources>

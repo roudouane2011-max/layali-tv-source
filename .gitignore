@@ -1,0 +1,17 @@
+out/
+out-test/
+*.apk
+*.idsig
+*.keystore
+build.log
+libs/
+__pycache__/
+.gradle/
+build/
+app/build/
+local.properties
+*.aab
+signing.properties
+*.7z
+layali_ui.xml
+*.png
