@@ -1,10 +1,9 @@
-out/
+﻿out/
 out-test/
 *.apk
 *.idsig
 *.keystore
 build.log
-libs/
 __pycache__/
 .gradle/
 build/
@@ -14,4 +13,10 @@ local.properties
 signing.properties
 *.7z
 layali_ui.xml
-*.png
+
+# local debugging artifacts
+*.bak
+*.bak-*
+tv_ui*.xml
+picker*.xml
+phone_final.xml
