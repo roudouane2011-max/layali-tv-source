@@ -161,6 +161,10 @@ public class HomeV159Test {
                 && home.contains("candidates.removeIf(HeroCarousel::isWatched)"));
         check("stale discovery callback guarded", home.contains("buildGen != discoveryGen")
                 && home.contains("++discoveryGen"));
+        check("empty row restores the focus ladder", home.contains("matchRowBox.setTag(null)")
+                && home.contains("newsBox.setTag(null)")
+                && home.contains("refreshFirstRowContainer()")
+                && home.contains("applyOneRow();"));
 
         // ---- layout numbers (1920x1080, density 2)
         check("hero 100% share", TopBarPolicy.homeHeroFits(1080,1080));

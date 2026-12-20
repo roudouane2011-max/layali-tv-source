@@ -1472,6 +1472,21 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         while (rows.size() > 6) rows.remove(rows.size() - 1);
         return rows;
     }
+
+    /** Keep the Hero/first-row ladder anchored to the first row that still
+     *  exists. News can become the first row when Continue and Matches are
+     *  empty; retaining a hidden Match scroll view here breaks Down/Up. */
+    private void refreshFirstRowContainer() {
+        firstRowContainer = null;
+        for (View row : homeRowBoxes()) {
+            HorizontalScrollView scroll = rowScrollIn(row);
+            if (scroll != null) {
+                firstRowContainer = scroll;
+                return;
+            }
+        }
+    }
+
     /** Cancel every pending/delayed focus intent (new explicit target). */
     private void cancelPendingFocus() {
         focusGen++;
@@ -2586,6 +2601,13 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         cancelDelayed(matchCountdownTick);
         if (upcomingFixtures.isEmpty() || liveMode) {
             matchRowBox.setVisibility(View.GONE);
+            // If Match was the active TV row, remove its stale row tag
+            // before recalculating the one-row ladder. Otherwise the
+            // hidden row remains treated as active and Down/Up can land
+            // on an empty strip after a fixture expires.
+            matchRowBox.setTag(null);
+            applyOneRow();
+            refreshFirstRowContainer();
             if (hadFocus && getCurrentFocus() == null) {
                 final int gen = focusGen;
                 matchRowBox.post(() -> {
@@ -2711,10 +2733,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             matchRow.getChildAt(Math.max(0, Math.min(focusIdx,
                     matchRow.getChildCount() - 1))).requestFocus();
         applyOneRow();
+        refreshFirstRowContainer();
         if (!matchCountdownViews.isEmpty())
             postDelayed(matchCountdownTick, 1000L);
-        if (cwBox == null || cwBox.getVisibility() != View.VISIBLE)
-            firstRowContainer = matchRowScroll;
     }
 
     /** Background pass over the unified catalogue: rails + hero candidates. */
@@ -3213,7 +3234,21 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         newsRow.removeAllViews();
         if (items == null || items.isEmpty()) {
             newsBox.setVisibility(View.GONE);
-            if ("oneRowHidden".equals(newsBox.getTag())) newsBox.setTag(null);
+            // Match the expiry path: an active News row must not keep its
+            // old "homeRow" tag after its cards disappear. Recompute the
+            // remaining row before trying to restore focus.
+            newsBox.setTag(null);
+            applyOneRow();
+            refreshFirstRowContainer();
+            if (hadFocus && getCurrentFocus() == null) {
+                final int gen = focusGen;
+                newsBox.post(() -> {
+                    if (gen == focusGen && getCurrentFocus() == null
+                            && !focusFirstRowCard()
+                            && heroCarousel != null && !sceneOnly)
+                        heroCarousel.requestInitialFocus();
+                });
+            }
             return;
         }
         newsLoaded = true;
@@ -3266,6 +3301,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         }
         newsBox.setVisibility(View.VISIBLE);
         applyOneRow();
+        refreshFirstRowContainer();
         if (hadFocus && getCurrentFocus() == null
                 && newsRow.getChildCount() > 0)
             newsRow.getChildAt(Math.max(0, Math.min(focusIdx,
@@ -3314,7 +3350,10 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (cwBox == null || cwRow == null) return;
         // Only rebuild the continue-watching row if history actually changed.
         String newSig = computeContinueWatchSig();
-        if (newSig.equals(continueWatchSig)) return;
+        if (newSig.equals(continueWatchSig)) {
+            refreshFirstRowContainer();
+            return;
+        }
         continueWatchSig = newSig;
         int cwFocusIdx = getCurrentFocus() != null
                 && isInside(cwRow, getCurrentFocus())
@@ -3342,12 +3381,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         }
         cwBox.setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
         if (entries.isEmpty() && "oneRowHidden".equals(cwBox.getTag())) cwBox.setTag(null);
-        if (!entries.isEmpty()) {
-            // Continue is the first row when present.
-            View cwSv = cwRow.getParent() instanceof View
-                    ? (View) cwRow.getParent() : cwBox;
-            firstRowContainer = cwSv;
-        }
+        // The first-row anchor is recomputed after all rows are rebuilt;
+        // Continue may be absent while News becomes the first entry.
         final boolean tv = UiAdaptive.capabilities(this).tv;
         // Poster width; plate height is 1.5x (2:3, PosterPlate default).
         // The plate IS the poster bounds: artwork crop-fills it edge to
@@ -3462,6 +3497,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             cwRow.addView(item, cwIlp);
         }
         applyOneRow();
+        refreshFirstRowContainer();
         restoreContinueFocus(cwFocusIdx);
     }
 
