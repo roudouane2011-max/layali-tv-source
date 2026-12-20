@@ -38,14 +38,21 @@ These are **documented trade-offs**, not bugs to re-report:
    URL. The app allows cleartext for *provider* hosts only (see
    `res/xml/network_security_config.xml`); Supabase, update checks and subtitle
    downloads are HTTPS-only in code.
-2. **`SbCrypto` is not end-to-end for sync records.** Sync payloads are
-   encrypted with a key derived from the account id, which the server can also
-   derive; the server therefore *could* read them. The derived key is now
-   memoised per account for speed (PBKDF2, 120k rounds, used to run per record)
-   and dropped by `SbCrypto.forget()` on sign-out. Treat sync as
-   "encrypted at rest by the client" and do not put provider passwords in a
-   synced profile beyond what the app already stores. Pairing payloads *are*
-   end-to-end (key = the 6-digit code, never sent to the server in plaintext).
+2. **Sync is now end-to-end by default — with an honest window.** New records
+   are written as `l2:` under a 32-byte data key (`DEK`) that only the user's
+   devices hold; the server stores just `wrapped_dek` (`ek2|…`, the DEK sealed
+   under PBKDF2 of the 24-character recovery code). The server can no longer
+   read synced sources or watch history. Three deliberate limits remain:
+   * records written before the update stay `l1:` (key derived from the account
+     id, server-derivable) until the next push rewrites them — "re-encrypt now"
+     in the account screen forces that immediately;
+   * an account whose device has not been unlocked yet keeps writing `l1:`
+     rather than losing data, so a locked account is *not* E2E until unlocked;
+   * the rollback switch `sync_e2e=0` returns to `l1:` without deleting
+     anything, and `l1:` records stay readable forever.
+   Pairing payloads *are* end-to-end (key = the 6-digit code, never sent to the
+   server in plaintext), and the data key can ride inside that payload so a new
+   TV skips typing the recovery code. See `docs/SYNC-E2E.md`.
 3. **The PIN is a profile gate, not disk encryption.** Anyone with root or an
    ADB backup of a debuggable build can read the catalogue. Keep
    `android:debuggable` off in release (it is).

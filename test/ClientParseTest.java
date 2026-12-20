@@ -146,6 +146,23 @@ public final class ClientParseTest {
         eq(esc.optString("t"), "a\"b", "json escaped quote");
         eq(esc.optString("ar"), "ليالي\nTV", "json arabic + newline escape");
 
+        // ---- account-key payload (E2E sync row, pull side)
+        eq(SbClient.firstWrappedDek("[{\"wrapped_dek\":\"ek2|AA|BB\"}]"),
+            "ek2|AA|BB", "wrapped_dek parsed");
+        eq(SbClient.firstWrappedDek("[]"), null, "empty array has no key");
+        eq(SbClient.firstWrappedDek("[{\"wrapped_dek\":\"\"}]"), null,
+            "empty wrapped_dek is not a key");
+        eq(SbClient.firstWrappedDek(null), null, "null body");
+        eq(SbClient.firstWrappedDek("<!doctype html>"), null,
+            "html error page is not a key");
+        eq(SbClient.firstWrappedDek("{\"wrapped_dek\":\"ek1|AA}"), null,
+            "unterminated value is refused whole");
+        eq(SbClient.firstWrappedDek(
+                "[{\"user_id\":\"u\",\"wrapped_dek\":\"ek2|x\\\"y\"}]"),
+            "ek2|x\"y", "escaped quote inside the value");
+        eq(SbClient.firstWrappedDek("{\"other\":\"z\"}"), null,
+            "missing field");
+
         System.out.println("ClientParseTest " + (checks - fails) + "/" + checks);
         if (fails > 0) System.exit(1);
     }

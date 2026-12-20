@@ -155,9 +155,12 @@ public class SbPairActivity extends LayaliActivity {
             String status = SbClient.pairingStatusOf(
                 SbClient.fromConfig().pollPairing(sid));
             if ("confirmed".equals(status)) {
-                SbSession s = SbClient.fromConfig()
-                    .exchangePairing(sid, c);
+                SbClient pc = SbClient.fromConfig();
+                SbSession s = pc.exchangePairing(sid, c);
                 if (s != null) {
+                    // Take the data key with the session when the other
+                    // device had end-to-end sync on (see SyncKeys.adopt).
+                    SyncKeys.adopt(pc.pairingDek());
                     SbSync.saveSession(s);
                     ui.post(() -> {
                         if (!alive) return;

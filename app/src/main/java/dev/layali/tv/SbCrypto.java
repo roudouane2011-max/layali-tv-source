@@ -126,6 +126,60 @@ public final class SbCrypto {
         return s != null && s.startsWith(PREFIX);
     }
 
+    // ---- E2E records (P1) --------------------------------------------
+    //
+    // "l2:" marks a record encrypted under the user's own data key
+    // (the DEK from docs/SYNC-E2E.md) instead of the account-derived
+    // key. Both prefixes must stay readable forever: a device that has
+    // not been unlocked yet can still pull an "l1:" record, and an
+    // old client that only knows "l1:" simply skips "l2:" records
+    // (it already treats an undecryptable blob as "keep local data").
+
+    public static final String E2E_PREFIX = "l2:";
+
+    /** Encrypt under an explicit 32-byte key: "l2:"+b64(iv‖ct). */
+    public static String encryptWithKey(byte[] key, String plain) {
+        if (key == null || key.length != 32 || plain == null) return null;
+        try {
+            byte[] iv = new byte[IV_BYTES];
+            new SecureRandom().nextBytes(iv);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"),
+                new GCMParameterSpec(128, iv));
+            byte[] ct = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+            byte[] blob = new byte[iv.length + ct.length];
+            System.arraycopy(iv, 0, blob, 0, iv.length);
+            System.arraycopy(ct, 0, blob, iv.length, ct.length);
+            return E2E_PREFIX + b64encode(blob);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Decrypt an "l2:" record; null when the key is wrong or the blob
+     *  was tampered with (callers keep their local data in that case). */
+    public static String decryptWithKey(byte[] key, String stored) {
+        if (key == null || key.length != 32 || stored == null
+                || !stored.startsWith(E2E_PREFIX)) {
+            return null;
+        }
+        try {
+            byte[] blob = b64decode(stored.substring(E2E_PREFIX.length()));
+            if (blob == null || blob.length <= IV_BYTES) return null;
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"),
+                new GCMParameterSpec(128, blob, 0, IV_BYTES));
+            byte[] pt = c.doFinal(blob, IV_BYTES, blob.length - IV_BYTES);
+            return new String(pt, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static boolean isEndToEnd(String s) {
+        return s != null && s.startsWith(E2E_PREFIX);
+    }
+
     /** SHA-256 hex (pairing-code hashing, PKCE challenge input). */
     public static String sha256Hex(String s) {
         try {

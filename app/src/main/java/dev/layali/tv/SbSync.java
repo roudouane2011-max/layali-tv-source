@@ -254,9 +254,12 @@ public final class SbSync {
     }
 
     public static void signOut() {
-        // Drop the derived sync key: a signed-out device must not keep
-        // the key that decrypts this account's records in memory.
+        // Drop every key this device held for the account: the derived
+        // "l1:" key, the end-to-end data key in RAM, and its Keystore
+        // sealed copy. A signed-out device must not be able to open the
+        // account's records any more.
         SbCrypto.forget();
+        SyncKeys.forget();
         SbSession s = session();
         saveSession(null);
         Store.putAccountPref("sb_last_sync_at", "");
@@ -430,6 +433,11 @@ public final class SbSync {
         long gen = accountGen;
         String uid = s.userId;
         SbClient client = SbClient.fromConfig();
+        // End-to-end keys (default on): load the device copy, or create
+        // one on the first device, or leave the account "locked" until
+        // the user types the recovery code. Never blocks the round:
+        // a locked account still syncs, just with "l1:" records.
+        SyncKeys.prepare(client, s);
         String raw = client.pullRecordsRaw(s);
         if (raw == null && accountStill(gen, uid)) {
             // One forced-refresh retry (stale token), then honest failure.
@@ -530,6 +538,17 @@ public final class SbSync {
             Guard.log(Level.WARN, "sb", "sync aborted before push: account changed");
             return false;
         }
+        // A locked account (no data key on this device) can read "l1:"
+        // rows and its own local data, but not the account's "l2:" blobs.
+        // Pushing now would replace an unreadable blob with the subset
+        // this device happens to see, so the round stays pull-only until
+        // the recovery code is entered.
+        if (hasUnreadableRemote(remote)) {
+            Guard.log(Level.WARN, "sb",
+                "sync pull-only: account locked (no data key)");
+            recordResult("sb_sync_locked");
+            return true;
+        }
         boolean ok = client.pushRecords(s, SbMerge.toPush(merged, remote));
         if (ok) {
             lastPushMs = pushWatermarkMs;
@@ -546,6 +565,27 @@ public final class SbSync {
         Guard.log(Level.INFO, "sb", "sync ok=" + ok
             + " applied=" + applied + " profiles=" + merged.size());
         return ok;
+    }
+
+    /** Any remote payload sealed with a key this device does not have? */
+    static boolean hasUnreadableRemote(List<SbMerge.Record> remote) {
+        if (SyncCipher.e2eActive() || remote == null) return false;
+        for (SbMerge.Record r : remote) {
+            if (r == null || r.payload == null) continue;
+            try {
+                JSONObject p = new JSONObject(r.payload);
+                if (SbCrypto.isEndToEnd(p.optString("sources_enc_blob", ""))
+                        || SbCrypto.isEndToEnd(
+                                p.optString("history_enc_blob", ""))) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+                // Malformed rows are refused whole elsewhere; they cannot
+                // be evidence of a locked account.
+                Guard.ignored("sync", ignored);
+            }
+        }
+        return false;
     }
 
     private static void recordResult(String r) {
@@ -615,8 +655,12 @@ public final class SbSync {
         try { sourcesPlain = Store.sourcesPlainJson(); }
         catch (Exception e) { return null; }
         if (sourcesPlain == null || sourcesPlain.isEmpty()) return null;
-        String cipher = SbCrypto.encrypt(accountId, sourcesPlain);
-        if (cipher == null || cipher.isEmpty()) return null;
+        // One cipher for the whole push: it writes "l2:" once the data
+        // key is loaded, and falls back to "l1:" only while the account
+        // is still locked (or the rollback flag is set).
+        SyncCipher cipher = SyncCipher.forAccount(accountId);
+        String cipherText = cipher.encrypt(sourcesPlain);
+        if (cipherText == null || cipherText.isEmpty()) return null;
         for (Store.ProfileInfo p : Store.profiles()) {
             if (p.uuid == null || p.uuid.isEmpty()) continue;
             JSONObject payload = new JSONObject();
@@ -631,10 +675,10 @@ public final class SbSync {
                 payload.put("fav_tombs",
                     new JSONObject(longMapJson(
                         Store.favoriteTombsForUuid(p.uuid))));
-                payload.put("sources_enc_blob", cipher);
+                payload.put("sources_enc_blob", cipherText);
                 try { historyPlain = historyPlainJson(p.uuid); }
                 catch (Exception e) { return null; }
-                String historyCipher = SbCrypto.encrypt(accountId, historyPlain);
+                String historyCipher = cipher.encrypt(historyPlain);
                 if (historyCipher == null || historyCipher.isEmpty()) return null;
                 // Watch history contains stream URLs (which may carry credentials),
                 // so it is encrypted with the same account-scoped AES-GCM envelope.
@@ -764,7 +808,9 @@ public final class SbSync {
         String encrypted = payload.optString("history_enc_blob", "");
         if (encrypted.isEmpty()) return; // older clients did not publish watch history
         try {
-            String plain = SbCrypto.decrypt(accountId, encrypted);
+            // Routes on the record's own prefix: "l1:" rows written
+            // before the update stay readable, "l2:" rows need the key.
+            String plain = SyncCipher.forAccount(accountId).decrypt(encrypted);
             if (plain == null) {
                 Guard.log(Level.WARN, "sb", "watch history decrypt failed; local history preserved");
                 return;
@@ -838,8 +884,8 @@ public final class SbSync {
                                           SbMerge.Record r) {
         try {
             JSONObject p = new JSONObject(r.payload);
-            String plain = SbCrypto.decrypt(accountId,
-                p.optString("sources_enc_blob", ""));
+            String plain = SyncCipher.forAccount(accountId)
+                .decrypt(p.optString("sources_enc_blob", ""));
             if (plain == null) return -1;
             return Store.mergeRemoteSourcesDetailed(plain)[0];
         } catch (Exception e) {

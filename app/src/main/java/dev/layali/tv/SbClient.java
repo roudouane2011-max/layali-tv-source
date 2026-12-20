@@ -39,6 +39,12 @@ public final class SbClient {
     /** Last Retry-After seen on this client (-1 = none), so the sync
      *  scheduler can honour a 429 instead of guessing a backoff. */
     private volatile long lastRetryAfterMs = -1L;
+    /** Data key handed over by the pairing exchange (base64), if the
+     *  confirming device had end-to-end sync on. Only the TV's own
+     *  client instance sees it, and only for the exchange in flight. */
+    private volatile String pairingDek;
+
+    public String pairingDek() { return pairingDek; }
 
     public long lastRetryAfterMs() { return lastRetryAfterMs; }
 
@@ -118,6 +124,53 @@ public final class SbClient {
         return r.ok;
     }
 
+    // ---- account key (end-to-end sync, docs/SYNC-E2E.md) ----
+
+    /** Publish or replace this account's wrapped data key.
+     *  The server only ever sees ciphertext ("ek2|salt|iv+ct"), so a
+     *  database dump cannot decrypt anything written as "l2:". */
+    public boolean putAccountKey(SbSession s, String wrapped) {
+        if (s == null || wrapped == null || wrapped.isEmpty()) return false;
+        String body = "[{\"wrapped_dek\":\"" + SbJson.esc(wrapped) + "\"}]";
+        Resp r = call("POST",
+            "/rest/v1/layali_account_keys?on_conflict=user_id",
+            body, s.accessToken, "resolution=merge-duplicates");
+        return r.ok;
+    }
+
+    /** The wrapped data key, or null when the account has none yet
+     *  (first device) or the request failed. */
+    public String getAccountKey(SbSession s) {
+        if (s == null) return null;
+        Resp r = call("GET",
+            "/rest/v1/layali_account_keys?select=wrapped_dek",
+            null, s.accessToken);
+        return r.ok ? firstWrappedDek(r.body) : null;
+    }
+
+    /** Pull "wrapped_dek" out of a PostgREST array without org.json
+     *  (SbClient stays dependency-free so JVM tests can use it). */
+    static String firstWrappedDek(String json) {
+        if (json == null) return null;
+        int key = json.indexOf("\"wrapped_dek\"");
+        if (key < 0) return null;
+        int colon = json.indexOf(':', key);
+        if (colon < 0) return null;
+        int q1 = json.indexOf('"', colon);
+        if (q1 < 0) return null;
+        StringBuilder b = new StringBuilder();
+        for (int i = q1 + 1; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (c == '\\' && i + 1 < json.length()) {
+                b.append(json.charAt(++i));
+                continue;
+            }
+            if (c == '"') return b.length() == 0 ? null : b.toString();
+            b.append(c);
+        }
+        return null;
+    }
+
     // ---- pairing sessions ----
 
     /**
@@ -161,9 +214,15 @@ public final class SbClient {
      */
     public SbPairing.ConfirmResult confirmPairing(SbSession s, String code) {
         String normalized = SbPairing.normalizeCode(code);
+        // The payload is sealed under the 6-digit pairing code, so the
+        // data key can ride along: that is how a new TV skips typing
+        // the 24-character recovery code (owner decision, item 9).
+        byte[] dek = SyncCipher.dekCopy();
         String payload = "{\"rt\":\"" + SbJson.esc(s.refreshToken)
             + "\",\"uid\":\"" + SbJson.esc(s.userId)
-            + "\",\"email\":\"" + SbJson.esc(s.email) + "\"}";
+            + "\",\"email\":\"" + SbJson.esc(s.email) + "\""
+            + (dek == null ? "" : ",\"dek\":\"" + SbCrypto.b64encode(dek) + "\"")
+            + "}";
         String cipher = SbCrypto.encrypt("pair:" + normalized, payload);
         if (cipher == null) return SbPairing.ConfirmResult.NETWORK;
         String body = "{\"p_code\":\"" + SbJson.esc(normalized)
@@ -189,6 +248,8 @@ public final class SbClient {
         }
         String plain = SbCrypto.decrypt("pair:" + code, cipher);
         if (plain == null) return null;
+        String dekB64 = SbJson.str(plain, "dek");
+        if (dekB64 != null && !dekB64.isEmpty()) pairingDek = dekB64;
         SbSession seed = new SbSession();
         seed.refreshToken = SbJson.str(plain, "rt");
         seed.userId = SbJson.str(plain, "uid");

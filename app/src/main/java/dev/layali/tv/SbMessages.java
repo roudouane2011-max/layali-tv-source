@@ -23,6 +23,8 @@ public final class SbMessages {
             case "sb_synced": return c.getString(R.string.sb_synced_msg);
             case "sb_sync_failed":
                 return c.getString(R.string.sb_sync_failed_msg);
+            case "sb_sync_locked":
+                return c.getString(R.string.sb_sync_locked_msg);
             case "sb_signin_failed":
                 return c.getString(R.string.sb_signin_failed_msg);
             case "sb_signed_in_sync_pending":

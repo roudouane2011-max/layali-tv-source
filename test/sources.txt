@@ -19,6 +19,9 @@ SyncReport
 SbConfig
 SbCrypto
 SbJson
+SyncKeyPolicy
+SyncKeyEnvelope
+SyncCipher
 SbSession
 SbPairing
 SbMerge

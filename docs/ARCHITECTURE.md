@@ -6,7 +6,7 @@
 **Java نقيّ** بلا أي `import android.*`. الغلاف (`*Activity`, `AppNav`,
 `ImageLoader`, `PlayerActivity`) يقرأ الحالة من النواة وينفّذ فقط.
 
-الفائدة العملية: 65 صنفًا نقيًّا تُترجم وتُختبر على JVM عادي في ثوانٍ، و47
+الفائدة العملية: 73 صنفًا نقيًّا تُترجم وتُختبر على JVM عادي في ثوانٍ، و48
 مجموعة اختبار لا تحتاج محاكيًا ولا جهازًا. `test/ApiLevelTest.java` يضمن أن
 أي صنف نقيّ جديد يدخل البوابة تلقائيًا.
 
@@ -15,7 +15,8 @@ app/src/main/java/dev/layali/tv/
 ├── core (pure)         Channel, M3uParser, M3uWriter, Source, ContentFilter,
 │                       StreamScore, CatalogMerge, SourceHealth, EpgParser,
 │                       ResolveRules, UpdatePolicy, WatchNextPolicy,
-│                       PinPolicy, IoUtil, SbCrypto, SbJson, SbMerge …
+│                       PinPolicy, IoUtil, SbCrypto, SbJson, SbMerge,
+│                       SyncKeyEnvelope, SyncCipher, SyncKeyPolicy …
 ├── navigation (pure)   NavPolicy, FocusDirectionPolicy, RailFocusPolicy,
 │                       BrowseFocusPolicy, TopBarPolicy, FocusLanding,
 │                       HomePolicy, PlayerKeysPolicy, SearchFocusPolicy …
@@ -57,7 +58,11 @@ app/src/main/java/dev/layali/tv/
 ## المزامنة والحقرنة (pairing)
 
 `SbSync` يدفع/يسحب صفوف `layali_sync_records` لكل ملف شخصي، والدمج
-last-write-wins في `SbMerge` (نقيّ، مختبَر). التلفاز يبدأ جلسة حقرنة
+last-write-wins في `SbMerge` (نقيّ، مختبَر). كل حمولة تمرّ عبر `SyncCipher`:
+`l2:` بمفتاح بيانات المستخدم (E2E، الافتراضي) أو `l1:` بالمفتاح المشتق من
+الحساب (صفوف قديمة/حساب مقفل/نكوص). `SyncKeys` يحمل المفتاح مختومًا بمفتاح
+Android Keystore ويرفع غلافه `ek2` إلى `layali_account_keys`؛ التفصيل في
+`docs/SYNC-E2E.md`. التلفاز يبدأ جلسة حقرنة
 (`SbPairing` + `SbClient.createPairing`) برمز 6 أرقام، والهاتف يؤكّد عبر RPC،
 ثم يستبدل التلفاز الرمز بجلسة حقيقية **مرة واحدة**. الحمولة مشفّرة بمفتاح
 الرمز نفسه، فلا يعرفها الخادم. المخطّط الكامل والـ RLS في

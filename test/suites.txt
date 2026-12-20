@@ -46,4 +46,5 @@ MediaKeysPolicyTest
 SkeletonPolicyTest
 PlotPolicyTest
 PinPolicyTest
+SyncKeyTest
 ApiLevelTest

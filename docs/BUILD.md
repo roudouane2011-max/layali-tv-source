@@ -91,8 +91,8 @@ tools/run-tests.sh          # Linux / macOS / Git Bash / CI
 ./run_tests.ps1             # Windows PowerShell
 ```
 
-* `test/sources.txt` — الأصناف التي تُترجم (72 صنفًا، منها `StalkerClient` و`StremioClient`).
-* `test/suites.txt` — المجموعات بالترتيب (47 مجموعة).
+* `test/sources.txt` — الأصناف التي تُترجم (75 صنفًا، منها `StalkerClient` و`StremioClient`).
+* `test/suites.txt` — المجموعات بالترتيب (48 مجموعة).
 
 `tools/run-tests.sh` و`run_tests.ps1` يقرآن الملفين نفسهما، فلا انحراف بينهما
 مرة أخرى (كان `run_tests.ps1` يشغّل 37 مجموعة من مسار JDK مثبّت داخل السكربت،

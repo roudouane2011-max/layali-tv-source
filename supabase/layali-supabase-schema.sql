@@ -360,10 +360,68 @@ $$;
 revoke all on function public.layali_purge_pairing() from anon, authenticated;
 
 -- ---------------------------------------------------------------------
--- 4. Self-check after pasting
+-- 4. Account key (end-to-end sync).  See docs/SYNC-E2E.md.
+-- ---------------------------------------------------------------------
+-- ONE row per account holding the user's data key (DEK) wrapped under a
+-- key derived from the 24-character recovery code the user keeps:
+--
+--     wrapped_dek = "ek2|" + b64(salt) + "|" + b64(iv + AES-256-GCM(KEK, DEK))
+--     KEK         = PBKDF2-HMAC-SHA256(code, salt, 310000, 32 bytes)
+--
+-- The server can therefore store and serve the row, and still cannot
+-- decrypt anything written as "l2:". Losing every device AND the code
+-- means the data is unrecoverable — that is the point, and the app says
+-- so twice before showing the code.
+--
+-- The row is only ever read/written by the owning account: RLS + column
+-- grants keep it to (wrapped_dek, kdf, updated_at). No SECURITY DEFINER
+-- function is needed because there is no cross-user read at all.
+create table if not exists public.layali_account_keys (
+    user_id     uuid        primary key default auth.uid()
+                            references auth.users (id) on delete cascade,
+    wrapped_dek text        not null,
+    kdf         text        not null default 'pbkdf2-sha256-310000',
+    updated_at  timestamptz not null default now(),
+    -- A wrapped key is 16-byte salt + 32-byte DEK + 16-byte tag +
+    -- 12-byte IV ~= 120 bytes; 40..400 base64 chars is the sane band.
+    constraint account_keys_shape check (
+        length(wrapped_dek) between 40 and 400
+        and wrapped_dek like 'ek2|%'
+    )
+);
+
+alter table public.layali_account_keys enable row level security;
+
+drop policy if exists account_keys_own_select on public.layali_account_keys;
+create policy account_keys_own_select on public.layali_account_keys
+    for select to authenticated using (user_id = auth.uid());
+
+drop policy if exists account_keys_own_insert on public.layali_account_keys;
+create policy account_keys_own_insert on public.layali_account_keys
+    for insert to authenticated with check (user_id = auth.uid());
+
+drop policy if exists account_keys_own_update on public.layali_account_keys;
+create policy account_keys_own_update on public.layali_account_keys
+    for update to authenticated using (user_id = auth.uid())
+    with check (user_id = auth.uid());
+
+-- A wrapped key must never be overwritten by a client that merely
+-- guesses: the update above needs the row anyway, and the "ek2|" guard
+-- plus the length check keep junk out. Roles get no DELETE.
+revoke all on public.layali_account_keys from anon, authenticated;
+grant select, insert, update on public.layali_account_keys to authenticated;
+
+-- Deleting the account removes the key row through the cascade, so a
+-- later sign-up cannot inherit an old wrapped key.
+
+-- ---------------------------------------------------------------------
+-- 5. Self-check after pasting
 -- ---------------------------------------------------------------------
 -- select tablename, rowsecurity from pg_tables
 --  where schemaname = 'public' and tablename like 'layali%';
 -- select proname, proacl from pg_proc
 --  where proname in ('confirm_layali_pairing','exchange_layali_pairing',
 --                    'layali_register_device','layali_revoke_device');
+-- -- account key: one row per account, RLS on, no anon access
+-- select user_id, kdf, updated_at, length(wrapped_dek) as len
+--   from public.layali_account_keys;
