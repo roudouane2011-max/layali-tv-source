@@ -1,6 +1,7 @@
 ﻿# Compiles and runs the pure-Java tests (parser, source URL builder, guard core). No Android SDK needed.
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+Set-Location $root  # source-text tests read paths relative to project root
 $jh = 'C:\Program Files\Java\jdk-21.0.12.1'
 if (-not (Test-Path "$jh\bin\javac.exe")) { $jh = $env:JAVA_HOME }
 if (-not $jh -or -not (Test-Path "$jh\bin\javac.exe")) { throw 'JDK not found (set JAVA_HOME)' }

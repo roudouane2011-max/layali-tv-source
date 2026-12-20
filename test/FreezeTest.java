@@ -13,7 +13,7 @@ public class FreezeTest {
         check("session not class-monitor", !sb.contains("synchronized SbSession session()"));
         check("signedIn lock-free fast path", sb.contains("volatile SbSession cached") && sb.contains("volatile boolean loaded"));
         check("no SbSync.class monitor", !sb.contains("synchronized (SbSync.class)"));
-        check("version 1.93/92", read("app/src/main/AndroidManifest.xml").contains("1.93"));
+        check("version 1.94/95", read("app/src/main/AndroidManifest.xml").contains("1.94"));
         System.out.println("FreezeTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

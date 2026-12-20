@@ -24,7 +24,8 @@ if [ -z "$LAYALI_KS_PASS" ] || [ -z "$LAYALI_KEY_PASS" ]; then
   echo "SIGNING FAIL: set LAYALI_KS_PASS/LAYALI_KEY_PASS or create $SIGNPROPS (outside project, never commit)"
   exit 1
 fi
-APKOUT="${TV_APKOUT:-$OUT/layali-tv-v1.3.apk}"
+VER=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$APP/src/main/AndroidManifest.xml" | head -1)
+APKOUT="${TV_APKOUT:-$OUT/layali-tv-v${VER:-unknown}.apk}"
 PY="${TV_PY:-python}"
 
 phase() { echo "PHASE $1 $(date +%s)"; }

@@ -2492,7 +2492,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             }
             // Pipeline first pass: TMDB disk-cache proven candidates
             // first (stable), so reopen proves without network waits.
-            if (UiAdaptive.isTV(HomeActivity.this)) {
+            {
                 TmdbClient.init(HomeActivity.this);
                 final boolean arBg = UiAdaptive.isRtl(HomeActivity.this);
                 java.util.Collections.sort(candidates, (a, b) -> {
@@ -2505,7 +2505,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     return Boolean.compare(gb, ga);
                 });
             }
-            // Phone keeps its compact poster Hero: first eligible six.
+            // Poster fallback set (phone pre-enrichment / no TMDB): first eligible six.
             final List<Channel> hero = new ArrayList<>();
             for (Channel c : candidates) {
                 if (hero.size() >= 6) break;
@@ -2516,26 +2516,28 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 if (isFinishing()) return;
                 boolean tvHero = UiAdaptive.isTV(HomeActivity.this);
                 TmdbClient.init(HomeActivity.this);
-                if (tvHero && TmdbClient.configured() && !candidates.isEmpty()) {
+                if (TmdbClient.configured() && !candidates.isEmpty()) {
                     if (!snapshotShowing) {
                         // Honest black featured fallback while enrichment
                         // populates; each backdrop-proven title joins live.
-                        heroItems = new ArrayList<>();
+                        // TV: honest black. Phone: poster Hero stays up
+                        // while the cinematic pipeline enriches behind it.
+                        heroItems = tvHero ? new ArrayList<>() : hero;
                         if (heroCarousel != null) {
                             heroCarousel.setVisibility(View.VISIBLE);
                             if (heroSpacer != null) heroSpacer.setVisibility(View.VISIBLE);
-                            heroCarousel.setItems(new ArrayList<>(), heroActions);
+                            heroCarousel.setItems(tvHero ? new ArrayList<>() : hero, heroActions);
                             if (discoveryBox != null) discoveryBox.setPadding(0, 0, 0, 0);
                         }
                     }
                     // Snapshot showing: NEVER reset to empty black; the
                     // pipeline refreshes behind it and swaps by policy.
                     startHeroPipeline(candidates);
-                } else if (tvHero && snapshotShowing) {
+                } else if (snapshotShowing) {
                     // No candidates/TMDB but a proven snapshot is on
                     // screen: keep the honest scene, do not collapse.
                     if (heroCarousel != null) heroCarousel.setVisibility(View.VISIBLE);
-                } else if (tvHero && matchFixture != null) {
+                } else if (matchFixture != null) {
                     // No featured backdrop, but a top match is on: the
                     // stadium slide stands alone, Hero stays full-screen.
                     heroPipelineGen++;
@@ -2702,6 +2704,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                             heroCarousel.currentIndex());
                 break;
             case HeroSnapshotPolicy.SWAP_COLLAPSE:
+                if (!UiAdaptive.isTV(this)) break; // phone keeps poster Hero
                 snapshotShowing = false;
                 heroItems = new ArrayList<>();
                 heroCarousel.setItems(new ArrayList<>(), heroActions);
@@ -2717,8 +2720,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                             dp(TopBarPolicy.TOPBAR_HEIGHT_DP + 8), 0, 0);
                 break;
             default: // KEEP: snapshot (or honest black) stays
-                if (!snapshotShowing && proven.isEmpty() && pipelineDone
-                        && matchFixture == null) {
+                if (UiAdaptive.isTV(this) && !snapshotShowing && proven.isEmpty()
+                        && pipelineDone && matchFixture == null) {
                     heroCarousel.setVisibility(View.GONE);
                     if (heroSpacer != null) heroSpacer.setVisibility(View.GONE);
                     if (discoveryBox != null)

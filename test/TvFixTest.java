@@ -82,7 +82,7 @@ public class TvFixTest {
                             && !s.contains("noClip(hs)") && !s.contains("noClip(hsv)"));
         }
         check("version bumped", read("app/src/main/AndroidManifest.xml")
-                .contains("android:versionCode=\"94\""));
+                .contains("android:versionCode=\"95\""));
         String entry = read(pkg + "EntryActivity.java");
         check("splash animated full screen, no spinner", entry.contains("new SplashView(this)")
                 && entry.contains("root.addView(splashView, new FrameLayout.LayoutParams(MATCH, MATCH))")
@@ -97,9 +97,9 @@ public class TvFixTest {
                         && !splashBg.contains("ic_launcher"));
         check("android12 splash api", read("app/src/main/res/values-v31/themes.xml")
                 .contains("windowSplashScreenAnimatedIcon"));
-        // Owner identity as-is (2026-12-15): image background + literal splash.
+        // Owner identity (2026-12-20): solid cinematic black, no image background.
         check("identity background wired", read(pkg + "Theme.java")
-                .contains("R.drawable.app_bg") && read(pkg + "Theme.java")
+                .contains("new ColorDrawable(BG)") && !read(pkg + "Theme.java")
                 .contains("CoverDrawable"));
         check("top bar transparent over one background", read(pkg + "AppNav.java")
                 .contains("bar.setBackground(null)")

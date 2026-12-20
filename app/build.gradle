@@ -19,8 +19,8 @@ android {
         applicationId 'dev.layali.tv'
         minSdk 24
         targetSdk 34
-        versionCode 94
-        versionName '1.93'
+        versionCode 95
+        versionName '1.94'
         buildConfigField 'String', 'OAUTH_SECRET_XOR', "\"${oauthHex}\""
     }
 

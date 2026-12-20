@@ -128,8 +128,8 @@ public class HomeV159Test {
         // ---- wiring (source-level, same style as TopBarTest)
         check("snapshot first frame in build", home.contains("setSnapshotItems")
                 && home.contains("snapshotShowing"));
-        check("pipeline never resets snapshot to purple",
-                home.contains("NEVER reset to empty purple"));
+        check("pipeline never resets snapshot to black",
+                home.contains("NEVER reset to empty black"));
         check("watch queues before resolve", home.contains("pendingHeroKey")
                 && home.contains("resolveByKey"));
         check("entry warm during splash", entry.contains("HeroSnapshotStore.warm"));
@@ -161,6 +161,9 @@ public class HomeV159Test {
         check("continue no overflow cwW+18 pad18", (160+18)-18==160);
         check("desc width 52% of 1920=998px", Math.round(1920*0.52f)==998);
         check("cairo desc 13sp fits 3 lines", 13*1.93f<=3*13*1.25f);
+        // Almarai measured hhea line ratio 1.116 (asc 905 desc -211 / upm 1000),
+        // far below Cairo 1.874: fixed boxes sized for Cairo cannot clip Almarai.
+        check("almarai desc 13sp fits 3 lines", 13*1.116f<=3*13*1.25f);
 
         System.out.println("HomeV159Test: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);

@@ -9,12 +9,12 @@ public class IdentityTest {
     public static void main(String[] a) throws Exception {
         String pkg="app/src/main/java/dev/layali/tv/";
         String theme=read(pkg+"Theme.java"), splash=read(pkg+"SplashView.java");
-        check("bg black 08090D", theme.contains("BG = 0xFF08090D"));
+        check("bg cinematic black 050505", theme.contains("BG = 0xFF050505"));
         check("gold D6A52C one hex", theme.contains("GOLD = 0xFFD6A52C") && theme.contains("BRAND = 0xFFD6A52C"));
-        check("surface elevated 171717", theme.contains("BG_ELEVATED = 0xFF171717"));
+        check("surface elevated 111111", theme.contains("BG_ELEVATED = 0xFF111111"));
         check("splash live bar model fractions", splash.contains("0.813f") && splash.contains("0.432f"));
         check("splash label order model", splash.contains("Loading streams"));
-        check("colors xml black", read("app/src/main/res/values/colors.xml").contains("#08090D"));
+        check("colors xml black", read("app/src/main/res/values/colors.xml").contains("#050505"));
         // No explicit purple brand hex anywhere in app code.
         String[] banned={"1D0321","180324","3B0B3E","4A154E","C4B5FD","8B5CF6","6D28D9","C084FC","A855F7","F5C518"};
         boolean clean=true;
@@ -40,8 +40,12 @@ public class IdentityTest {
         check("continue poster bounds", read(pkg+"HomeActivity.java").contains("plate IS the poster bounds"));
         check("selected detail hero upper", read(pkg+"HomeActivity.java").contains("showSelectedDetail"));
         check("match chips survive republish", read(pkg+"Catalog.java").contains("lastProgressivePublishMs"));
-        check("version 1.93/93", read("app/src/main/AndroidManifest.xml").contains("versionName=\"1.93\"")
-                && read("app/src/main/AndroidManifest.xml").contains("versionCode=\"94\""));
+        check("version 1.94/95", read("app/src/main/AndroidManifest.xml").contains("versionName=\"1.94\"")
+                && read("app/src/main/AndroidManifest.xml").contains("versionCode=\"95\""));
+        check("phone hero pipeline ungated", read(pkg+"HomeActivity.java").contains("startHeroPipeline(candidates)")
+                && !read(pkg+"HomeActivity.java").contains("tvHero && TmdbClient.configured()"));
+        check("almarai default font", theme.contains("fonts/almarai_regular.ttf")
+                && theme.contains("fonts/almarai_bold.ttf"));
         System.out.println("IdentityTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }
