@@ -48,13 +48,13 @@ public final class Theme {
     public static final int DANGER = 0xFFF87171;
     /** Elevated card surface (cinema hero panels). */
     public static final int BG_ELEVATED = 0xFF111111;
-    /** Cinematic neon/purple accent. */
+    /** Cinematic gold accent. */
     public static final int NEON = 0xFFD6A52C;
     /** Hairline divider. */
     public static final int DIVIDER = 0xFF2A2519;
     /** Semi-transparent dark overlay for glass panels. */
     public static final int GLASS = 0xF2121110;
-    /** Purple brand accents. */
+    /** Gold brand accents. */
     public static final int BRAND = 0xFFD6A52C;
     public static final int BRAND_DEEP = 0xFF8A6A1F;
     public static final int BRAND_SOFT = 0xFFD8CDB4;
