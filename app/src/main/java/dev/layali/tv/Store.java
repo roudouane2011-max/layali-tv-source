@@ -636,6 +636,62 @@ public final class Store {
         writeLongMap(histTombKey(id), m);
     }
 
+    /** Merge per-item watch progress and deletion tombstones without replacing newer local data. */
+    public static synchronized boolean mergeHistoryForUuid(String uuid,
+            List<HistoryEntry> remote, Map<String, Long> remoteTombs) {
+        int id = idForUuid(uuid);
+        if (id < 0) return false;
+        List<HistoryEntry> local = readHistoryFor(id);
+        Map<String, Long> localTombs = readLongMap(histTombKey(id));
+        List<WatchHistoryMerge.Entry> left = new ArrayList<>();
+        List<WatchHistoryMerge.Entry> right = new ArrayList<>();
+        for (HistoryEntry e : local) left.add(toMergeEntry(e));
+        if (remote != null) for (HistoryEntry e : remote) right.add(toMergeEntry(e));
+
+        WatchHistoryMerge.Result result = WatchHistoryMerge.merge(
+                left, right, localTombs, remoteTombs);
+        List<HistoryEntry> merged = new ArrayList<>();
+        for (WatchHistoryMerge.Entry e : result.entries) merged.add(fromMergeEntry(e));
+        boolean changed = !sameHistory(local, merged)
+                || !localTombs.equals(result.tombstones);
+        if (!changed) return false;
+        writeHistoryFor(id, merged, false);
+        writeLongMap(histTombKey(id), result.tombstones);
+        markSyncDirty();
+        return true;
+    }
+
+    private static WatchHistoryMerge.Entry toMergeEntry(HistoryEntry e) {
+        WatchHistoryMerge.Entry out = new WatchHistoryMerge.Entry();
+        out.key = e.key; out.name = e.name; out.group = e.group;
+        out.logo = e.logo; out.url = e.url;
+        out.positionMs = e.positionMs; out.durationMs = e.durationMs; out.at = e.at;
+        return out;
+    }
+
+    private static HistoryEntry fromMergeEntry(WatchHistoryMerge.Entry e) {
+        HistoryEntry out = new HistoryEntry();
+        out.key = e.key; out.name = e.name; out.group = e.group;
+        out.logo = e.logo; out.url = e.url;
+        out.positionMs = e.positionMs; out.durationMs = e.durationMs; out.at = e.at;
+        return out;
+    }
+
+    private static boolean sameHistory(List<HistoryEntry> a, List<HistoryEntry> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            HistoryEntry x = a.get(i), z = b.get(i);
+            if (!java.util.Objects.equals(x.key, z.key)
+                    || !java.util.Objects.equals(x.name, z.name)
+                    || !java.util.Objects.equals(x.group, z.group)
+                    || !java.util.Objects.equals(x.logo, z.logo)
+                    || !java.util.Objects.equals(x.url, z.url)
+                    || x.positionMs != z.positionMs || x.durationMs != z.durationMs
+                    || x.at != z.at) return false;
+        }
+        return true;
+    }
+
     private static void writeHistoryFor(int profileId, List<HistoryEntry> list, boolean markDirty) {
         try {
             JSONArray a = new JSONArray();
@@ -658,23 +714,45 @@ public final class Store {
         }
     }
 
+    private static long lastHistorySyncNoticeMs;
+
     public static synchronized void saveHistory(HistoryEntry e) {
+        saveHistory(e, false);
+    }
+
+    /** Persist progress locally; requestSync=true is used when playback leaves an item. */
+    public static synchronized void saveHistory(HistoryEntry e, boolean requestSync) {
+        if (e == null || e.key == null || e.key.isEmpty()) return;
         List<HistoryEntry> l = historyList();
         for (int i = l.size() - 1; i >= 0; i--) if (e.key.equals(l.get(i).key)) l.remove(i);
         l.add(0, e);
-        while (l.size() > 100) l.remove(l.size() - 1);
-        writeHistoryFor(currentProfile, l, true);
+
         Map<String, Long> tombs = readLongMap(histTombKey(currentProfile));
-        if (tombs.remove(e.key) != null) writeLongMap(histTombKey(currentProfile), tombs);
+        tombs.remove(e.key);
+        while (l.size() > 100) {
+            HistoryEntry dropped = l.remove(l.size() - 1);
+            if (dropped.key != null && !dropped.key.isEmpty())
+                tombs.merge(dropped.key, dropped.at, (a, b) -> Math.max(a, b));
+        }
+        writeHistoryFor(currentProfile, l, true);
+        writeLongMap(histTombKey(currentProfile), tombs);
+
+        long now = System.currentTimeMillis();
+        if (requestSync || now - lastHistorySyncNoticeMs >= 60_000L) {
+            lastHistorySyncNoticeMs = now;
+            SbSync.noteLocalChange();
+        }
     }
 
     public static synchronized void removeHistory(String key) {
+        if (key == null || key.isEmpty()) return;
         List<HistoryEntry> l = historyList();
         for (int i = l.size() - 1; i >= 0; i--) if (key.equals(l.get(i).key)) l.remove(i);
         writeHistoryFor(currentProfile, l, true);
         Map<String, Long> tombs = readLongMap(histTombKey(currentProfile));
         tombs.put(key, System.currentTimeMillis());
         writeLongMap(histTombKey(currentProfile), tombs);
+        SbSync.noteLocalChange();
     }
 
     public static synchronized HistoryEntry historyFor(String key) {
