@@ -154,16 +154,21 @@ D8BT="${TV_D8_BT:-/c/Users/admin/AppData/Local/Android/Sdk/build-tools/35.0.0}"
 # after the stage-4 experimental TV proof). Rollback: TV_R8=0 builds
 # the unshrunk d8 APK. The -printusage report is kept in out/.
 if [ "${TV_R8:-1}" = "1" ]; then
-  R8BIN="${TV_R8_BIN:-$D8BT/r8.bat}"
-  if [ ! -f "$R8BIN" ]; then
-    echo "R8 FAIL: $R8BIN not found (needs build-tools 31+)."
+  # build-tools ships no r8.bat; R8 lives inside lib/d8.jar (same
+  # fallback as build-vm.sh). TV_R8_BIN overrides when set.
+  if [ -n "${TV_R8_BIN:-}" ]; then R8CMD=("$TV_R8_BIN")
+  elif [ -f "$D8BT/r8.bat" ]; then R8CMD=("$D8BT/r8.bat")
+  elif [ -f "$D8BT/lib/d8.jar" ]; then
+    R8CMD=("$JH/bin/java" -cp "$(cygpath -w "$D8BT/lib/d8.jar")" com.android.tools.r8.R8)
+  else
+    echo "R8 FAIL: no r8.bat or lib/d8.jar under $D8BT"
     echo "  set TV_R8_BIN or build unshrunk with TV_R8=0"
     exit 1
   fi
   phase r8_start
-  echo "R8: shrink-only via $R8BIN"
+  echo "R8: shrink-only via ${R8CMD[*]}"
   echo "-printusage $(cygpath -w "$OUT/r8-usage.txt")" > "$OUT/r8-print.pro"
-  "$R8BIN" --release --min-api 24 \
+  "${R8CMD[@]}" --release --min-api 24 \
     --lib "$(cygpath -w "$AJAR")" \
     --output "$(cygpath -w "$OUT/dex")" \
     --pg-conf "$(cygpath -w "$ROOT/app/proguard-rules.pro")" \
