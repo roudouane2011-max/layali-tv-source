@@ -187,7 +187,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     private View build() {
         FrameLayout root = new FrameLayout(this);
         Theme.applyBackground(root);
-        boolean tv = PlatformCapabilities.from(this).tv;
+        boolean tv = UiAdaptive.capabilities(this).tv;
         boolean portrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -283,7 +283,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         mainCol.addView(countText, clp);
 
         grid = new RecyclerView(this);
-        lm = new GridLayoutManager(this, PlatformCapabilities.from(this).tv ? 6 : UiAdaptive.posterColumns(this));
+        lm = new GridLayoutManager(this, UiAdaptive.capabilities(this).tv ? 6 : UiAdaptive.posterColumns(this));
         grid.setLayoutManager(lm);
         adapter = new LiveAdapter();
         grid.setAdapter(adapter);
@@ -459,7 +459,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private void focusFirstGrid() {
-        if (focusedOnce || userNavigated || !PlatformCapabilities.from(this).tv
+        if (focusedOnce || userNavigated || !UiAdaptive.capabilities(this).tv
                 || grid == null) return;
         final int fgen = focusGen;
         grid.post(() -> {
@@ -736,7 +736,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         final ChipInfo ci = new ChipInfo();
         ci.group = group;
         ci.fav = fav;
-        boolean tv = PlatformCapabilities.from(this).tv;
+        boolean tv = UiAdaptive.capabilities(this).tv;
         ci.tv = Theme.pill(this, count >= 0 ? label + "   " + count : label, false);
         ci.tv.setTextSize(tv ? 15 : 13);
         ci.tv.setSingleLine(true);
@@ -826,7 +826,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                         // list: re-drive it clamped to the new one.
                         focusGridPos(Math.min(pendingGridPos,
                                 out.size() - 1));
-                    } else if (PlatformCapabilities.from(this).tv && !focusedOnce
+                    } else if (UiAdaptive.capabilities(this).tv && !focusedOnce
                             && !userNavigated) {
                         focusedOnce = true;
                         final int fgen = focusGen;
@@ -914,7 +914,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN)
             userNavigated = true;
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && PlatformCapabilities.from(this).tv) {
+        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && UiAdaptive.capabilities(this).tv) {
             boolean left = e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_LEFT;
             boolean right = e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
             boolean up = e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_UP;
@@ -1047,7 +1047,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             plate.setClipChildren(false);
             plate.setClipToPadding(false);
             card.addView(plate, new LinearLayout.LayoutParams(
-                    MATCH, dp(PlatformCapabilities.from(LiveActivity.this).tv ? plateDp : 84)));
+                    MATCH, dp(UiAdaptive.capabilities(LiveActivity.this).tv ? plateDp : 84)));
 
             // Name row BELOW the plate: number + name + quality.
             // Fixed 22dp so row pitch matches FocusDirectionPolicy.
@@ -1159,7 +1159,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             // v1.93: plate height refined after holders exist; apply on
             // every bind so recycled holders never keep the stale 104dp.
             View plate = (View) holder.art.getParent();
-            int wantPlate = dp(PlatformCapabilities.from(LiveActivity.this).tv ? plateDp : 84);
+            int wantPlate = dp(UiAdaptive.capabilities(LiveActivity.this).tv ? plateDp : 84);
             if (plate.getLayoutParams().height != wantPlate) {
                 plate.getLayoutParams().height = wantPlate;
                 plate.requestLayout();

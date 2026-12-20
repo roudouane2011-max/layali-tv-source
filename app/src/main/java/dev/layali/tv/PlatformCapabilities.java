@@ -1,8 +1,5 @@
 package dev.layali.tv;
 
-import android.content.Context;
-import android.content.pm.PackageManager;
-
 /** One platform-capability model (IPTVnator runtime-capabilities idea,
  *  adapted to Java): every TV/phone fork in Home/Browse/Live reads this
  *  object instead of scattering UiAdaptive.isTV()/tvHero gates.
@@ -26,20 +23,12 @@ public final class PlatformCapabilities {
         this.fullHero = true;
         this.posterWhileEnriching = !tv;
         this.heroCollapsesOnProven = tv;
-        this.posterColumns = UiAdaptive.columnsForWidth(widthDp, tv);
+        this.posterColumns = tv ? Math.max(6, Math.min(10, (widthDp - 190) / 96))
+                : Math.max(2, Math.min(6, widthDp / 110));
     }
 
     public static PlatformCapabilities of(boolean tv, boolean touch, int widthDp) {
         return new PlatformCapabilities(tv, touch, widthDp);
     }
 
-    public static PlatformCapabilities from(Context c) {
-        boolean touch = true;
-        try {
-            touch = c.getPackageManager()
-                    .hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
-        } catch (Exception ignored) { /* assume touch; tv flag still rules */ }
-        int w = c.getResources().getConfiguration().screenWidthDp;
-        return new PlatformCapabilities(UiAdaptive.isTV(c), touch, w);
-    }
 }

@@ -246,6 +246,15 @@ public class SettingsActivity extends LayaliActivity {
                     render();
                 });
         aboutC.tag = s(R.string.v_new); out.add(aboutC);
+        out.add(val(R.drawable.ic_set_display, R.string.set_simple_mode, R.string.d_simple_mode, G4, 0xFF6EE7B7,
+                "simplemode", 0, vs(R.string.val_off, R.string.val_on)));
+        // Per-group reset (v1.98): each settings page resets alone;
+        // sources/favourites/history are never touched by any reset.
+        for (int g : new int[]{G0, G1, G2, G3, G4}) {
+            final int gg = g;
+            out.add(act(R.drawable.ic_refresh, R.string.m_reset_group, gg, gg, 0xFFFCA5A5,
+                    s(R.string.v_reset), () -> resetGroup(gg)));
+        }
         out.add(act(R.drawable.ic_refresh, R.string.m_reset, R.string.d_reset, G4, 0xFFFCA5A5,
                 s(R.string.v_reset), this::resetSettings));
         out.add(act(R.drawable.ic_refresh, R.string.set_update_check, R.string.d_updatecheck, G4, 0xFFFCD34D,
@@ -604,6 +613,18 @@ public class SettingsActivity extends LayaliActivity {
         if ("buffer".equals(c.key)) Guard.watchdog().setLevel(next);
         if ("hidebad".equals(c.key) || "hideadult".equals(c.key)) Catalog.get().republishFromDb();
         Guard.log(dev.layali.tv.guard.Level.INFO, "settings", c.key + "=" + next);
+    }
+
+    private void resetGroup(int group) {
+        android.content.SharedPreferences sp = Store.sp();
+        if (sp != null) {
+            android.content.SharedPreferences.Editor e = sp.edit();
+            for (Cell c : cells())
+                if (c.group == group && c.key != null) e.remove("set_" + c.key);
+            e.apply();
+        }
+        Toast.makeText(this, R.string.set_reset_done, Toast.LENGTH_LONG).show();
+        render();
     }
 
     private void resetSettings() {

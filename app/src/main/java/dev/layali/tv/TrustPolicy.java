@@ -129,9 +129,27 @@ public final class TrustPolicy {
     }
 
     public static int residentCap(boolean lowEnd, long totalRamMb) {
-        if (lowEnd || totalRamMb <= 1700) return 60_000;
-        if (totalRamMb <= 2600) return 75_000;
-        return 90_000;
+        return residentBudget(lowEnd, totalRamMb, false);
+    }
+
+    /** Resident-catalogue memory budget (v1.98, IPVIO budget idea):
+     *  tighter caps by device RAM; rollback=true restores the exact
+     *  pre-v1.98 caps, so the old path is one setting away. */
+    public static int residentBudget(boolean lowEnd, long totalRamMb,
+                                     boolean rollback) {
+        if (rollback) {
+            if (lowEnd || totalRamMb <= 1700) return 60_000;
+            if (totalRamMb <= 2600) return 75_000;
+            return 90_000;
+        }
+        if (lowEnd || totalRamMb <= 1700) return 45_000;
+        if (totalRamMb <= 2600) return 60_000;
+        return 75_000;
+    }
+
+    /** Rough resident estimate: ~350 bytes per representative record. */
+    public static long residentEstMb(int representatives) {
+        return representatives * 350L / (1024L * 1024L);
     }
 
     /** Artwork memory cache ceiling: bounded share of heap. */

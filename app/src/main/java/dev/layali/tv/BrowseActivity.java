@@ -295,7 +295,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         // Full-screen Hero pages land on Hero + top bar first (like
         // Home); Down enters chips/grid. Never auto-scroll past Hero.
         if (fullHero) return;
-        if (!PlatformCapabilities.from(this).tv || focusedOnce || grid == null) return;
+        if (!UiAdaptive.capabilities(this).tv || focusedOnce || grid == null) return;
         if (shown.isEmpty()) { pendingGridFocus = true; return; } // slow VOD: land when results arrive
         final int gen = focusGen;
         grid.post(() -> {
@@ -307,7 +307,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
      *  first-focus already happened (owner: movies unselectable after picking
      *  a category — the old focusedOnce gate killed every later attempt). */
     private void focusGridNow() {
-        if (!PlatformCapabilities.from(this).tv || grid == null) return;
+        if (!UiAdaptive.capabilities(this).tv || grid == null) return;
         if (shown.isEmpty()) { pendingGridFocus = true; return; }
         final int gen = ++focusGen;
         grid.post(() -> {
@@ -408,7 +408,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
      */
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
-                && PlatformCapabilities.from(this).tv) {
+                && UiAdaptive.capabilities(this).tv) {
             int dir;
             switch (e.getKeyCode()) {
                 case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
@@ -608,7 +608,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     private View build() {
         FrameLayout root = new FrameLayout(this);
         Theme.applyBackground(root);
-        boolean tv = PlatformCapabilities.from(this).tv;
+        boolean tv = UiAdaptive.capabilities(this).tv;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         boolean portrait = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT;

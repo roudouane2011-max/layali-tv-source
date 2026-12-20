@@ -184,6 +184,18 @@ public final class Catalog {
 
     public State state() { return state; }
     public List<Channel> all() { return all; }
+
+    /** Memory-pressure trim (v1.98): halve the resident representatives;
+     *  the DB still holds everything and the next publish re-reads. */
+    public void trimResident() {
+        List<Channel> cur = all;
+        if (cur.size() > 20_000) {
+            all = new ArrayList<>(cur.subList(0, cur.size() / 2));
+            Guard.log(Level.WARN, "catalog", "trimResident " + cur.size()
+                    + " -> " + all.size() + " (~"
+                    + TrustPolicy.residentEstMb(all.size()) + "MB est)");
+        }
+    }
     public List<String> groups() { return groups; }
     public List<Channel> playlist() { return playlist; }
     public void setPlaylist(List<Channel> l) { playlist = l; }
@@ -231,7 +243,7 @@ public final class Catalog {
                         hasSnapshot = true;
                         healthSnapshot = Store.healthAll();
                         alternatives = Collections.emptyMap(); // lazy via alternativesFor() DB fallback
-                        Guard.log(Level.INFO, "catalog", "from db: " + reps.size() + " representatives");
+                        Guard.log(Level.INFO, "catalog", "from db: " + reps.size() + " representatives (~" + TrustPolicy.residentEstMb(reps.size()) + "MB est, cap " + residentCap() + ")");
                         publishChannels(reps, "");
                     }
                 }
@@ -1129,7 +1141,8 @@ public final class Catalog {
             if (am != null) { am.getMemoryInfo(mi); ramMb = mi.totalMem / (1024 * 1024); }
             low = appCtx != null && UiAdaptive.isLowEnd(appCtx);
         } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
-        return TrustPolicy.residentCap(low, ramMb);
+        return TrustPolicy.residentBudget(low, ramMb,
+                Store.settingInt("residentrollback", 0) == 1);
     }
 
     /** Representative ranking score: measured health, minus a heavy penalty for marker

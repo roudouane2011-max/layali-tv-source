@@ -100,6 +100,17 @@ public final class UiAdaptive {
         return true; // assume low-end if we can't confirm 64-bit
     }
 
+    /** Gather device facts into the one capability model (v1.97). */
+    public static PlatformCapabilities capabilities(Context c) {
+        boolean touch = true;
+        try {
+            touch = c.getPackageManager()
+                    .hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+        } catch (Exception ignored) { /* assume touch; tv flag still rules */ }
+        int w = c.getResources().getConfiguration().screenWidthDp;
+        return PlatformCapabilities.of(isTV(c), touch, w);
+    }
+
     public static boolean isPhone(Context c) {
         return !isTV(c);
     }

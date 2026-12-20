@@ -36,7 +36,8 @@ public class TrustTest {
         check("rtl right prev", TrustPolicy.posterDelta(true,false)==-1);
         check("ltr right next", TrustPolicy.posterDelta(false,false)==1);
         check("ltr left prev", TrustPolicy.posterDelta(false,true)==-1);
-        check("resident lowend", TrustPolicy.residentCap(true,1600)==60000);
+        check("resident lowend budget", TrustPolicy.residentCap(true,1600)==45000);
+        check("resident rollback old", TrustPolicy.residentBudget(true,1600,true)==60000);
         check("image cache lowend", TrustPolicy.imageCacheBytes(192L*1024*1024,true)<=8*1024*1024);
         check("codec decoding permanent", StreamErrors.classify(0,"ERROR_CODE_DECODING_FAILED")==StreamErrors.Kind.PERMANENT_CODEC);
         check("container malformed permanent", StreamErrors.classify(0,"ERROR_CODE_PARSING_CONTAINER_MALFORMED")==StreamErrors.Kind.PERMANENT_CODEC);

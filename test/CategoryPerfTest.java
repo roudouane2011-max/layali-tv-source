@@ -60,6 +60,26 @@ public class CategoryPerfTest {
         check("token algeria", CategoryOrderPolicy.rank("الجزائر") == 30);
         check("token sports ar", CategoryOrderPolicy.rank("الرياضة") == 40);
         check("token beinsports joined", CategoryOrderPolicy.rank("beINSPORTS") == 25);
+        // v1.98 equivalence: snapshot encode/decode roundtrip = identity
+        java.util.List<Channel> m1 = java.util.Arrays.asList(
+            new Channel("Film \t A", "http://x/1", "Movies", "http://x/a.jpg"),
+            new Channel("فيلم", "http://x/2", "أفلام", ""));
+        java.util.List<java.util.List<Channel>> rt = HomeRowsSnapshotCodec.decode(
+            HomeRowsSnapshotCodec.encode(m1, java.util.Collections.emptyList(), m1));
+        check("snapshot roundtrip size", rt.get(0).size() == 2 && rt.get(1).isEmpty() && rt.get(2).size() == 2);
+        check("snapshot roundtrip fields", rt.get(0).get(0).name.equals("Film \t A")
+            && rt.get(0).get(1).group.equals("أفلام"));
+        check("snapshot malformed skipped", HomeRowsSnapshotCodec.decode("junk\n\t\t").get(0).isEmpty());
+        // budget rollback = exact old caps (equivalence), new budget tighter
+        check("budget rollback old", TrustPolicy.residentBudget(true, 1000, true) == 60000
+            && TrustPolicy.residentBudget(false, 4000, true) == 90000);
+        check("budget new tighter", TrustPolicy.residentBudget(true, 1000, false) == 45000
+            && TrustPolicy.residentBudget(false, 4000, false) == 75000);
+        // capabilities equivalence with old isTV gates
+        check("caps tv", PlatformCapabilities.of(true, false, 960).tv
+            && PlatformCapabilities.of(true, false, 960).heroCollapsesOnProven);
+        check("caps phone", !PlatformCapabilities.of(false, true, 400).tv
+            && PlatformCapabilities.of(false, true, 400).posterWhileEnriching);
         check("rank repeat same", CategoryOrderPolicy.rank("beIN Sports")
                 == CategoryOrderPolicy.rank("beIN Sports"));
 
