@@ -73,18 +73,8 @@ public final class CinematicHeroView extends FrameLayout {
         setFocusable(false);
         // One solid black fallback; featured artwork is the only Hero backdrop.
         ColorDrawable base = new ColorDrawable(BLACK);
-        if (!isTv) {
-            // Phone keeps the rounded compact card; TV Hero is full-bleed
-            // edge to edge behind the top bar — no rounded card, no frame.
-            base.setCornerRadius(Theme.dp(context, 18));
-            setClipToOutline(true);
-            setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View v, Outline o) {
-                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(),
-                            Theme.dp(v.getContext(), 18));
-                }
-            });
-        }
+        // TV and phone Home both use a full-bleed cinematic scene.
+        // Rounded cards belong to content tiles, never to the Hero backdrop.
         baseBg = base;
         setBackground(base);
 
