@@ -26,7 +26,17 @@ public class MobileTest {
         check("guide phone name col", guide.contains("? 190 : 120"));
         check("player panels clamped", player.contains("widthPixels - dp(32)"));
         check("touch targets phone", theme.contains("setMinimumHeight(dp(c, 48))"));
-        check("version 1.94/95", read("app/src/main/AndroidManifest.xml").contains("1.94"));
+        String home=read(pkg+"HomeActivity.java"), cine=read(pkg+"CinematicHeroView.java");
+        check("phone hero not behind grid overlay", home.contains("fixedHero = tv && !liveMode"));
+        check("hero swipe switches scene", hero.contains("manual(forward ? 1 : -1)") && hero.contains("requestDisallowInterceptTouchEvent"));
+        check("hero scene tap plays", hero.contains("tapScene()") && hero.contains("actions.onPlay"));
+        check("hero buttons keep own clicks", cine.contains("isPointOnAction"));
+        check("browse phone hero touch", browse.contains("cyclePhoneHero") && browse.contains("openPhoneHero") && browse.contains("miniHero.setOnTouchListener"));
+        check("all-watched snapshot binds nothing and says so", hero.contains("public boolean setSnapshotItems") && hero.contains("metaOverrides.clear()"));
+        check("snapshot flag only when bound", home.contains("snap != null && heroCarousel.setSnapshotItems(snap, heroActions)"));
+        check("no dead hero actions before bind", cine.contains("watchButton.setVisibility(View.GONE)"));
+        check("phone hero content fits actions", cine.contains("(tv ? 0.52f : 0.92f)"));
+        check("version 1.105/106", read("version.properties").contains("versionName=1.105"));
         System.out.println("MobileTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

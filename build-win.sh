@@ -8,7 +8,7 @@ BT="${TV_BT:-$SDK/build-tools/34.0.0}"
 AJAR="${TV_AJAR:-$SDK/platforms/android-34/android.jar}"
 JH="${TV_JH:-/c/Program Files/Java/jdk-21.0.12.1}"
 export PATH="$JH/bin:$PATH"
-ROOT="${TV_ROOT:-/d/App/ITPV ELGOLEA}"
+ROOT="${TV_ROOT:-$(cd "$(dirname "$0")" && pwd)}"
 APP=$ROOT/app
 LIBS=$ROOT/libs
 OUT=$ROOT/out
@@ -24,11 +24,29 @@ if [ -z "$LAYALI_KS_PASS" ] || [ -z "$LAYALI_KEY_PASS" ]; then
   echo "SIGNING FAIL: set LAYALI_KS_PASS/LAYALI_KEY_PASS or create $SIGNPROPS (outside project, never commit)"
   exit 1
 fi
-VER=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$APP/src/main/AndroidManifest.xml" | head -1)
+# Identity: version.properties is the ONE source (shared with app/build.gradle).
+VPROPS="$ROOT/version.properties"
+VER=$(sed -n 's/^versionName=//p' "$VPROPS" 2>/dev/null | tr -d '\r' | head -1)
+VCODE=$(sed -n 's/^versionCode=//p' "$VPROPS" 2>/dev/null | tr -d '\r' | head -1)
+if [ -z "$VER" ] || [ -z "$VCODE" ]; then
+  echo "VERSION FAIL: $VPROPS must define versionCode and versionName"
+  exit 1
+fi
+VFLAGS="--version-code $VCODE --version-name $VER"
 APKOUT="${TV_APKOUT:-$OUT/layali-tv-v${VER:-unknown}.apk}"
 PY="${TV_PY:-python}"
 
 phase() { echo "PHASE $1 $(date +%s)"; }
+
+# Fail early and clearly when this machine is not the owner's: every path
+# above is overridable (TV_SDK / TV_BT / TV_AJAR / TV_JH / TV_ROOT).
+for need in "$AJAR" "$BT/aapt2.exe" "$BT/zipalign.exe" "$BT/apksigner.bat" "$JH/bin/javac"; do
+  if [ ! -e "$need" ]; then
+    echo "BUILD ENV FAIL: missing $need"
+    echo "  set TV_SDK / TV_BT / TV_AJAR / TV_JH (see docs/BUILD.md)"
+    exit 1
+  fi
+done
 
 phase aar_extract_start
 for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
@@ -66,7 +84,8 @@ echo "extra-packages: $EXTRA_PKGS"
 
 # 2) Merge manifests
 "$PY" "$ROOT/merge_manifest.py" \
-  "$APP/src/main/AndroidManifest.xml" "$OUT/aars" "$OUT/AndroidManifest.xml"
+  "$APP/src/main/AndroidManifest.xml" "$OUT/aars" "$OUT/AndroidManifest.xml" \
+  "$VPROPS"
 phase aar_extract_end
 
 # 3) Compile library + app resources
@@ -90,6 +109,7 @@ fi
   -A "$OUT/assets" --java "$OUT/gen" \
   --extra-packages "$EXTRA_PKGS" \
   --min-sdk-version 24 --target-sdk-version 34 \
+  $VFLAGS \
   --auto-add-overlay $RESZIPS
 phase aapt2_compile_end
 
@@ -130,8 +150,37 @@ done
 WJARS=""
 for j in $JARS; do WJARS="$WJARS $(cygpath -w "$j")"; done
 D8BT="${TV_D8_BT:-/c/Users/admin/AppData/Local/Android/Sdk/build-tools/35.0.0}"
-"$D8BT/d8.bat" --min-api 24 --lib "$(cygpath -w "$AJAR")" --output "$(cygpath -w "$OUT/dex")" \
-  "$(cygpath -w "$OUT/classes.jar")" $WJARS
+# R8 shrink is ON BY DEFAULT since v1.105 (owner order 2026-12-20,
+# after the stage-4 experimental TV proof). Rollback: TV_R8=0 builds
+# the unshrunk d8 APK. The -printusage report is kept in out/.
+if [ "${TV_R8:-1}" = "1" ]; then
+  # build-tools ships no r8.bat; R8 lives inside lib/d8.jar (same
+  # fallback as build-vm.sh). TV_R8_BIN overrides when set.
+  if [ -n "${TV_R8_BIN:-}" ]; then R8CMD=("$TV_R8_BIN")
+  elif [ -f "$D8BT/r8.bat" ]; then R8CMD=("$D8BT/r8.bat")
+  elif [ -f "$D8BT/lib/d8.jar" ]; then
+    R8CMD=("$JH/bin/java" -cp "$(cygpath -w "$D8BT/lib/d8.jar")" com.android.tools.r8.R8)
+  else
+    echo "R8 FAIL: no r8.bat or lib/d8.jar under $D8BT"
+    echo "  set TV_R8_BIN or build unshrunk with TV_R8=0"
+    exit 1
+  fi
+  phase r8_start
+  echo "R8: shrink-only via ${R8CMD[*]}"
+  echo "-printusage $(cygpath -w "$OUT/r8-usage.txt")" > "$OUT/r8-print.pro"
+  "${R8CMD[@]}" --release --min-api 24 \
+    --lib "$(cygpath -w "$AJAR")" \
+    --output "$(cygpath -w "$OUT/dex")" \
+    --pg-conf "$(cygpath -w "$ROOT/app/proguard-rules.pro")" \
+    --pg-conf "$(cygpath -w "$ROOT/app/r8-manual.pro")" \
+    --pg-conf "$(cygpath -w "$OUT/r8-print.pro")" \
+    "$(cygpath -w "$OUT/classes.jar")" $WJARS
+  phase r8_end
+else
+  echo "R8: off (TV_R8=0 rollback) -> d8, unshrunk APK"
+  "$D8BT/d8.bat" --min-api 24 --lib "$(cygpath -w "$AJAR")" --output "$(cygpath -w "$OUT/dex")" \
+    "$(cygpath -w "$OUT/classes.jar")" $WJARS
+fi
 phase d8_end
 
 # 7) Package, align, sign
@@ -213,6 +262,13 @@ for need in ("assets/fonts/cairo_regular.ttf", "assets/fonts/cairo_bold.ttf"):
         sys.exit(1)
 print("APK GATE OK: %d entries, no backslashes, Cairo fonts present" % len(names))
 PYEOF
+# Hard gate: the shipped APK identity must equal version.properties.
+BADGING=$("$BT/aapt2.exe" dump badging "$(cygpath -w "$APKOUT")" | head -1)
+echo "$BADGING"
+case "$BADGING" in
+  *"versionCode='$VCODE'"*"versionName='$VER'"*) echo "APK VERSION OK $VER/$VCODE" ;;
+  *) echo "APK GATE FAIL: badging != version.properties ($VER/$VCODE)"; exit 1 ;;
+esac
 ls -la "$APKOUT"
 phase package_end
 echo LAYALI_BUILD_OK
