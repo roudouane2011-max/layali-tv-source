@@ -4,7 +4,7 @@
 **الإصدار:** `1.101 (versionCode 102)` · `minSdk 24` · `targetSdk 34` · Java 17
 **الفرع:** `arena/a544b2ee-layali-tv-source` (من `5aa3978`)
 **التاريخ:** 2026-12-20
-**الحجم:** 134 صنف Java في التطبيق (42,003 سطر) · 69 صنفًا نقيًّا · 71 صنفًا داخل البوابة · 46 مجموعة اختبار · 22 شاشة
+**الحجم:** 134 صنف Java في التطبيق (42,003 سطر) · 70 صنفًا نقيًّا · 72 صنفًا داخل البوابة · 47 مجموعة اختبار · 22 شاشة
 
 ---
 
@@ -356,7 +356,7 @@ HTTPS في **كل** خطوة إعادة توجيه (≤5)، ثم sha256 **و** �
 | 9 | تشفير المزامنة ليس E2E + PBKDF2 لكل عملية | مفتاح يُشتق 120 ألف دورة في كل تشفير/فك | مفتاح مُخزَّن مؤقتًا (`keyFor`)، أسرع ~100× لكل صف، و`SbCrypto.forget()` عند تسجيل الخروج؛ الحدّ الأمني نفسه موثّق + P1 | `SbCrypto.java`, `SbSync.java`, `SECURITY.md` | مُصلَح جزئيًا · مُتحقَّق |
 | 10 | المحدّث يتابع تحويل HTTPS→HTTP | نقطة تحقّق واحدة | كل خطوة HTTPS + ≤5 تحويلات يدوية | `UpdateChecker.java` | مُصلَح · مُتحقَّق |
 | 11 | `Guard` صامت في الإصدار | لا logcat، `ignored()` بلا تفاصيل، تدقيق يعمل دائمًا | logcat في DEBUG فقط + سبب + أول إطار + `auditsEnabled()` + إعداد `uiaudit` | `guard/Guard.java`, `SettingsActivity` | مُصلَح · مُتحقَّق |
-| 12 | أصناف بلا أي اختبار | `SbJson`, `IoUtil`, `StalkerClient`, `StremioClient`, `PlotTranslator` | `SbJsonTest` + `IoUtilTest` + `ClientParseTest` (‏90 فحصًا)؛ `StalkerClient`/`StremioClient` صارا **يُترجمان** في البوابة عبر شيم org.json؛ `PlotTranslator` وحده خارج البوابة (ML Kit) | `test/SbJsonTest.java`, `test/IoUtilTest.java`, `test/ClientParseTest.java`, `test/support/**` | مُصلَح جزئيًا · مُتحقَّق |
+| 12 | أصناف بلا أي اختبار | `SbJson`, `IoUtil`, `StalkerClient`, `StremioClient`, `PlotTranslator` | كلها مغطّاة الآن: `SbJsonTest` + `IoUtilTest` + `ClientParseTest` (‏90 فحصًا)، و`PlotPolicy` يسحب قرار الترجمة من `PlotTranslator` ويُختبر (35 فحصًا) — الصف الأخير الملتصق بـML Kit هو استدعاءات SDK فقط | `test/*` + `PlotPolicy.java`, `PlotPolicyTest` | مُصلَح · مُتحقَّق |
 | 13 | لا حرس لأصناف API 26 | — | `ApiLevelTest` + `ApiLevelPolicyTest` (13 رمزًا ممنوعًا + سلامة القوائم + مصدر الإصدار) | `test/ApiLevelTest.java`, `app/src/test/.../ApiLevelPolicyTest.java` | مُصلَح · مُتحقَّق |
 | 14 | انحراف الإصدار بين 3 ملفات | مانيفست/Gradle/`build-win.sh` | `version.properties` وحده؛ المانيفست بلا `package`/version | `version.properties`, `build-win.sh`, `merge_manifest.py`, manifest | مُصلَح · مُتحقَّق |
 | 15 | `merge_manifest.py` يُسقط عناصر | يدمج `<application>` فقط ويُسقط الخدمات المتكرّرة | يدمج الأذونات/الميزات/`queries`، ويدمج المتكرّر بدل إسقاطه، ويحقن الهوية | `merge_manifest.py` | مُصلَح · مُتحقَّق (اختبار بمخطّطين) |
@@ -395,8 +395,8 @@ HTTPS في **كل** خطوة إعادة توجيه (≤5)، ثم sha256 **و** �
 ## 5. كيف تتحقّق من كل هذا
 
 ```bash
-# 1) البوابة النقيّة (46 مجموعة + اختبار المنصّة)
-tools/run-tests.sh          # المتوقَّع: TEST GATE OK 46/46
+# 1) البوابة النقيّة (47 مجموعة + اختبار المنصّة)
+tools/run-tests.sh          # المتوقَّع: TEST GATE OK 47/47
 
 # 2) بناء Gradle + اختبارات JUnit + lint
 ./gradlew test lintDebug assembleRelease

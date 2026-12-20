@@ -44,5 +44,6 @@ FocusMemoryTest
 A11yLabelTest
 MediaKeysPolicyTest
 SkeletonPolicyTest
+PlotPolicyTest
 PinPolicyTest
 ApiLevelTest

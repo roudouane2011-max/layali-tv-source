@@ -1,6 +1,7 @@
 # Pure-looking classes the JVM harness cannot compile, with the reason.
 # ApiLevelTest fails the build if a class matches the "no android import"
 # rule and is in neither sources.txt nor here.
-PlotTranslator      # ML Kit translate dependency (com.google.mlkit)
+PlotTranslator      # ML Kit (com.google.mlkit); its decision logic moved to
+                    # PlotPolicy and IS tested there
 StalkerClient       # org.json (Android-only class, absent from plain JDK)
 StremioClient       # org.json

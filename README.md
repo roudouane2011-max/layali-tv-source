@@ -45,7 +45,7 @@
 ## الاختبارات
 
 ```bash
-tools/run-tests.sh        # Linux/macOS/CI — 46 مجموعة، بلا Android SDK
+tools/run-tests.sh        # Linux/macOS/CI — 47 مجموعة، بلا Android SDK
 ./run_tests.ps1           # Windows
 ./gradlew test            # اختبارات JUnit للسياسات
 ```
@@ -63,7 +63,7 @@ app/src/main/res/               strings (en + ar، تكافؤ كامل)، أيق
 test/                           اختبارات Java نقيّة + قوائم البوابة
 tools/run-tests.sh              بوابة الاختبار الموحّدة
 supabase/                       مخطّط + RLS + RPCs (مزامنة، حقرنة، تشخيص)
-docs/                           BUILD · ARCHITECTURE · PRIVACY · تقرير التنقّل
+docs/                           BUILD · ARCHITECTURE · PRIVACY · SYNC-E2E · تقرير التنقّل
 ```
 
 تفاصيل أعمق: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ·

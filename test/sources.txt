@@ -63,6 +63,7 @@ FocusLanding
 FocusMemory
 NavPolicy
 NetPolicy
+PlotPolicy
 PinPolicy
 # guard/
 guard/Level
