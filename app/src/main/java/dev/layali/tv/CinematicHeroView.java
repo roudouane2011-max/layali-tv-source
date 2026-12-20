@@ -227,7 +227,12 @@ public final class CinematicHeroView extends FrameLayout {
 
         favButton = wideActionButton(context, "+");
         infoButton = wideActionButton(context, "i");
-        favButton.setMinWidth(Theme.dp(context, 64));
+        favButton.setMinWidth(Theme.dp(context, isTv ? 64 : 54));
+        // No dead actions before the first bind (v1.101 phone freeze:
+        // constructor state showed a Watch button with no listener).
+        watchButton.setVisibility(View.GONE);
+        favButton.setVisibility(View.GONE);
+        infoButton.setVisibility(View.GONE);
         favButton.setPadding(Theme.dp(context, 18), 0, Theme.dp(context, 18), 0);
         LinearLayout.LayoutParams favLp = new LinearLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT, Theme.dp(context, 46));
@@ -347,7 +352,10 @@ public final class CinematicHeroView extends FrameLayout {
         int w = MeasureSpec.getSize(widthMeasureSpec);
         int h = MeasureSpec.getSize(heightMeasureSpec);
         if (w <= 0 || h <= 0) { setMeasuredDimension(1, 1); return; }
-        int contentW = Math.round(w * (matchMode ? (tv ? 0.80f : 0.92f) : (tv ? 0.52f : 0.60f)));
+        // Phone content nearly full width: at 0.60 the Watch+fav+info
+        // row overflowed and fav/info were squeezed off-screen on the
+        // owner's phone (hierarchy proof 2026-12-20).
+        int contentW = Math.round(w * (matchMode ? (tv ? 0.80f : 0.92f) : (tv ? 0.52f : 0.92f)));
         int exactW = MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY);
         int exactH = MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY);
         // Every full-size layer is measured explicitly (incl.
@@ -379,7 +387,7 @@ public final class CinematicHeroView extends FrameLayout {
         shade.layout(0, 0, w, h);
         layoutCrests(w, h);
         boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-        int contentW = Math.round(w * (matchMode ? (tv ? 0.80f : 0.92f) : (tv ? 0.52f : 0.60f)));
+        int contentW = Math.round(w * (matchMode ? (tv ? 0.80f : 0.92f) : (tv ? 0.52f : 0.92f)));
         if (rtl) content.layout(w - contentW, 0, w, h);
         else content.layout(0, 0, contentW, h);
     }

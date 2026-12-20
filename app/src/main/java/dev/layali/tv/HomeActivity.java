@@ -657,12 +657,14 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // frame from disk; catalogue/TMDB refresh behind it.
         HeroSnapshotPolicy.Snapshot snap = !liveMode
                 ? HeroSnapshotStore.load(this) : null;
-        if (snap != null) {
+        if (snap != null && heroCarousel.setSnapshotItems(snap, heroActions)) {
+            // Only a bound snapshot counts as showing (v1.101 phone
+            // freeze: an all-watched snapshot bound nothing, yet this
+            // flag kept the dead Hero and blocked the poster fallback).
             snapshotShowing = true;
             snapshotKeys = new ArrayList<>();
             for (HeroSnapshotPolicy.Item it : snap.items) snapshotKeys.add(it.key);
             heroItems = HeroSnapshotStore.channelsOf(snap);
-            heroCarousel.setSnapshotItems(snap, heroActions);
         } else {
             heroCarousel.setItems(new ArrayList<>(), heroActions);
         }

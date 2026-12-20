@@ -32,7 +32,11 @@ public class MobileTest {
         check("hero scene tap plays", hero.contains("tapScene()") && hero.contains("actions.onPlay"));
         check("hero buttons keep own clicks", cine.contains("isPointOnAction"));
         check("browse phone hero touch", browse.contains("cyclePhoneHero") && browse.contains("openPhoneHero") && browse.contains("miniHero.setOnTouchListener"));
-        check("version 1.101/102", read("app/src/main/AndroidManifest.xml").contains("1.101"));
+        check("all-watched snapshot binds nothing and says so", hero.contains("public boolean setSnapshotItems") && hero.contains("metaOverrides.clear()"));
+        check("snapshot flag only when bound", home.contains("snap != null && heroCarousel.setSnapshotItems(snap, heroActions)"));
+        check("no dead hero actions before bind", cine.contains("watchButton.setVisibility(View.GONE)"));
+        check("phone hero content fits actions", cine.contains("(tv ? 0.52f : 0.92f)"));
+        check("version 1.102/103", read("app/src/main/AndroidManifest.xml").contains("1.102"));
         System.out.println("MobileTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

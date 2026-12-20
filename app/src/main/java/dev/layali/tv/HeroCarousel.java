@@ -333,9 +333,15 @@ public final class HeroCarousel extends FrameLayout {
      * the first frame from persisted metadata + pinned backdrop bytes,
      * before catalogue/TMDB resolve anything.
      */
-    public void setSnapshotItems(HeroSnapshotPolicy.Snapshot snap,
+    /** @return true only when a snapshot slide was actually bound.
+     *  Field defect 2026-12-20 (phone Hero frozen, v1.101): when every
+     *  snapshot title was already watched this returned silently and
+     *  the carousel stayed in constructor state forever — empty texts,
+     *  a Watch button with no listener, swipe/tap dead — while Home
+     *  believed a snapshot was showing and never replaced it. */
+    public boolean setSnapshotItems(HeroSnapshotPolicy.Snapshot snap,
                                  ActionListener listener) {
-        if (snap == null || snap.items.isEmpty()) return;
+        if (snap == null || snap.items.isEmpty()) return false;
         metaOverrides.clear();
         for (HeroSnapshotPolicy.Item it : snap.items)
             metaOverrides.put(it.key, HeroSnapshotStore.metaOf(it));
@@ -345,10 +351,19 @@ public final class HeroCarousel extends FrameLayout {
         pinnedKey = snap.items.get(snap.index).key;
         java.util.List<Channel> snapItems = HeroSnapshotStore.channelsOf(snap);
         snapItems.removeIf(HeroCarousel::isWatched);
-        if (snapItems.isEmpty()) return; // watched: next unwatched replaces it
+        if (snapItems.isEmpty()) {
+            // All watched: no snapshot slide exists. Clear the pinned
+            // overrides and let the caller bind the honest placeholder /
+            // phone poster Hero instead of a dead constructor Hero.
+            metaOverrides.clear();
+            pinnedBackdropPath = "";
+            pinnedKey = "";
+            return false;
+        }
         setItems(snapItems, listener);
         int snapOff = matchFixture != null ? 1 : 0;
         if (snap.index > 0 && snap.index < items.size()) show(snap.index + snapOff, false);
+        return true;
     }
 
     public void clearMetaOverrides() { metaOverrides.clear(); }
