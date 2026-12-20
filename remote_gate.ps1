@@ -85,13 +85,8 @@ Step '19-left' 21 $true
 Step '20-left' 21 $true
 TransitionStep '21-ok-series' 23
 Step '22-back' 4 $true
-# v1.99 home: Hero -> Continue -> Matches -> News, no channel grid.
-Step '23-home-row1' 20 $true
-Step '24-home-row2' 20 $true
-Step '25-home-news-row' 20 $true
-Step '26-news-ok' 23 $true
-Step '27-news-back' 4 $true
-Step '28-home-up' 19 $true
+Step '23-home-rows' 20 $true
+Step '24-home-grid' 20 $true
 if ($script:fail -gt 0) { Write-Output "REMOTE GATE FAIL fails=$script:fail"; exit 1 }
 Write-Output 'REMOTE GATE OK'
 exit 0

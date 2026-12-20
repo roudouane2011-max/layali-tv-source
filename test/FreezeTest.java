@@ -13,17 +13,7 @@ public class FreezeTest {
         check("session not class-monitor", !sb.contains("synchronized SbSession session()"));
         check("signedIn lock-free fast path", sb.contains("volatile SbSession cached") && sb.contains("volatile boolean loaded"));
         check("no SbSync.class monitor", !sb.contains("synchronized (SbSync.class)"));
-        check("version 1.105/106", read("version.properties").contains("versionName=1.105"));
-        String store=read("app/src/main/java/dev/layali/tv/Store.java");
-        check("sources cache fingerprint", store.contains("cachedSourcesKey") && store.contains("copySources(cachedSources)"));
-        check("sources cache invalidated", store.contains("invalidateSourcesCache();"));
-        String caps=read("app/src/main/java/dev/layali/tv/PlatformCapabilities.java");
-        check("capabilities model", caps.contains("posterWhileEnriching") && caps.contains("heroCollapsesOnProven"));
-        check("home uses capabilities", !read("app/src/main/java/dev/layali/tv/HomeActivity.java").contains("UiAdaptive.isTV"));
-        String base=read("app/src/main/java/dev/layali/tv/LayaliActivity.java");
-        check("handler registry", base.contains("pendingDelayed") && base.contains("removeCallbacks"));
-        String guard=read("app/src/main/java/dev/layali/tv/guard/Guard.java");
-        check("catch policy ignored()", guard.contains("public static void ignored"));
+        check("version 1.94/95", read("app/src/main/AndroidManifest.xml").contains("1.94"));
         System.out.println("FreezeTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

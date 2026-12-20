@@ -108,15 +108,6 @@ public class MatchTest {
         check("match arabic bein", MatchPolicy.matchScore(
             "\u0628\u064a \u0625\u0646 \u0633\u0628\u0648\u0631\u062a 1",
             MatchPolicy.candidatePatterns("en.1")) > 0);
-        java.util.List<Channel> picks = MatchPolicy.pickChannels(
-            java.util.Arrays.asList(
-                new Channel("Sky Sports Premier League","u1","UK","","","","",""),
-                new Channel("beIN Sports 1 ENGLISH HD","u2","AR","","","","","")),
-            "en.1", 4);
-        check("bein chip first for MENA", picks.size() == 2
-            && picks.get(0).name.startsWith("beIN"));
-        check("identity english tail", MatchPolicy.channelIdentity(
-            "beIN Sports 1 ENGLISH HD").equals("bein sports 1"));
         check("quality rank", MatchPolicy.qualityRank("x 4K")>MatchPolicy.qualityRank("x HD")
             && MatchPolicy.qualityRank("x HD")>MatchPolicy.qualityRank("x SD"));
 
@@ -125,8 +116,8 @@ public class MatchTest {
         String home=read(pkg+"HomeActivity.java"), carousel=read(pkg+"HeroCarousel.java"),
                hero=read(pkg+"CinematicHeroView.java"), client=read(pkg+"MatchClient.java"),
                reminder=read(pkg+"MatchReminder.java"), manifest=read("app/src/main/AndroidManifest.xml");
-        check("version 1.105/106", read("version.properties").contains("versionName=1.105")
-            && read("version.properties").contains("versionCode=106"));
+        check("version 1.94/95", manifest.contains("versionName=\"1.94\"")
+            && manifest.contains("versionCode=\"95\""));
         check("cc0 source only", client.contains("openfootball/football.json")
             && !client.contains("thesportsdb") && !client.contains("espn"));
         check("no fake score", !carousel.contains("scoreText")
