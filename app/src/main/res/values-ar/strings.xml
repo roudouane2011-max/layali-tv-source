@@ -617,4 +617,8 @@
     <string name="home_news">أخبار مهمة</string>
     <string name="m_newsrow">الأخبار في الرئيسية</string>
     <string name="d_newsrow">صف أخبار عربية عامة في الرئيسية</string>
+    <string name="pin_locked">محاولات خاطئة كثيرة — أعد المحاولة بعد %1$d ثانية</string>
+    <string name="telemetry_allow">السماح</string>
+    <string name="m_uiaudit">تدقيق التخطيط</string>
+    <string name="d_uiaudit">تشخيص: يفحص تخطيط كل شاشة بعد استقرارها (يستهلك إطارات الواجهة). إيقافه = التشغيل الطبيعي.</string>
 </resources>

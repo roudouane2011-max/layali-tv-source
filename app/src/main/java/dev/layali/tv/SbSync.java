@@ -255,6 +255,7 @@ public final class SbSync {
 
     public static void signOut() {
         SbSession s = session();
+        SbCrypto.forget();
         saveSession(null);
         Store.putAccountPref("sb_last_sync_at", "");
         Store.putAccountPref("sb_last_result", "");

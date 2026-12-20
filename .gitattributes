@@ -1,0 +1,32 @@
+# Normalise line endings: the repo is edited on Windows (build-win.sh,
+# .ps1) and built on Linux CI. Without this, every Windows save rewrote
+# whole files as CRLF and every diff became the entire file.
+* text=auto
+
+*.java    text eol=lf
+*.gradle  text eol=lf
+*.sh      text eol=lf
+*.py      text eol=lf
+*.sql     text eol=lf
+*.md      text eol=lf
+*.xml     text eol=lf
+*.yml     text eol=lf
+*.properties text eol=lf
+*.txt     text eol=lf
+
+# Windows-only scripts keep CRLF (cmd.exe and PowerShell 5.1 are happier)
+*.ps1     text eol=crlf
+*.bat     text eol=crlf
+
+# Binaries: never touch
+*.apk     binary
+*.aar     binary
+*.jar     binary
+*.keystore binary
+*.jks     binary
+*.png     binary
+*.jpg     binary
+*.ttf     binary
+*.otf     binary
+*.zip     binary
+*.mp3     binary

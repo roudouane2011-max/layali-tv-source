@@ -617,4 +617,8 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="home_news">Important news</string>
     <string name="m_newsrow">News on home</string>
     <string name="d_newsrow">General Arabic news row on Home</string>
+    <string name="pin_locked">Too many wrong PINs — try again in %1$d s</string>
+    <string name="telemetry_allow">Allow</string>
+    <string name="m_uiaudit">Layout audit</string>
+    <string name="d_uiaudit">Diagnostics: checks every screen layout after it settles (costs UI frames). Off = normal playback.</string>
 </resources>

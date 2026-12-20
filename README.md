@@ -1,65 +1,85 @@
-# Layali TV (ليالي) — formerly ITPV EL GOLEA
+# Layali TV — ليالي TV
 
-مشغّل IPTV ناضج بواجهة سينمائية بنفسجية لأندرويد: هاتف وتلفاز (Android TV)،
-عربي/إنجليزي مع RTL كامل وخطوط Cairo/Almarai.
+مشغّل IPTV لأندرويد / أندرويد TV بواجهة عربية أولًا (RTL كامل)، يعمل على
+أجهزة TV الرخيصة بلا GMS كما يعمل على الهاتف بنفس الحزمة.
 
-Modern IPTV/media player for Android phone + TV. Java + Gradle.
-The whole UI is built programmatically (no layout XML); one adaptive shell
-serves both form factors: floating bottom bar on phones, leading icon rail on TV.
+`versionCode 102` · `versionName 1.101` · `minSdk 24` · `targetSdk 34` · Java 17
 
-## الميزات / Features
-- **كتالوج موحّد متعدد المصادر**: M3U / Xtream / Stalker / Stremio
-  في واجهة واحدة، بلا تكرار (نفس العمل من مصادر متعددة يُوحَّد مع بدائل عند الفشل).
-  المصادر المنقطعة/المنتهية لا تساهم بشيء، وحالتها تظهر بحلقة حول صورة الحساب
-  (خضراء = سليم، حمراء = مشكلة، كهرمانية = لم يُفحص بعد).
-- **الرئيسية**: هيرو متحرك (تبديل 8 ثوانٍ)، «متابعة المشاهدة» ببوسترات كاملة
-  والوقت المتبقي، صفوف أفلام/مسلسلات/قنوات/مفضلة + «لأنك شاهدت» مع «عرض الكل».
-- **مباشر / أفلام / مسلسلات**: شاشات مخصصة، بوسترات ممتلئة الحواف (2:3 للأفلام،
-  قصّ ممتلئ لشعارات القنوات)، هيرو قسم، ترتيب (افتراضي/اسم/جودة)، EPG الآن/التالي عند توفره.
-- **بحث موحّد**: أفلام + مسلسلات + قنوات، تطبيع عربي، بحث حديث محفوظ.
-- **التفاصيل**: خلفية سينمائية، شرائح ميتا حقيقية فقط (جودة/سنة/مجموعة/مصدر)،
-  قصة وطاقم وإخراج وتقييم ومدة من اللوحة إن وُجدت، بدائل مصادر، «مشابهة»، واستئناف.
-- **المسلسلات**: مواسم كحبوب وحلقات ببطاقات 16:9 مع تقدم كل حلقة.
-- **المشغّل**: Media3 ExoPlayer؛ مباشر (تنقّل قنوات) مقابل VOD (بحث ±10ث وتقدّم)،
-  لوحة إعدادات (جودة/سرعة/صوت/ترجمة/ملاءمة شاشة)، بدائل تلقائية عند الفشل،
-  وترجمة تلقائية بلغة مفضلة من أي مصدر (Sidecar + OpenSubtitles بخط Cairo/Almarai).
-  لمشاهدة ترجمة OpenSubtitles: أضف المفتاح واسم المستخدم وكلمة المرور من الإعدادات.
-- **الملفات**: مفضلة وسجل مشاهدة لكل ملف (ترحيل تلقائي من السجل العام القديم)،
-  ملف أطفال يفرض فلتر +18 بلا استثناءات، وPIN اختياري لبوابة الدخول (يُحفظ كهاش فقط).
-- **فلترة لحظية**: +18 والأطفال والمصادر المنقطعة تُخفى وقت العرض في كل الشاشات.
-- **مزامنة Google Drive** اختيارية (سجل/مفضلة/ملفات/إعدادات) بلا أي بيانات اعتماد في الشيفرة.
-- **الحارس (Guard)**: تشخيص أخطاء البث والواجهة على الشاشة، HUD داخل المشغّل
-  (ضغطة مطولة / INFO / MENU)، تقارير محلية تُشارك يدويًا فقط مع محو الروابط وكلمات المرور.
+> **لا يأتي التطبيق بأي قنوات أو أفلام.** كل المحتوى يأتي من مصدر يضيفه المستخدم:
+> قائمة M3U، حساب Xtream-Codes، بوابة Stalker (MAC)، أو إضافة Stremio.
 
-## التخزين / Storage (لا Room ولا Realm)
-- **SQLite إطارية** (`CatalogDb`): كتالوج القنوات الموحّد على القرص (تمثيليون + بدائل)،
-  بلا اعتماديات إضافية وبصمة APK صغيرة.
-- **SharedPreferences**: مفضلة وسجل لكل ملف، إعدادات، وحالات المصادر.
-- المصادر (رابط/كلمة مرور) مشفّرة AES-GCM بمفتاح Android Keystore.
+## المزايا
 
-## البناء / Build (PowerShell)
-```powershell
-cd 'D:\App\ITPV ELGOLEA'
-.\build.ps1 -Test        # اختبارات النواة (76) + الحارس (48) ثم بناء APK
-.\gradlew.bat assembleRelease
-# APK: app\build\outputs\apk\release\app-release.apk
-adb install -r app\build\outputs\apk\release\app-release.apk
+* **مصادر متعدّدة في كتالوج واحد** — M3U / Xtream / Stalker / Stremio، مع دمج
+  موحّد (`unified_key`) وإزالة تكرار وتقييم صحة لكل مصدر (`SourceHealth`).
+* **واجهة تلفاز حقيقية** — شريط علوي عائم، Hero يغطّي الشاشة، صفوف ملصقات،
+  تنقّل D-pad كامل مع RTL/LTR صحيحين (لا ينعكس الريموت مع تغيير اللغة).
+* **واجهة هاتف** — شريط سفلي، لمس وسحب، نفس الشيفرة (`UiAdaptive` يختار).
+* **مشغّل Media3/ExoPlayer** — تبديل قنوات فوري، تثبيت التوقّف، ترجمات
+  OpenSubtitles، اختيار جودة، مؤقّت نوم.
+* **دليل برامج (EPG)** — تحليل XMLTV، شريط الآن/التالي، جدول القناة.
+* **ملفات شخصية + PIN** — 5 محاولات ثم قفل متضاعف (30 ثانية → 15 دقيقة)،
+  وملف أطفال يقيّد الإعدادات والمصادر.
+* **مزامنة اختيارية** — المفضلة والتقدّم والإعدادات بين الأجهزة عبر Supabase،
+  مع حقرنة تلفاز↔هاتف برمز 6 أرقام (مشفّر، مرة واحدة).
+* **حارس تشخيص** — يلتقط التجمّد والانقطاع ويحوّله إلى سبب مقروء، مع تنقية
+  كل بيانات الاعتماد (`Redactor`) قبل أي سجل أو تصدير.
+* **تحديث داخل التطبيق** — HTTPS فقط في كل خطوة، تحقّق sha256 + شهادة التوقيع
+  قبل تسليم الـ APK لمثبّت النظام.
+
+## البناء السريع
+
+```bash
+# الخط القياسي (Gradle) — يحتاج JDK 17 + Android SDK 34
+./gradlew assembleDebug
+./gradlew assembleRelease          # توقيع (R8 مطفأ حتى إثبات المرحلة 4)
+
+# الخط اليدوي (بلا Android Studio)
+./build-win.sh                     # Windows/Git Bash
+./build-vm.sh                      # Linux
 ```
 
-## التحكم / Controls
-- الهاتف: لمس وسحب؛ الشريط السفلي: الرئيسية ← Live TV ← أفلام ← مسلسلات،
-  والأفاتار يفتح ورقة «المزيد» (الحساب/المصادر/الإعدادات/الملفات/التشخيص).
-- التلفاز: D-Pad كامل مع تركيز مرئي؛ الشريط الجانبي فيه كل الوجهات.
-- المشغّل: أعلى/أسفل أو CH+/CH- = قناة (مباشر)، يمين/يسار = بحث ±10ث (VOD)،
-  OK = الأزرار، ضغطة مطولة = القياسات. رجوع في الرئيسية يمسح الفلاتر أولًا.
+الهوية (`versionCode`/`versionName`/اسم الحزمة) في **`version.properties`** فقط،
+يقرأها Gradle والخط اليدوي معًا. التفاصيل: [`docs/BUILD.md`](docs/BUILD.md).
 
-## الهيكل / Layout
-`app/src/main/java/dev/layali/tv` (package `dev.layali.tv`)
-- النواة النقية (مختبرة): `Channel`, `M3uParser`, `Source`, `ContentFilter`, `StreamScore`
-- البيانات: `Catalog` + `CatalogDb` (SQLite), `Store`, `SyncEngine`, `XtreamCatalog`, `StremioClient`, `StalkerClient`, `CloudRepoClient`
-- الواجهة: `HomeActivity`, `LiveActivity`, `BrowseActivity`, `SearchActivity`,
-  `DetailActivity`, `SeriesDetailActivity`, `PlayerActivity`, `AppNav` (القشرة), `Theme`
-- الترجمة: `SubtitleFetcher`, `OpenSubsClient` (خطوط Cairo/Almarai مدمجة)
-- `guard/`: الحارس والتشخيص (Redactor, EventLog, Diagnosis, Watchdog, PlayerGuard)
+## الاختبارات
 
-خارطة الواجهة الكاملة (مراحل 0–8): `ROADMAP_UI_AR.md`.
+```bash
+tools/run-tests.sh        # Linux/macOS/CI — بوابة المجموعات النقيّة، بلا Android SDK
+./run_tests.ps1           # Windows
+./gradlew test            # اختبارات JUnit للسياسات
+```
+
+القوائم في `test/sources.txt` و`test/suites.txt`، يشترك فيها الجميع.
+`test/ApiLevelTest.java` يمنع أصناف API 26+ (minSdk 24)، ويمنع خروج أي صنف نقيّ
+عن البوابة، ويمنع تكرار مصدر الإصدار.
+
+## الهيكل
+
+```
+version.properties              مصدر الهوية الوحيد
+app/src/main/java/dev/layali/tv/  النواة النقيّة + الواجهة + الحارس
+app/src/main/res/               strings (en + ar، تكافؤ كامل)، أيقونات، خطوط
+test/                           اختبارات Java نقيّة + قوائم البوابة
+tools/run-tests.sh              بوابة الاختبار الموحّدة
+docs/                           BUILD · ARCHITECTURE · PRIVACY · تقرير التنقّل
+```
+
+تفاصيل أعمق: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) ·
+[`docs/PRIVACY.md`](docs/PRIVACY.md) ·
+[`docs/TV-NAV-UX-REPORT-AR.md`](docs/TV-NAV-UX-REPORT-AR.md)
+
+## الأمان
+
+راجع [`SECURITY.md`](SECURITY.md) — يتضمّن نموذج التهديد، والحدود المقصودة
+(HTTP لمزوّدي IPTV، حدود تشفير المزامنة)، والقواعد التي لا يجوز كسرها.
+
+## الترخيص
+
+جميع الحقوق محفوظة © 2026 Layali TV. الكود منشور للاطّلاع والمساهمة بإذن
+المالك؛ لا يُعاد توزيعه أو نشره كتطبيق مستقل. راجع [`SECURITY.md`](SECURITY.md)
+للإبلاغ عن الثغرات.
+
+## الشكر
+
+Media3/ExoPlayer · ML Kit Translate · خطّا Cairo وAlmarai · Supabase.

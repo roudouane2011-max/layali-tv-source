@@ -69,7 +69,7 @@ public class SettingsActivity extends LayaliActivity {
         getWindow().setNavigationBarColor(Theme.BG);
         if (b != null) { focusIdx = b.getInt("focusIdx", 0); about = b.getBoolean("about", false); }
         if (!Store.hasSetting("hidebad")) Store.putSetting("hidebad", 1);
-        if (!Store.hasSetting("telemetry")) Store.putSetting("telemetry", 1);
+        if (!Store.hasSetting("telemetry")) Store.putSetting("telemetry", 0);
         render();
     }
 
@@ -218,6 +218,11 @@ public class SettingsActivity extends LayaliActivity {
         Cell lang = new Cell(R.drawable.ic_set_lang, R.string.set_app_lang, R.string.d_applang, G4, 0xFFE8C766);
         lang.key = "applang"; lang.values = vs(R.string.lang_ar, R.string.lang_en); lang.tag = s(R.string.v_new);
         out.add(lang);
+        // UI layout audit (guard): walks the view tree 350 ms after every
+        // screen settles. It is a diagnostics aid, so it is OFF unless the
+        // owner asks for it — it used to run on the UI thread in release.
+        out.add(val(R.drawable.ic_set_pulse, R.string.m_uiaudit, R.string.d_uiaudit, G4, 0xFF93C5FD,
+                "uiaudit", 0, vs(R.string.val_off, R.string.val_on)));
         Cell cache = act(R.drawable.ic_set_cache, R.string.set_clear_cache, R.string.d_cache, G4, 0xFFFDA4AF,
                 s(R.string.v_updatenow), this::clearCache);
         cache.tag = s(R.string.v_new); out.add(cache);

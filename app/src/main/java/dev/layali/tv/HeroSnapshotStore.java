@@ -100,18 +100,29 @@ public final class HeroSnapshotStore {
     }
 
     /** Splash-time warm: decode the pinned backdrop into memory so the
-     *  Home first frame draws the scene with zero delay. */
-    public static void warm(Context c) {
-        try {
-            HeroSnapshotPolicy.Snapshot s = load(c);
-            if (s == null) return;
-            File pinned = backdropFile(c);
-            String url = s.items.get(s.index).backdrop;
-            if (pinned.isFile() && pinned.length() > 0)
-                ImageLoader.warmPinnedBackdrop(c, pinned, url, 1280, 720);
-            else
-                ImageLoader.prefetchBackdrop(c, url, 1280, 720);
-        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
+     *  Home first frame draws the scene with zero delay.
+     *
+     *  Runs OFF the UI thread: this used to read + parse the snapshot
+     *  file synchronously from EntryActivity.onCreate (a StrictMode
+     *  disk-read on every TV launch). The splash is 3 s, so the work
+     *  still finishes long before Home needs it. */
+    public static void warm(final Context c) {
+        if (c == null) return;
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    HeroSnapshotPolicy.Snapshot s = load(app);
+                    if (s == null) return;
+                    File pinned = backdropFile(app);
+                    String url = s.items.get(s.index).backdrop;
+                    if (pinned.isFile() && pinned.length() > 0)
+                        ImageLoader.warmPinnedBackdrop(app, pinned, url, 1280, 720);
+                    else
+                        ImageLoader.prefetchBackdrop(app, url, 1280, 720);
+                } catch (Throwable ignored) { /* best-effort: failure keeps current state */ }
+            }
+        }, "layali-hero-warm").start();
     }
 
     /** Snapshot channels carry NO stream URL: resolve by key before play. */

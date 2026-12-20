@@ -383,8 +383,7 @@ public final class Catalog {
             try {
                 File tmp = new File(appCtx.getFilesDir(), "radio.tmp");
                 download(mirror + FreeCatalog.RADIO_PATH, tmp);
-                String json = new String(java.nio.file.Files.readAllBytes(tmp.toPath()),
-                        java.nio.charset.StandardCharsets.UTF_8);
+                String json = IoUtil.readString(tmp);
                 tmp.delete();
                 List<Channel> list = FreeCatalog.parseRadio(json);
                 if (!list.isEmpty()) return list;

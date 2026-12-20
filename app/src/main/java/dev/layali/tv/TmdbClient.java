@@ -15,7 +15,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -362,8 +361,7 @@ public final class TmdbClient {
         File f = cacheFile(ck);
         if (f == null || !f.exists()) return null;
         try {
-            JSONObject o = new JSONObject(new String(
-                    Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+            JSONObject o = new JSONObject(IoUtil.readString(f));
             boolean found = o.optBoolean("found");
             if (!TmdbPolicy.cacheFresh(o.optLong("at"), System.currentTimeMillis(), !found))
                 return null;
@@ -387,7 +385,7 @@ public final class TmdbClient {
             o.put("backdrop", m.backdrop); o.put("poster", m.poster);
             o.put("rating", m.rating); o.put("year", m.year);
             o.put("genres", m.genres);
-            Files.write(f.toPath(), o.toString().getBytes(StandardCharsets.UTF_8));
+            IoUtil.writeString(f, o.toString());
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 

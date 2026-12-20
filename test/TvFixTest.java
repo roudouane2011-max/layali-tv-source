@@ -81,8 +81,8 @@ public class TvFixTest {
                     s.contains("clipToBounds") && !s.contains("noClip(grid)")
                             && !s.contains("noClip(hs)") && !s.contains("noClip(hsv)"));
         }
-        check("version bumped", read("app/src/main/AndroidManifest.xml")
-                .contains("android:versionCode=\"103\""));
+        check("version bumped", read("version.properties")
+                .contains("versionCode=104"));
         String entry = read(pkg + "EntryActivity.java");
         check("splash animated full screen, no spinner", entry.contains("new SplashView(this)")
                 && entry.contains("root.addView(splashView, new FrameLayout.LayoutParams(MATCH, MATCH))")

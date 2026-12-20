@@ -72,18 +72,17 @@ public class TrustTest {
                         new java.io.File(rootF, "app/src/main/AndroidManifest.xml").toPath()), "UTF-8");
                 String db = new String(java.nio.file.Files.readAllBytes(new java.io.File(rootF,
                         "app/src/main/java/dev/layali/tv/CatalogDb.java").toPath()), "UTF-8");
-                java.util.regex.Matcher gm = java.util.regex.Pattern
-                        .compile("versionCode\\s+(\\d+)").matcher(gradle);
-                java.util.regex.Matcher mm = java.util.regex.Pattern
-                        .compile("android:versionCode=\"(\\d+)\"").matcher(manifest);
+                // One version source: version.properties, read by Gradle
+                // and the manual pipeline; manifest carries no version.
+                String vprops = new String(java.nio.file.Files.readAllBytes(
+                        new java.io.File(rootF, "version.properties").toPath()), "UTF-8");
                 check("audit001 versionCode unified",
-                        gm.find() && mm.find() && gm.group(1).equals(mm.group(1)));
-                java.util.regex.Matcher gn = java.util.regex.Pattern
-                        .compile("versionName\\s+'([^']+)'").matcher(gradle);
-                java.util.regex.Matcher mn = java.util.regex.Pattern
-                        .compile("android:versionName=\"([^\"]+)\"").matcher(manifest);
+                        vprops.contains("versionCode=104")
+                        && gradle.contains("version.properties")
+                        && !manifest.contains("android:versionCode"));
                 check("audit001 versionName unified",
-                        gn.find() && mn.find() && gn.group(1).equals(mn.group(1)));
+                        vprops.contains("versionName=1.103")
+                        && !manifest.contains("android:versionName"));
                 check("audit002 statement closed twice",
                         db.split("ins\\.close\\(\\)", -1).length - 1 >= 2);
                 check("audit003 index writable only", db.contains("db.isReadOnly()"));

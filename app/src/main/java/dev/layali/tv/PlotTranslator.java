@@ -26,26 +26,22 @@ public final class PlotTranslator {
             return;
         }
         try {
-            String target = "ar".equals(Locale.getDefault().getLanguage())
-                    ? TranslateLanguage.ARABIC : TranslateLanguage.ENGLISH;
-            double arabicRatio = arabicRatio(plot);
-            String source;
-            if (TranslateLanguage.ARABIC.equals(target)) {
-                if (arabicRatio > 0.30) {
-                    if (cb != null) cb.onText(plot);
-                    return;
-                }
-                source = TranslateLanguage.ENGLISH;
-            } else {
-                if (arabicRatio < 0.10) {
-                    if (cb != null) cb.onText(plot);
-                    return;
-                }
-                source = TranslateLanguage.ARABIC;
+            // The decision lives in PlotPolicy (pure, unit-tested without
+            // ML Kit); this class only talks to the SDK.
+            String target = PlotPolicy.targetLanguage(
+                    Locale.getDefault().getLanguage());
+            String from = PlotPolicy.translateFrom(
+                    Locale.getDefault().getLanguage(), plot);
+            if (from.isEmpty()) {
+                if (cb != null) cb.onText(plot);
+                return;
             }
+            String source = PlotPolicy.AR.equals(from)
+                    ? TranslateLanguage.ARABIC : TranslateLanguage.ENGLISH;
             TranslatorOptions options = new TranslatorOptions.Builder()
                     .setSourceLanguage(source)
-                    .setTargetLanguage(target)
+                    .setTargetLanguage(PlotPolicy.AR.equals(target)
+                            ? TranslateLanguage.ARABIC : TranslateLanguage.ENGLISH)
                     .build();
             final Translator client = Translation.getClient(options);
             // ML Kit translate() fails until the model is downloaded;
@@ -88,17 +84,4 @@ public final class PlotTranslator {
         }
     }
 
-    private static double arabicRatio(String s) {
-        int ar = 0, letters = 0;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c >= '\u0600' && c <= '\u06FF' && Character.isLetter(c)) {
-                ar++;
-                letters++;
-            } else if (Character.isLetter(c)) {
-                letters++;
-            }
-        }
-        return letters == 0 ? 0 : (double) ar / letters;
-    }
 }

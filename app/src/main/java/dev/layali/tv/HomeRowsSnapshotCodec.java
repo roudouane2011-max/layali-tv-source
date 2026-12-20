@@ -2,7 +2,6 @@ package dev.layali.tv;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 
 /** Cold-start home rows snapshot (IPVIO home-snapshot idea, adapted;
@@ -35,14 +34,18 @@ public final class HomeRowsSnapshotCodec {
         }
     }
 
+    /** Base64 via SbCrypto, not java.util.Base64 (API 26; minSdk is 24).
+     *  Same standard alphabet + padding, so snapshots written by older
+     *  builds still decode after an update. */
     private static String enc(String s) {
-        return Base64.getEncoder().encodeToString(
+        return SbCrypto.b64encode(
                 (s == null ? "" : s).getBytes(StandardCharsets.UTF_8));
     }
 
     private static String dec(String s) {
         try {
-            return new String(Base64.getDecoder().decode(s), StandardCharsets.UTF_8);
+            byte[] b = SbCrypto.b64decode(s);
+            return b == null ? "" : new String(b, StandardCharsets.UTF_8);
         } catch (Exception e) { return ""; }
     }
 
