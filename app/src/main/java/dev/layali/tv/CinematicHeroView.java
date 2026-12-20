@@ -182,7 +182,7 @@ public final class CinematicHeroView extends FrameLayout {
         descLp.topMargin = Theme.dp(context, 8);
         content.addView(desc, descLp);
 
-        chipsLabel = Theme.text(context, "", 12, 0xFFF3E9FB, true);
+        chipsLabel = Theme.text(context, "", 12, 0xFFF5F1E6, true);
         chipsLabel.setShadowLayer(Theme.dp(context, 6), 0, Theme.dp(context, 1), 0x99000000);
         chipsLabel.setVisibility(View.GONE);
         chipsLabelLp = new LinearLayout.LayoutParams(
@@ -262,8 +262,8 @@ public final class CinematicHeroView extends FrameLayout {
         // state. Focus reads from the brighter gold shade + scale.
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                focused ? new int[]{0xFFFFE27A, 0xFFFFC61A}
-                        : new int[]{0xFFFFD34D, Theme.GOLD});
+                focused ? new int[]{Theme.GOLD, Theme.GOLD}
+                        : new int[]{Theme.GOLD, Theme.GOLD});
         g.setCornerRadius(Theme.dp(c, 12));
         return g;
     }
@@ -445,7 +445,9 @@ public final class CinematicHeroView extends FrameLayout {
      * the row zone and shrinks (title/desc one line), so the row
      * title can never overlap a Hero description line by construction.
      */
+    private boolean rowsOverZone;
     public void setRowsOverZone(boolean over) {
+        rowsOverZone = over;
         if (!tv) return;
         // Desc leaves the row zone entirely: title+meta only above it.
         // Focused-card Hero keeps its description above the row zone
@@ -454,7 +456,7 @@ public final class CinematicHeroView extends FrameLayout {
         title.setMaxLines(over && !focusMode ? 1 : 2);
         int pad = Theme.dp(getContext(), 48);
         content.setPadding(pad, Theme.dp(getContext(), 44), pad,
-                Theme.dp(getContext(), over ? 330 : 84));
+                Theme.dp(getContext(), over ? 262 : 84));
         requestLayout();
     }
 
@@ -475,7 +477,7 @@ public final class CinematicHeroView extends FrameLayout {
         // when backdrop is unproven; collision is worse than gradient.
         // v1.96 field defect: match artwork (stadium/crests/league)
         // stayed opaque over the channel grid; it is foreground too.
-        float fg = desiredSceneOnly ? 0f : 1f;
+        float fg = desiredSceneOnly && !focusMode ? 0f : 1f;
         content.animate().alpha(fg).setDuration(220).start();
         stadium.animate().alpha(fg).setDuration(220).start();
         crest1.animate().alpha(fg).setDuration(220).start();
@@ -542,7 +544,7 @@ public final class CinematicHeroView extends FrameLayout {
         matchMode = false;
         matchGen++;
         content.setPadding(content.getPaddingLeft(), content.getPaddingTop(),
-                content.getPaddingRight(), Theme.dp(getContext(), tv ? (focusMode ? 330 : 84) : 34));
+                content.getPaddingRight(), Theme.dp(getContext(), tv ? (focusMode || rowsOverZone ? 262 : 84) : 34));
         setBackground(baseBg);
         stadium.setVisibility(View.GONE);
         matchBackdrop.setVisibility(View.GONE);

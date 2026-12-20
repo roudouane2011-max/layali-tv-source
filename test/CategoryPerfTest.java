@@ -60,7 +60,7 @@ public class CategoryPerfTest {
         check("token algeria", CategoryOrderPolicy.rank("الجزائر") == 30);
         check("token sports ar", CategoryOrderPolicy.rank("الرياضة") == 40);
         check("token beinsports joined", CategoryOrderPolicy.rank("beINSPORTS") == 25);
-        // v1.99 equivalence: snapshot encode/decode roundtrip = identity
+        // v1.100 equivalence: snapshot encode/decode roundtrip = identity
         java.util.List<Channel> m1 = java.util.Arrays.asList(
             new Channel("Film \t A", "http://x/1", "Movies", "http://x/a.jpg"),
             new Channel("فيلم", "http://x/2", "أفلام", ""));
@@ -80,7 +80,7 @@ public class CategoryPerfTest {
             && PlatformCapabilities.of(true, false, 960).heroCollapsesOnProven);
         check("caps phone", !PlatformCapabilities.of(false, true, 400).tv
             && PlatformCapabilities.of(false, true, 400).posterWhileEnriching);
-        // v1.99 news: RSS parse, merge, relative, cache codec
+        // v1.100 news: RSS parse, merge, relative, cache codec
         String rss = "<rss><channel>"
             + "<item><title><![CDATA[خبر أول]]></title>"
             + "<description><![CDATA[<p>ملخص &amp; تفاصيل</p>]]></description>"
@@ -113,7 +113,7 @@ public class CategoryPerfTest {
             && !NewsPolicy.cacheFresh(nc, 123456L + NewsPolicy.CACHE_TTL_MS + 1));
         check("news empty parse", NewsPolicy.parse("", "x", 10).isEmpty()
             && NewsPolicy.parse(null, "x", 10).isEmpty());
-        // v1.99 hero genres from TMDB genre_ids
+        // v1.100 hero genres from TMDB genre_ids
         check("genres ar", TmdbPolicy.genreNames(new int[]{28, 18, 99999},
                 false, true).contains("أكشن"));
         check("genres en", TmdbPolicy.genreNames(new int[]{28, 18, 99999},

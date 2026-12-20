@@ -154,7 +154,9 @@ public final class HeroCarousel extends FrameLayout {
         h.removeCallbacks(countdownTick);
         dots.setVisibility(View.GONE);
         hero.setSceneOnly(false);
-        hero.setRowsOverZone(sceneOnlyFlag);
+        // A focused card always sits in the row zone below: details
+        // lift above it regardless of scroll state at focus time.
+        hero.setRowsOverZone(true);
         TmdbClient.Meta ov = metaOverrides.get(c.key());
         render(c, ov != null ? ov
                 : TmdbClient.cached(c, UiAdaptive.isRtl(getContext())));

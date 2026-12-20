@@ -98,19 +98,44 @@ public class LayaliActivity extends Activity {
             new java.util.ArrayList<>();
 
     protected final void postDelayed(final Runnable r, long ms) {
-        final Object[] slot = new Object[]{null, r};
-        pendingDelayed.add(slot);
-        h.postDelayed(new Runnable() {
+        final Object[] slot = new Object[]{null, r, null};
+        Runnable wrapper = new Runnable() {
             @Override public void run() { pendingDelayed.remove(slot); r.run(); }
-        }, ms);
+        };
+        slot[2] = wrapper;
+        pendingDelayed.add(slot);
+        h.postDelayed(wrapper, ms);
     }
 
     protected final void postDelayed(final View v, final Runnable r, long ms) {
-        final Object[] slot = new Object[]{v, r};
-        pendingDelayed.add(slot);
-        v.postDelayed(new Runnable() {
+        final Object[] slot = new Object[]{v, r, null};
+        Runnable wrapper = new Runnable() {
             @Override public void run() { pendingDelayed.remove(slot); r.run(); }
-        }, ms);
+        };
+        slot[2] = wrapper;
+        pendingDelayed.add(slot);
+        v.postDelayed(wrapper, ms);
+    }
+
+    /** Cancel a callback scheduled through postDelayed above. The
+     *  registry owns the wrapper actually queued on the Handler, so
+     *  cancelling by the original Runnable must go through here —
+     *  h.removeCallbacks(original) never matched the wrapper and
+     *  timers fired anyway (QA 2026-12-20: zap retry, player tools,
+     *  sleep timer). Returns how many were cancelled. */
+    protected final int cancelDelayed(Runnable r) {
+        int n = 0;
+        java.util.Iterator<Object[]> it = pendingDelayed.iterator();
+        while (it.hasNext()) {
+            Object[] slot = it.next();
+            if (slot[1] == r) {
+                if (slot[0] instanceof View)
+                    ((View) slot[0]).removeCallbacks((Runnable) slot[2]);
+                else h.removeCallbacks((Runnable) slot[2]);
+                it.remove(); n++;
+            }
+        }
+        return n;
     }
 
     protected final int pendingDelayedCount() { return pendingDelayed.size(); }
@@ -119,7 +144,8 @@ public class LayaliActivity extends Activity {
         LIVE.remove(this);
         for (Object[] slot : pendingDelayed) {
             if (slot[0] instanceof View)
-                ((View) slot[0]).removeCallbacks((Runnable) slot[1]);
+                ((View) slot[0]).removeCallbacks((Runnable) slot[2]);
+            else h.removeCallbacks((Runnable) slot[2]);
         }
         pendingDelayed.clear();
         h.removeCallbacksAndMessages(null);

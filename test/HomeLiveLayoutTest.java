@@ -94,8 +94,20 @@ public class HomeLiveLayoutTest {
         String art = read("ChannelArt.java");
         check("sources read", !home.isEmpty() && !live.isEmpty()
                 && !hero.isEmpty() && !art.isEmpty());
-        check("home rows fade hero", home.contains("setRowsOverHero(true)")
-                && home.contains("headerTop < -dp(8)"));
+        check("hero details fixed zone", home.contains("if (!rowsOver) clearFocusHero()")
+                && hero.contains("desiredSceneOnly && !focusMode")
+                && hero.contains("focusMode || rowsOverZone ? 262 : 84"));
+        String browse = read("BrowseActivity.java");
+        String layali = read("LayaliActivity.java");
+        String player = read("PlayerActivity.java");
+        check("browse details never fade", browse.contains("miniHero.setTextAlpha(1f)"));
+        check("cancelDelayed owns wrapper", layali.contains("cancelDelayed(Runnable r)")
+                && layali.contains("slot[2] = wrapper")
+                && player.contains("cancelDelayed(retryTask)")
+                && player.contains("cancelDelayed(sleepTask)")
+                && !player.contains("h.removeCallbacks(retryTask)"));
+        check("snapshot no explicit urls", !home.contains("HomeRowsSnapshot.save")
+                && home.contains("HomeRowsSnapshot.clear(this)"));
         check("home spacer exact viewport", home.contains("heroSpacer.getLayoutParams().height = h"));
         check("home logo contained", home.contains("art.setLogoContain(true)"));
         check("home no ring/yellow square", !home.contains("GoldenRingView")
@@ -120,7 +132,7 @@ public class HomeLiveLayoutTest {
         check("art contain fitCenter", art.contains("logoContain")
                 && art.contains("ImageView.ScaleType.FIT_CENTER"));
 
-        // v1.99 home composition: Hero -> Continue -> Matches -> News
+        // v1.100 home composition: Hero -> Continue -> Matches -> News
         check("home news row", home.contains("buildNewsRow")
             && home.contains("home_news"));
         check("home no rails build", !home.contains("buildRailViews(movies")

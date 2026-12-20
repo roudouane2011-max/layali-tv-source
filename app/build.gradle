@@ -2,14 +2,8 @@ plugins {
     id 'com.android.application'
 }
 
-// OAuth client secret (build-time only): read from ../layali-keys/oauth.properties
-// (outside the project, never committed) or the LAYALI_OAUTH_SECRET env var. Injected into
-// BuildConfig as XOR-obfuscated hex so the plain secret never appears in source or strings.
-def oauthProps = new Properties()
-def oauthFile = rootProject.file('../layali-keys/oauth.properties')
-if (oauthFile.exists()) oauthFile.withInputStream { oauthProps.load(it) }
-def oauthSecret = System.getenv('LAYALI_OAUTH_SECRET') ?: oauthProps.getProperty('clientSecret', '')
-def oauthHex = oauthSecret.getBytes('UTF-8').collect { String.format('%02x', (it ^ 0x5A) & 0xFF) }.join()
+// OAuth secret injection removed 2026-12-20 (QA): unused in code,
+// a client secret must never ship inside the APK.
 
 android {
     namespace 'dev.layali.tv'
@@ -19,9 +13,8 @@ android {
         applicationId 'dev.layali.tv'
         minSdk 24
         targetSdk 34
-        versionCode 100
-        versionName '1.99'
-        buildConfigField 'String', 'OAUTH_SECRET_XOR', "\"${oauthHex}\""
+        versionCode 101
+        versionName '1.100'
     }
 
     buildFeatures {

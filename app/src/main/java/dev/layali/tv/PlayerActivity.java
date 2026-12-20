@@ -649,8 +649,8 @@ public class PlayerActivity extends LayaliActivity {
             }
             if (target != null) target.requestFocus();
         }
-        h.removeCallbacks(hideInfoTask);
-        h.removeCallbacks(hideControlsTask);
+        cancelDelayed(hideInfoTask);
+        cancelDelayed(hideControlsTask);
         postDelayed(hideControlsTask, 5000);
     }
 
@@ -658,13 +658,13 @@ public class PlayerActivity extends LayaliActivity {
         controls.setVisibility(View.GONE);
         infoBar.setVisibility(View.GONE);
         syncChromeVisibility();
-        h.removeCallbacks(hideControlsTask);
+        cancelDelayed(hideControlsTask);
     }
 
     private void flashInfo() {
         infoBar.setVisibility(View.VISIBLE);
         syncChromeVisibility();
-        h.removeCallbacks(hideInfoTask);
+        cancelDelayed(hideInfoTask);
         postDelayed(hideInfoTask, 3500);
     }
 
@@ -782,7 +782,7 @@ public class PlayerActivity extends LayaliActivity {
                     break;
             }
             if (ctl) {
-                h.removeCallbacks(hideControlsTask);
+                cancelDelayed(hideControlsTask);
                 postDelayed(hideControlsTask, 5000);
             }
         }
@@ -888,7 +888,7 @@ public class PlayerActivity extends LayaliActivity {
                     // budget: reset only after 45s stable playback.
                     if (stableSinceMs == 0) {
                         stableSinceMs = SystemClock.elapsedRealtime();
-                        h.removeCallbacks(stableResetTask);
+                        cancelDelayed(stableResetTask);
                         postDelayed(stableResetTask, 45_000L);
                     }
                     // Success health is recorded on first rendered
@@ -949,7 +949,7 @@ public class PlayerActivity extends LayaliActivity {
      *  call repeatedly: removes any pending post first. An already
      *  expired deadline fires immediately instead of being lost. */
     private void rearmSleep() {
-        h.removeCallbacks(sleepTask);
+        cancelDelayed(sleepTask);
         if (sleepDeadlineMs <= 0) return;
         long remain = sleepDeadlineMs - System.currentTimeMillis();
         postDelayed(sleepTask, Math.max(0L, remain));
@@ -1007,7 +1007,7 @@ public class PlayerActivity extends LayaliActivity {
         asyncStartPending = false;
         bufferDeadlineAt = 0;
         stableSinceMs = 0; // stable-playback clock is per channel
-        h.removeCallbacks(stableResetTask);
+        cancelDelayed(stableResetTask);
         stopOldSource();
         Channel c = list.get(pos);
         // Adult filter gate: covers zapping into, or opening from history, a +18 channel
@@ -1083,7 +1083,7 @@ public class PlayerActivity extends LayaliActivity {
             createPlayer();
         }
         beginGuard();
-        h.removeCallbacks(retryTask);
+        cancelDelayed(retryTask);
         if (resumeAskPending) showResumeAsk();
         else restartCurrent();
         lastEpgText = "";
@@ -1170,7 +1170,7 @@ public class PlayerActivity extends LayaliActivity {
         if (target < 0 || target == pos) return;
         pos = target;
         resumePosMs = -1;
-        h.removeCallbacks(retryTask);
+        cancelDelayed(retryTask);
         startPlayback();
     }
 
@@ -1571,7 +1571,7 @@ public class PlayerActivity extends LayaliActivity {
         }
         trackPanel.setVisibility(View.VISIBLE);
         // Keep the controls visible behind the panel; hide them on selection instead.
-        h.removeCallbacks(hideControlsTask);
+        cancelDelayed(hideControlsTask);
         postDelayed(hideControlsTask, 15000);
         if (first != null) first.requestFocus();
     }
@@ -1690,7 +1690,7 @@ public class PlayerActivity extends LayaliActivity {
         int n = list.size();
         pos = ((pos + delta) % n + n) % n;
         resumePosMs = -1;
-        h.removeCallbacks(retryTask);
+        cancelDelayed(retryTask);
         startPlayback();
     }
 
@@ -1828,7 +1828,7 @@ public class PlayerActivity extends LayaliActivity {
                 "silent buffering/no first frame for "
                         + (BUFFER_TIMEOUT_MS / 1000) + "s state=" + state);
         stableSinceMs = 0;
-        h.removeCallbacks(stableResetTask);
+        cancelDelayed(stableResetTask);
         String playKey = currentPlayKey();
         if (playKey != null && !playKey.isEmpty()) triedUrls.add(playKey);
         if (!successRecorded) {
@@ -1854,7 +1854,7 @@ public class PlayerActivity extends LayaliActivity {
                     + getString(R.string.player_retrying, retries));
             status.setVisibility(View.VISIBLE);
             spinner.setVisibility(View.VISIBLE);
-            h.removeCallbacks(retryTask);
+            cancelDelayed(retryTask);
             postDelayed(retryTask, d);
         } else if (switchToAlternative()) {
             // failed over to another copy of the same content
@@ -2074,7 +2074,7 @@ public class PlayerActivity extends LayaliActivity {
         addSettingRow(getString(R.string.sleep_timer), sleepVal, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 sleepMin = SleepPolicy.next(sleepMin);
-                h.removeCallbacks(sleepTask);
+                cancelDelayed(sleepTask);
                 sleepDeadlineMs = SleepPolicy.deadlineMs(sleepMin, System.currentTimeMillis());
                 if (sleepDeadlineMs > 0) {
                     postDelayed(sleepTask, sleepMin * 60_000L);
@@ -2085,7 +2085,7 @@ public class PlayerActivity extends LayaliActivity {
             }
         });
         playerSettingsPanel.setVisibility(View.VISIBLE);
-        h.removeCallbacks(hideControlsTask);
+        cancelDelayed(hideControlsTask);
         postDelayed(hideControlsTask, 15000);
         if (playerSettingsList.getChildCount() > 1) playerSettingsList.getChildAt(1).requestFocus();
     }
@@ -2170,7 +2170,7 @@ public class PlayerActivity extends LayaliActivity {
             if (first == null) first = row;
         }
         guidePanel.setVisibility(View.VISIBLE);
-        h.removeCallbacks(hideControlsTask);
+        cancelDelayed(hideControlsTask);
         postDelayed(hideControlsTask, 15000);
         final TextView focusRow = currentRow != null ? currentRow : first;
         if (focusRow != null) {
@@ -2201,7 +2201,7 @@ public class PlayerActivity extends LayaliActivity {
         asyncStartPending = false;
         bufferDeadlineAt = 0;
         stableSinceMs = 0;
-        h.removeCallbacks(stableResetTask);
+        cancelDelayed(stableResetTask);
         stopOldSource();
         forcedUrl = url;
         retries = 0;
@@ -2376,7 +2376,7 @@ public class PlayerActivity extends LayaliActivity {
             status.setText(getString(R.string.player_retrying, Math.min(3, streamEnds)));
             status.setVisibility(View.VISIBLE);
             spinner.setVisibility(View.VISIBLE);
-            h.removeCallbacks(retryTask);
+            cancelDelayed(retryTask);
             postDelayed(retryTask, 1000);
         } else {
             spinner.setVisibility(View.GONE);
@@ -2508,7 +2508,7 @@ public class PlayerActivity extends LayaliActivity {
         if (!currentGenMatches()) return; // stale item's error
         stableSinceMs = 0;
         bufferDeadlineAt = 0;
-        h.removeCallbacks(stableResetTask);
+        cancelDelayed(stableResetTask);
         String playKey = currentPlayKey();
         if (playKey != null && !playKey.isEmpty()) triedUrls.add(playKey);
         String detail = error == null ? "" : error.getErrorCodeName();
@@ -2593,7 +2593,7 @@ public class PlayerActivity extends LayaliActivity {
                 status.setText(getString(R.string.err_limit));
                 status.setVisibility(View.VISIBLE);
                 spinner.setVisibility(View.VISIBLE);
-                h.removeCallbacks(retryTask);
+                cancelDelayed(retryTask);
                 postDelayed(retryTask, 15_000L);
             } else {
                 showStreamError(getString(R.string.err_limit), detail);
@@ -2608,7 +2608,7 @@ public class PlayerActivity extends LayaliActivity {
                     + getString(R.string.player_retrying, retries));
             status.setVisibility(View.VISIBLE);
             spinner.setVisibility(View.VISIBLE);
-            h.removeCallbacks(retryTask);
+            cancelDelayed(retryTask);
             postDelayed(retryTask, d);
         } else if (d >= 0) {
             // Flap budget exhausted: stop looping, say so honestly.

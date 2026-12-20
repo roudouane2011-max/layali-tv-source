@@ -42,7 +42,7 @@ public final class MiniHeroView extends FrameLayout {
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
         GradientDrawable base = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF1A1712, 0xFF12100D, 0xFF08090D});
+                new int[]{0xFF1A1712, 0xFF12100D, 0xFF050505});
         setBackground(base);
 
         backdrop = new ImageView(context);
@@ -67,7 +67,8 @@ public final class MiniHeroView extends FrameLayout {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER_VERTICAL); // info over the scene, Hero-style, not a bottom strip
         int pad = Theme.dp(context, 48);
-        content.setPadding(pad, Theme.dp(context, 40), pad, Theme.dp(context, 14));
+        content.setPadding(pad, Theme.dp(context, 40), pad,
+                Theme.dp(context, UiAdaptive.isTV(context) ? 300 : 14));
         // Text column is the reading-start half; the scene stays visible.
         // Width must be real in the LayoutParams: a MATCH_PARENT measure
         // squeezed by manual layout pushed RTL text off-screen.
@@ -82,14 +83,14 @@ public final class MiniHeroView extends FrameLayout {
         title.setShadowLayer(Theme.dp(context, 8), 0, Theme.dp(context, 2), 0xCC000000);
         content.addView(title, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        meta = Theme.text(context, "", 13, 0xFFF3E9FB, true);
+        meta = Theme.text(context, "", 13, 0xFFF5F1E6, true);
         meta.setMaxLines(1);
         meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         mlp.topMargin = Theme.dp(context, 4);
         content.addView(meta, mlp);
-        desc = Theme.text(context, "", 13, 0xFFEFE6F7, false);
+        desc = Theme.text(context, "", 13, 0xFFF5F1E6, false);
         desc.setMaxLines(3);
         desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
         desc.setLineSpacing(0, 1.4f);

@@ -149,7 +149,7 @@ public class HomeV159Test {
                 && hero.contains("desc.setMaxLines(tv ? 3 : 2)"));
         check("left guard no R jump", home.contains("must NOT jump to the R hub"));
         check("press again exit", home.contains("press_again_exit"));
-        check("home rails removed v1.99", !home.contains("buildRailViews")
+        check("home rails removed v1.100", !home.contains("buildRailViews")
                 && home.contains("buildNewsRow"));
         check("chips split semicolon", home.contains("g.split(\";\")")
                 && home.contains("groupMatches"));

@@ -76,7 +76,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     private LinearLayout cwBox, cwRow, railsBox, discoveryBox, headerBox, freshRow;
     private LinearLayout selDetail; private TextView selDetailTitle, selDetailMeta;
     private Runnable focusHeroRunnable; private String focusHeroKey="";
-    private void clearFocusHero(){ if(focusHeroRunnable!=null)h.removeCallbacks(focusHeroRunnable); focusHeroRunnable=null; focusHeroKey=""; if(selDetail!=null)selDetail.setVisibility(View.GONE); if(heroCarousel!=null)heroCarousel.clearFocused(); }
+    private void clearFocusHero(){ if(focusHeroRunnable!=null)cancelDelayed(focusHeroRunnable); focusHeroRunnable=null; focusHeroKey=""; if(selDetail!=null)selDetail.setVisibility(View.GONE); if(heroCarousel!=null)heroCarousel.clearFocused(); }
     private static int savedHeroIndex; // focus memory per section
     private FavUndoBar favUndoBar;
     private View stateBox, spinner;
@@ -303,7 +303,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         checkMatchReminderAlert();
         if (heroCarousel != null) heroCarousel.resumeAuto();
         if (!matchCountdownViews.isEmpty()) {
-            h.removeCallbacks(matchCountdownTick);
+            cancelDelayed(matchCountdownTick);
             postDelayed(matchCountdownTick, 1000L);
         }
         if (heroCarousel != null) {
@@ -354,7 +354,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         saveReturnState();
         focusGen++; // no delayed focus request may fire after leaving
         super.onPause();
-        h.removeCallbacks(matchCountdownTick);
+        cancelDelayed(matchCountdownTick);
         unregisterNetRetry();
         if (heroCarousel != null) {
             savedHeroIndex = heroCarousel.currentIndex();
@@ -403,7 +403,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // deferred sync/audit posts).
         h.removeCallbacksAndMessages(null);
         if (focusHeroRunnable != null) {
-            h.removeCallbacks(focusHeroRunnable);
+            cancelDelayed(focusHeroRunnable);
             focusHeroRunnable = null;
         }
         stopJank();
@@ -620,7 +620,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             @Override public void onTextChanged(CharSequence s, int a, int b2, int c2) {}
             @Override public void afterTextChanged(Editable ed) {
                 cancelPendingFocus();
-                h.removeCallbacks(filterTask);
+                cancelDelayed(filterTask);
                 postDelayed(filterTask, 220);
             }
         });
@@ -844,11 +844,15 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 // Focused-card Hero stays visible above its row: the
                 // sceneOnly fade is what made the top vanish on CW
                 // focus (owner field defect 2026-12-20).
-                boolean over = headerTop < -dp(8)
-                        && !heroCarousel.hasFocusOverride();
+                boolean rowsOver = headerTop < -dp(8);
+                boolean over = rowsOver && !heroCarousel.hasFocusOverride();
                 if (over != sceneOnly) {
                     sceneOnly = over;
-                    if (!over) clearFocusHero();
+                    // Only returning to the top clears the focused-card
+                    // Hero; the override guard forcing over=false while
+                    // rows are still up must never clear it (that was
+                    // the vanishing-top defect, QA 2026-12-20).
+                    if (!rowsOver) clearFocusHero();
                     heroCarousel.setSceneOnly(over);
                 }
                 AppNav.setScrimAlpha(HomeActivity.this,
@@ -2379,7 +2383,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         matchRow.removeAllViews();
         matchCountdownViews.clear();
         matchCountdownFixtures.clear();
-        h.removeCallbacks(matchCountdownTick);
+        cancelDelayed(matchCountdownTick);
         if (upcomingFixtures.isEmpty() || liveMode) {
             matchRowBox.setVisibility(View.GONE);
             if (hadFocus && getCurrentFocus() == null) {
@@ -2982,7 +2986,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (c.kind() == Channel.KIND_LIVE) { clearFocusHero(); setRowsOverHero(true); return; }
         if (c.key().equals(focusHeroKey)) return;
         focusHeroKey = c.key();
-        if (focusHeroRunnable != null) h.removeCallbacks(focusHeroRunnable);
+        if (focusHeroRunnable != null) cancelDelayed(focusHeroRunnable);
         final Channel target = c;
         final int gen = focusGen;
         focusHeroRunnable = () -> {

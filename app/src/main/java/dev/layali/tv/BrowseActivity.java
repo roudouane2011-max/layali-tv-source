@@ -632,8 +632,9 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             // setOnScrollChangeListener, which killed the Hero fade.
             browseScroll.getViewTreeObserver().addOnScrollChangedListener(() -> {
                 if (miniHero != null && browseScroll != null)
-                    miniHero.setTextAlpha(
-                            browseScroll.getScrollY() < dp(40) ? 1f : 0f);
+                    // Focused-poster details live in a fixed zone above
+                    // the grid and never fade (QA 2026-12-20).
+                    miniHero.setTextAlpha(1f);
                 scheduleScrollSnap();
             });
             root.addView(browseScroll, new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -697,7 +698,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 if (miniHero != null)
                     miniHero.setVisibility(ed.toString().trim().isEmpty()
                             ? View.VISIBLE : View.GONE);
-                h.removeCallbacks(filterTask);
+                cancelDelayed(filterTask);
                 postDelayed(filterTask, 220);
             }
         });
@@ -837,7 +838,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     };
 
     private void scheduleScrollSnap() {
-        h.removeCallbacks(scrollSnap);
+        cancelDelayed(scrollSnap);
         postDelayed(scrollSnap, 220);
     }
 
@@ -1372,7 +1373,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         if (pendingGridPos == pos) pendingGridPos = -1;
         if (miniHero == null) return;
         pendingMiniChannel = shown.get(pos);
-        h.removeCallbacks(miniSettle);
+        cancelDelayed(miniSettle);
         postDelayed(miniSettle, 450);
     }
 

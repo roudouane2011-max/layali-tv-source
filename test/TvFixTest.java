@@ -82,7 +82,7 @@ public class TvFixTest {
                             && !s.contains("noClip(hs)") && !s.contains("noClip(hsv)"));
         }
         check("version bumped", read("app/src/main/AndroidManifest.xml")
-                .contains("android:versionCode=\"100\""));
+                .contains("android:versionCode=\"101\""));
         String entry = read(pkg + "EntryActivity.java");
         check("splash animated full screen, no spinner", entry.contains("new SplashView(this)")
                 && entry.contains("root.addView(splashView, new FrameLayout.LayoutParams(MATCH, MATCH))")
@@ -110,7 +110,7 @@ public class TvFixTest {
                 && !read(pkg + "HomeActivity.java").contains("refreshBtn"));
         check("splash literal design", read(pkg + "SplashView.java")
                 .contains("0xFF0D0D0F") && read(pkg + "SplashView.java")
-                .contains("0xFF08090D") && read(pkg + "SplashView.java")
+                .contains("0xFF050505") && read(pkg + "SplashView.java")
                 .contains("Loading streams"));
         check("splash fade transition", entry.contains("R.anim.splash_fade_in"));
 

@@ -234,7 +234,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             @Override public void onTextChanged(CharSequence s, int a, int b2, int c2) {}
             @Override public void afterTextChanged(Editable ed) {
                 cancelPendingFocus();
-                h.removeCallbacks(filterTask);
+                cancelDelayed(filterTask);
                 postDelayed(filterTask, 220);
             }
         });
@@ -411,7 +411,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     private void updatePreview(Channel c) {
         if (previewBox == null || c == null) return;
         previewPending = c;
-        h.removeCallbacks(previewTask);
+        cancelDelayed(previewTask);
         postDelayed(previewTask, 300);
     }
     private void bindPreview(Channel c) {

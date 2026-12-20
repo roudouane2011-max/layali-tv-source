@@ -94,7 +94,7 @@ public final class StadiumSceneView extends View {
         // tiered bowl arcs, gold LED ring, floodlight beams, reflective
         // pitch, vignette. Static draw, zero per-frame cost.
         p.setShader(new LinearGradient(0, 0, 0, horizon,
-                new int[]{0xFF030507, 0xFF08090D, 0xFF101410},
+                new int[]{0xFF030507, 0xFF050505, 0xFF101410},
                 null, Shader.TileMode.CLAMP));
         cv.drawRect(0, 0, w, horizon, p);
         p.setShader(null);

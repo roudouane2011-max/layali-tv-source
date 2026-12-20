@@ -133,7 +133,7 @@ public class SplashView extends View {
         // Gradient background (cached shader, rebuilt only on height change).
         if (gradient == null || gradientH != (int) h) {
             gradient = new LinearGradient(0, 0, 0, h,
-                    0xFF0D0D0F, 0xFF08090D, Shader.TileMode.CLAMP);
+                    0xFF0D0D0F, 0xFF050505, Shader.TileMode.CLAMP);
             gradientH = (int) h;
         }
         paint.setStyle(Paint.Style.FILL);

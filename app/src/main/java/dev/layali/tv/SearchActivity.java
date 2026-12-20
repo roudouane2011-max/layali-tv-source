@@ -127,7 +127,7 @@ public class SearchActivity extends LayaliActivity {
             @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c2) {}
             @Override public void onTextChanged(CharSequence s, int a, int b2, int c2) {}
             @Override public void afterTextChanged(Editable ed) {
-                h.removeCallbacks(searchTask);
+                cancelDelayed(searchTask);
                 postDelayed(searchTask, 250);
             }
         });
@@ -135,7 +135,7 @@ public class SearchActivity extends LayaliActivity {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 String q = search.getText().toString().trim();
                 saveRecent(q);
-                h.removeCallbacks(searchTask);
+                cancelDelayed(searchTask);
                 runSearch(q);
                 InputMethodManager im = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
                 if (im != null) im.hideSoftInputFromWindow(v.getWindowToken(), 0);
