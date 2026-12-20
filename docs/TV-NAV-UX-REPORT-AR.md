@@ -4,7 +4,7 @@
 **الإصدار:** `1.101 (versionCode 102)` · `minSdk 24` · `targetSdk 34` · Java 17
 **الفرع:** `arena/a544b2ee-layali-tv-source` (من `5aa3978`)
 **التاريخ:** 2026-12-20
-**الحجم:** 134 صنف Java في التطبيق (42,003 سطر) · 65 صنفًا نقيًّا مختبَرًا · 39 مجموعة اختبار · 22 شاشة
+**الحجم:** 134 صنف Java في التطبيق (42,003 سطر) · 65 صنفًا نقيًّا مختبَرًا · 41 مجموعة اختبار · 22 شاشة
 
 ---
 
@@ -356,7 +356,7 @@ HTTPS في **كل** خطوة إعادة توجيه (≤5)، ثم sha256 **و** �
 | 9 | تشفير المزامنة ليس E2E | مفتاح من معرّف الحساب | **لم يُغيَّر** — موثّق كحدّ مقصود في `SECURITY.md` + P1 | `SECURITY.md` | موثّق (قرار) |
 | 10 | المحدّث يتابع تحويل HTTPS→HTTP | نقطة تحقّق واحدة | كل خطوة HTTPS + ≤5 تحويلات يدوية | `UpdateChecker.java` | مُصلَح · مُتحقَّق |
 | 11 | `Guard` صامت في الإصدار | لا logcat، `ignored()` بلا تفاصيل، تدقيق يعمل دائمًا | logcat في DEBUG فقط + سبب + أول إطار + `auditsEnabled()` + إعداد `uiaudit` | `guard/Guard.java`, `SettingsActivity` | مُصلَح · مُتحقَّق |
-| 12 | أصناف بلا أي اختبار | `SbJson`, `PlotTranslator`, `StalkerClient`, `StremioClient` | مسجّل في `test/excluded.txt` بأسباب + P1 | `test/excluded.txt` | موثّق (مؤجَّل) |
+| 12 | أصناف بلا أي اختبار | `SbJson`, `IoUtil`, `PlotTranslator`, `StalkerClient`, `StremioClient` | `SbJsonTest` + `IoUtilTest` جديدان (51 فحصًا)؛ الثلاثة الباقية تعتمد org.json/ML Kit ومسجّلة في `test/excluded.txt` | `test/SbJsonTest.java`, `test/IoUtilTest.java` | مُصلَح جزئيًا · مُتحقَّق |
 | 13 | لا حرس لأصناف API 26 | — | `ApiLevelTest` + `ApiLevelPolicyTest` (13 رمزًا ممنوعًا + سلامة القوائم + مصدر الإصدار) | `test/ApiLevelTest.java`, `app/src/test/.../ApiLevelPolicyTest.java` | مُصلَح · مُتحقَّق |
 | 14 | انحراف الإصدار بين 3 ملفات | مانيفست/Gradle/`build-win.sh` | `version.properties` وحده؛ المانيفست بلا `package`/version | `version.properties`, `build-win.sh`, `merge_manifest.py`, manifest | مُصلَح · مُتحقَّق |
 | 15 | `merge_manifest.py` يُسقط عناصر | يدمج `<application>` فقط ويُسقط الخدمات المتكرّرة | يدمج الأذونات/الميزات/`queries`، ويدمج المتكرّر بدل إسقاطه، ويحقن الهوية | `merge_manifest.py` | مُصلَح · مُتحقَّق (اختبار بمخطّطين) |
@@ -380,8 +380,8 @@ HTTPS في **كل** خطوة إعادة توجيه (≤5)، ثم sha256 **و** �
 ## 5. كيف تتحقّق من كل هذا
 
 ```bash
-# 1) البوابة النقيّة (39 مجموعة + اختبار المنصّة)
-tools/run-tests.sh          # المتوقَّع: TEST GATE OK 39/39
+# 1) البوابة النقيّة (41 مجموعة + اختبار المنصّة)
+tools/run-tests.sh          # المتوقَّع: TEST GATE OK 41/41
 
 # 2) بناء Gradle + اختبارات JUnit + lint
 ./gradlew test lintDebug assembleRelease

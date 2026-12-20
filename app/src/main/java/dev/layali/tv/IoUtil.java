@@ -42,14 +42,51 @@ public final class IoUtil {
         return new String(readAll(f), StandardCharsets.UTF_8);
     }
 
-    /** Overwrite a file (parents created on demand). */
+    /**
+     * Overwrite a file atomically (parents created on demand).
+     *
+     * Why a temp file: the direct FileOutputStream used to truncate the
+     * target first, so a crash, a full disk or a kill during write left a
+     * half-written Hero snapshot / TMDB cache behind — and every reader
+     * here treats a file that exists as complete. Now the bytes go to a
+     * sibling temp file which is renamed over the target (rename is atomic
+     * on Android's ext4/f2fs); if the filesystem refuses the rename the
+     * old direct-write path is used, so behaviour never gets worse.
+     */
     public static void writeAll(File f, byte[] data) throws IOException {
         if (f == null) throw new IOException("no file");
         File parent = f.getParentFile();
         if (parent != null && !parent.isDirectory()) parent.mkdirs();
+        byte[] bytes = data == null ? new byte[0] : data;
+
+        File tmp = null;
+        if (parent != null && parent.isDirectory()) {
+            tmp = new File(parent, f.getName() + "." + System.nanoTime() + ".tmp");
+            try {
+                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                    out.write(bytes);
+                    out.flush();
+                    out.getFD().sync();
+                }
+                if (tmp.renameTo(f)) return;
+            } catch (IOException e) {
+                // fall through to the direct write, but never leave litter
+                deleteQuietly(tmp);
+            }
+            deleteQuietly(tmp);
+        }
+
         try (FileOutputStream out = new FileOutputStream(f)) {
-            out.write(data == null ? new byte[0] : data);
+            out.write(bytes);
             out.flush();
+        }
+    }
+
+    /** Best-effort delete (never throws). */
+    private static void deleteQuietly(File f) {
+        if (f != null) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
         }
     }
 
