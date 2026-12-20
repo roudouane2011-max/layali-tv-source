@@ -617,6 +617,7 @@ public final class SbSync {
         for (Store.ProfileInfo p : Store.profiles()) {
             if (p.uuid == null || p.uuid.isEmpty()) continue;
             JSONObject payload = new JSONObject();
+            String historyPlain;
             try {
                 payload.put("name", p.name);
                 payload.put("color", p.color);
@@ -628,7 +629,6 @@ public final class SbSync {
                     new JSONObject(longMapJson(
                         Store.favoriteTombsForUuid(p.uuid))));
                 payload.put("sources_enc_blob", cipher);
-                String historyPlain;
                 try { historyPlain = historyPlainJson(p.uuid); }
                 catch (Exception e) { return null; }
                 String historyCipher = SbCrypto.encrypt(accountId, historyPlain);
