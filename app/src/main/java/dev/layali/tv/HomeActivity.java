@@ -2654,7 +2654,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     /**
      * Proven set vs snapshot, by HeroSnapshotPolicy: keep the snapshot
      * scene until >=3 proven / shown item gone / same set (silent
-     * resolve). Never flicker back to empty purple.
+     * resolve). Never flicker back to empty black.
      */
     private void applyProven(List<Channel> proven, boolean pipelineDone) {
         if (heroCarousel == null) return;
