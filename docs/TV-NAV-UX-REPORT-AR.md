@@ -4,7 +4,7 @@
 **الإصدار:** `1.101 (versionCode 102)` · `minSdk 24` · `targetSdk 34` · Java 17
 **الفرع:** `arena/a544b2ee-layali-tv-source` (من `5aa3978`)
 **التاريخ:** 2026-12-20
-**الحجم:** 134 صنف Java في التطبيق (42,003 سطر) · 65 صنفًا نقيًّا مختبَرًا · 41 مجموعة اختبار · 22 شاشة
+**الحجم:** 134 صنف Java في التطبيق (42,003 سطر) · 65 صنفًا نقيًّا · 67 صنفًا داخل البوابة · 42 مجموعة اختبار · 22 شاشة
 
 ---
 
@@ -349,14 +349,14 @@ HTTPS في **كل** خطوة إعادة توجيه (≤5)، ثم sha256 **و** �
 | 2 | `java.util.Base64` في لقطة الصفوف | `HomeRowsSnapshotCodec` | `SbCrypto.b64encode/b64decode` (نفس الأبجدية، اللقطات القديمة تُقرأ) | `HomeRowsSnapshotCodec.java` | مُصلَح · مُتحقَّق |
 | 3 | `Redactor` يسرّب اعتماديات RTSP/MMS | النمط يغطّي `http(s)` فقط | أي مخطّط + مضيفات rtmp/rtsp/udp/rtp/mms/ftp | `guard/Redactor.java` | مُصلَح · مُتحقَّق (6 أمثلة) |
 | 4 | لا بوابة اختبار في Gradle/CI | `run_tests.ps1` بمسار JDK مثبّت؛ `runtests.sh` لا يُترجم | `tools/run-tests.sh` + قائمتان مشتركتان + `AppNav`… + CI | `tools/run-tests.sh`, `test/sources.txt`, `test/suites.txt`, `run_tests.ps1`, `runtests.sh`, `.github/workflows/ci.yml` | مُصلَح · مُتحقَّق |
-| 5 | لا R8/shrink/lint | `minifyEnabled false` | R8 + `shrinkResources` + `lint{NewApi,MissingPermission}` + `proguard-rules.pro` | `app/build.gradle`, `app/proguard-rules.pro` | مُصلَح |
+| 5 | لا R8/shrink/lint | `minifyEnabled false`، والخط اليدوي بلا تقليص | Gradle: R8 + `shrinkResources` + lint · اليدوي: R8 بوضع تقليص فقط (`r8-manual.pro`) مع `TV_R8=0` للخروج | `app/build.gradle`, `app/proguard-rules.pro`, `app/r8-manual.pro`, `build-win.sh`, `build-vm.sh` | مُصلَح · مُتحقَّق (صياغة) |
 | 6 | الروابط العميقة تفشل على جهاز بارد | انتظار مسح الشبكة فقط | استعلام `CatalogDb.findByKey` أولًا، ثم استقصاء 12 ثانية، مع رفض +18 | `DeepLinkActivity.java`, `CatalogDb.java` | مُصلَح · مُتحقَّق |
 | 7 | محاولات PIN غير محدودة | لا قفل | 5 محاولات ← 30ث تتضاعف إلى 15د، نسيان بعد ساعة، `setProfilePin` يصفّر | `PinPolicy.java`, `Store`, `ProfilesActivity`, `AccountActivity`, strings | مُصلَح · مُتحقَّق (اختبار 18/18) |
 | 8 | التشخيص يُرسل تلقائيًا | افتراضي مفعّل | افتراضي مغلق + نافذة موافقة + خلية إعدادات | `Telemetry.java`, `SettingsActivity`, strings | مُصلَح · مُتحقَّق |
-| 9 | تشفير المزامنة ليس E2E | مفتاح من معرّف الحساب | **لم يُغيَّر** — موثّق كحدّ مقصود في `SECURITY.md` + P1 | `SECURITY.md` | موثّق (قرار) |
+| 9 | تشفير المزامنة ليس E2E + PBKDF2 لكل عملية | مفتاح يُشتق 120 ألف دورة في كل تشفير/فك | مفتاح مُخزَّن مؤقتًا (`keyFor`)، أسرع ~100× لكل صف، و`SbCrypto.forget()` عند تسجيل الخروج؛ الحدّ الأمني نفسه موثّق + P1 | `SbCrypto.java`, `SbSync.java`, `SECURITY.md` | مُصلَح جزئيًا · مُتحقَّق |
 | 10 | المحدّث يتابع تحويل HTTPS→HTTP | نقطة تحقّق واحدة | كل خطوة HTTPS + ≤5 تحويلات يدوية | `UpdateChecker.java` | مُصلَح · مُتحقَّق |
 | 11 | `Guard` صامت في الإصدار | لا logcat، `ignored()` بلا تفاصيل، تدقيق يعمل دائمًا | logcat في DEBUG فقط + سبب + أول إطار + `auditsEnabled()` + إعداد `uiaudit` | `guard/Guard.java`, `SettingsActivity` | مُصلَح · مُتحقَّق |
-| 12 | أصناف بلا أي اختبار | `SbJson`, `IoUtil`, `PlotTranslator`, `StalkerClient`, `StremioClient` | `SbJsonTest` + `IoUtilTest` جديدان (51 فحصًا)؛ الثلاثة الباقية تعتمد org.json/ML Kit ومسجّلة في `test/excluded.txt` | `test/SbJsonTest.java`, `test/IoUtilTest.java` | مُصلَح جزئيًا · مُتحقَّق |
+| 12 | أصناف بلا أي اختبار | `SbJson`, `IoUtil`, `StalkerClient`, `StremioClient`, `PlotTranslator` | `SbJsonTest` + `IoUtilTest` + `ClientParseTest` (‏90 فحصًا)؛ `StalkerClient`/`StremioClient` صارا **يُترجمان** في البوابة عبر شيم org.json؛ `PlotTranslator` وحده خارج البوابة (ML Kit) | `test/SbJsonTest.java`, `test/IoUtilTest.java`, `test/ClientParseTest.java`, `test/support/**` | مُصلَح جزئيًا · مُتحقَّق |
 | 13 | لا حرس لأصناف API 26 | — | `ApiLevelTest` + `ApiLevelPolicyTest` (13 رمزًا ممنوعًا + سلامة القوائم + مصدر الإصدار) | `test/ApiLevelTest.java`, `app/src/test/.../ApiLevelPolicyTest.java` | مُصلَح · مُتحقَّق |
 | 14 | انحراف الإصدار بين 3 ملفات | مانيفست/Gradle/`build-win.sh` | `version.properties` وحده؛ المانيفست بلا `package`/version | `version.properties`, `build-win.sh`, `merge_manifest.py`, manifest | مُصلَح · مُتحقَّق |
 | 15 | `merge_manifest.py` يُسقط عناصر | يدمج `<application>` فقط ويُسقط الخدمات المتكرّرة | يدمج الأذونات/الميزات/`queries`، ويدمج المتكرّر بدل إسقاطه، ويحقن الهوية | `merge_manifest.py` | مُصلَح · مُتحقَّق (اختبار بمخطّطين) |
@@ -380,8 +380,8 @@ HTTPS في **كل** خطوة إعادة توجيه (≤5)، ثم sha256 **و** �
 ## 5. كيف تتحقّق من كل هذا
 
 ```bash
-# 1) البوابة النقيّة (41 مجموعة + اختبار المنصّة)
-tools/run-tests.sh          # المتوقَّع: TEST GATE OK 41/41
+# 1) البوابة النقيّة (42 مجموعة + اختبار المنصّة)
+tools/run-tests.sh          # المتوقَّع: TEST GATE OK 42/42
 
 # 2) بناء Gradle + اختبارات JUnit + lint
 ./gradlew test lintDebug assembleRelease

@@ -72,3 +72,5 @@ guard/Breadcrumbs
 guard/Diagnosis
 guard/BufferProfile
 guard/Watchdog
+StalkerClient
+StremioClient

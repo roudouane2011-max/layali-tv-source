@@ -2,6 +2,7 @@
 # dev.layali.tv. (guard.GuardTest = dev.layali.tv.guard.GuardTest).
 CoreTest
 IoUtilTest
+ClientParseTest
 guard.GuardTest
 SyncTest
 TvFixTest

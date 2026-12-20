@@ -254,6 +254,9 @@ public final class SbSync {
     }
 
     public static void signOut() {
+        // Drop the derived sync key: a signed-out device must not keep
+        // the key that decrypts this account's records in memory.
+        SbCrypto.forget();
         SbSession s = session();
         saveSession(null);
         Store.putAccountPref("sb_last_sync_at", "");

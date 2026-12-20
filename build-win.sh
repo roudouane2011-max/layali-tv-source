@@ -150,8 +150,31 @@ done
 WJARS=""
 for j in $JARS; do WJARS="$WJARS $(cygpath -w "$j")"; done
 D8BT="${TV_D8_BT:-/c/Users/admin/AppData/Local/Android/Sdk/build-tools/35.0.0}"
-"$D8BT/d8.bat" --min-api 24 --lib "$(cygpath -w "$AJAR")" --output "$(cygpath -w "$OUT/dex")" \
-  "$(cygpath -w "$OUT/classes.jar")" $WJARS
+# Shrink by default (R8, release policy in app/r8-manual.pro: no
+# obfuscation, no optimisation — only dead code goes away). The unshrunk
+# APK carried Guava, the Kotlin stdlib and the whole of ML Kit into a
+# 1.6 GB TV. TV_R8=0 builds the old unshrunk APK with d8.
+if [ "${TV_R8:-1}" = "1" ]; then
+  R8BIN="${TV_R8_BIN:-$D8BT/r8.bat}"
+  if [ ! -f "$R8BIN" ]; then
+    echo "R8 FAIL: $R8BIN not found (needs build-tools 31+)."
+    echo "  set TV_R8_BIN or build unshrunk with TV_R8=0"
+    exit 1
+  fi
+  phase r8_start
+  echo "R8: shrink-only via $R8BIN"
+  "$R8BIN" --release --min-api 24 \
+    --lib "$(cygpath -w "$AJAR")" \
+    --output "$(cygpath -w "$OUT/dex")" \
+    --pg-conf "$(cygpath -w "$ROOT/app/proguard-rules.pro")" \
+    --pg-conf "$(cygpath -w "$ROOT/app/r8-manual.pro")" \
+    "$(cygpath -w "$OUT/classes.jar")" $WJARS
+  phase r8_end
+else
+  echo "R8: disabled (TV_R8=0) -> d8, unshrunk APK"
+  "$D8BT/d8.bat" --min-api 24 --lib "$(cygpath -w "$AJAR")" --output "$(cygpath -w "$OUT/dex")" \
+    "$(cygpath -w "$OUT/classes.jar")" $WJARS
+fi
 phase d8_end
 
 # 7) Package, align, sign

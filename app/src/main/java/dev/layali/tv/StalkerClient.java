@@ -222,7 +222,8 @@ public final class StalkerClient {
     }
 
     /** MAG cmd fields look like "ffmpeg http://host/stream.ts ..." — take the first http token. */
-    private static String extractHttpUrl(String cmd) {
+    /** First http(s) token of a Stalker cmd (package-private for the gate). */
+    static String extractHttpUrl(String cmd) {
         if (cmd == null) return "";
         for (String tok : cmd.trim().split("\\s+")) {
             if (tok.startsWith("http://") || tok.startsWith("https://")) return tok;

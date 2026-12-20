@@ -32,6 +32,19 @@ public final class SbCrypto {
     private static final int IV_BYTES = 12;
     private static final String PREFIX = "l1:";
 
+    /**
+     * One-entry memo of the derived key.
+     *
+     * PBKDF2-HMAC-SHA256 with 120k rounds costs ~100-200 ms on the cheap
+     * TV boxes this app targets, and encrypt()/decrypt() used to pay it
+     * for EVERY record: a 40-record sync burned ~8 s of CPU on a 1.6 GB
+     * Amlogic. The app is single-account, so caching the last key is
+     * enough. The key never leaves the process; forget() drops it on
+     * sign-out so a signed-out device does not keep the key around.
+     */
+    private static volatile String memoId;
+    private static volatile SecretKeySpec memoKey;
+
     private SbCrypto() {}
 
     /** Derive the per-account sync key (deterministic on every
@@ -51,16 +64,34 @@ public final class SbCrypto {
         }
     }
 
+    /** Cached key for encrypt/decrypt (see the memo comment above). */
+    static SecretKeySpec keyFor(String accountId) {
+        if (accountId == null || accountId.isEmpty()) return null;
+        SecretKeySpec cached = memoKey;
+        if (cached != null && accountId.equals(memoId)) return cached;
+        byte[] raw = deriveKey(accountId);
+        if (raw == null) return null;
+        SecretKeySpec key = new SecretKeySpec(raw, "AES");
+        memoKey = key;
+        memoId = accountId;
+        return key;
+    }
+
+    /** Drop the cached key (sign-out). */
+    public static void forget() {
+        memoId = null;
+        memoKey = null;
+    }
+
     /** Encrypt with a fresh random IV. Returns "l1:"+b64(iv‖ct). */
     public static String encrypt(String accountId, String plain) {
-        byte[] key = deriveKey(accountId);
+        SecretKeySpec key = keyFor(accountId);
         if (key == null || plain == null) return null;
         try {
             byte[] iv = new byte[IV_BYTES];
             new SecureRandom().nextBytes(iv);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.ENCRYPT_MODE,
-                new SecretKeySpec(key, "AES"),
+            c.init(Cipher.ENCRYPT_MODE, key,
                 new GCMParameterSpec(128, iv));
             byte[] ct = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
             byte[] blob = new byte[iv.length + ct.length];
@@ -74,7 +105,7 @@ public final class SbCrypto {
 
     /** Decrypt; null on any failure (wrong account, tampering). */
     public static String decrypt(String accountId, String stored) {
-        byte[] key = deriveKey(accountId);
+        SecretKeySpec key = keyFor(accountId);
         if (key == null || stored == null || !stored.startsWith(PREFIX)) {
             return null;
         }
@@ -82,8 +113,7 @@ public final class SbCrypto {
             byte[] blob = b64decode(stored.substring(PREFIX.length()));
             if (blob == null || blob.length <= IV_BYTES) return null;
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.DECRYPT_MODE,
-                new SecretKeySpec(key, "AES"),
+            c.init(Cipher.DECRYPT_MODE, key,
                 new GCMParameterSpec(128, blob, 0, IV_BYTES));
             byte[] pt = c.doFinal(blob, IV_BYTES, blob.length - IV_BYTES);
             return new String(pt, StandardCharsets.UTF_8);

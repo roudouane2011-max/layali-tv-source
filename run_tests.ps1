@@ -31,6 +31,12 @@ foreach ($rel in (Read-List 'test/sources.txt')) {
   $srcs += Join-Path $root ('app/src/main/java/dev/layali/tv/{0}.java' -f $rel)
 }
 $srcs += Get-ChildItem (Join-Path $root 'test') -Filter *.java | ForEach-Object { $_.FullName }
+# test/support: org.json shim + no-op Guard (lets the gate compile the
+# JSON clients without the Android framework on the classpath).
+$support = Join-Path $root 'test/support'
+if (Test-Path $support) {
+  $srcs += Get-ChildItem $support -Recurse -Filter *.java | ForEach-Object { $_.FullName }
+}
 
 Write-Output ('javac: {0} files -> out-test' -f $srcs.Count)
 & (Join-Path $jh 'bin\javac.exe') -encoding UTF-8 --release 17 -d $out $srcs

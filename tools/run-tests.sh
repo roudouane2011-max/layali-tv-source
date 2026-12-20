@@ -55,6 +55,10 @@ while IFS= read -r raw; do
 done < test/sources.txt
 
 for t in test/*.java; do SRCS+=("$t"); done
+# test/support holds the org.json shim + a no-op Guard, so the gate can
+# compile and type-check the JSON client code that Android's framework
+# classes otherwise hide from a plain JDK.
+while IFS= read -r sup; do SRCS+=("$sup"); done < <(find test/support -name '*.java' | sort)
 
 emit "javac: ${#SRCS[@]} files -> out-test"
 if ! "$JAVAC" -encoding UTF-8 --release 17 -d "$OUT" "${SRCS[@]}"; then

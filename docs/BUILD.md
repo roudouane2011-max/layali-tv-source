@@ -44,10 +44,20 @@ keyPassword=...
 
 ### R8
 
-`minifyEnabled true` + `shrinkResources true` في نوع `release`. قواعد الحفظ في
-`app/proguard-rules.pro` (ML Kit، media3، نقاط دخول النظام). **ملاحظة:** خط
-`build-win.sh` لا يشغّل R8؛ إن أردت مقارنة الناتجين حرفيًا، أعد
-`minifyEnabled` إلى `false`.
+الخطّان يُصغّران الآن:
+
+| الخط | السياسة | الملف |
+| --- | --- | --- |
+| Gradle | `minifyEnabled true` + `shrinkResources true` + الملف القياسي `proguard-android-optimize` | `app/proguard-rules.pro` |
+| اليدوي | R8 بوضع «تقليص فقط»: `-dontobfuscate` + `-dontoptimize` (تُزال الأكواد الميتة فقط، لا يُعاد تسمية شيء) | `app/proguard-rules.pro` + `app/r8-manual.pro` |
+
+لماذا وضعان؟ خط Gradle يملك AGP الذي يولّد قواعد الحفظ الأساسية؛ والخط اليدوي
+لا يملكها، وهو الخط الذي يُصدر APK فعليًا — فسياسة محافظة فيه أفضل من مفاجأة
+في الإصدار.
+
+للخروج من التقليص مؤقتًا: `TV_R8=0 ./build-win.sh` (يبني بـ`d8` بلا تقليص).
+إن غاب ثنائي `r8` من build-tools يفشل البناء برسالة صريحة بدلًا من إنتاج APK
+غير مُقلَّص بصمت.
 
 ## 2) الخط اليدوي
 
@@ -81,8 +91,8 @@ tools/run-tests.sh          # Linux / macOS / Git Bash / CI
 ./run_tests.ps1             # Windows PowerShell
 ```
 
-* `test/sources.txt` — الأصناف النقيّة التي تُترجم (65 صنفًا).
-* `test/suites.txt` — المجموعات بالترتيب (41 مجموعة).
+* `test/sources.txt` — الأصناف التي تُترجم (67 صنفًا، منها `StalkerClient` و`StremioClient`).
+* `test/suites.txt` — المجموعات بالترتيب (42 مجموعة).
 
 `tools/run-tests.sh` و`run_tests.ps1` يقرآن الملفين نفسهما، فلا انحراف بينهما
 مرة أخرى (كان `run_tests.ps1` يشغّل 37 مجموعة من مسار JDK مثبّت داخل السكربت،
@@ -102,7 +112,7 @@ tools/run-tests.sh          # Linux / macOS / Git Bash / CI
 ## 5) قائمة ما قبل الإصدار
 
 1. ارفع `versionCode` و`versionName` في `version.properties`.
-2. `tools/run-tests.sh` → `TEST GATE OK 41/41`.
+2. `tools/run-tests.sh` → `TEST GATE OK 42/42`.
 3. `./gradlew :app:lintDebug` بلا أخطاء `NewApi`.
 4. `./build-win.sh` وثبّت على جهاز Android 7 حقيقي (minSdk 24) — لا يكفي المحاكي.
 5. انشر `layali-version.json` + APK على `elgoleadevl.com/layali/` إن أردت

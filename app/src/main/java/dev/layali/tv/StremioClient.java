@@ -51,7 +51,8 @@ public final class StremioClient {
         }
     }
 
-    private static String encPath(String s) {
+    /** URL-encoded path segment (package-private for the gate). */
+    static String encPath(String s) {
         try { return URLEncoder.encode(s == null ? "" : s, "UTF-8").replace("+", "%20"); }
         catch (Exception e) { return ""; }
     }

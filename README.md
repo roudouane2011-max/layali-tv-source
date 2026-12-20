@@ -45,7 +45,7 @@
 ## الاختبارات
 
 ```bash
-tools/run-tests.sh        # Linux/macOS/CI — 41 مجموعة، بلا Android SDK
+tools/run-tests.sh        # Linux/macOS/CI — 42 مجموعة، بلا Android SDK
 ./run_tests.ps1           # Windows
 ./gradlew test            # اختبارات JUnit للسياسات
 ```

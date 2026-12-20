@@ -40,7 +40,9 @@ These are **documented trade-offs**, not bugs to re-report:
    downloads are HTTPS-only in code.
 2. **`SbCrypto` is not end-to-end for sync records.** Sync payloads are
    encrypted with a key derived from the account id, which the server can also
-   derive; the server therefore *could* read them. Treat sync as
+   derive; the server therefore *could* read them. The derived key is now
+   memoised per account for speed (PBKDF2, 120k rounds, used to run per record)
+   and dropped by `SbCrypto.forget()` on sign-out. Treat sync as
    "encrypted at rest by the client" and do not put provider passwords in a
    synced profile beyond what the app already stores. Pairing payloads *are*
    end-to-end (key = the 6-digit code, never sent to the server in plaintext).

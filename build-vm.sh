@@ -151,7 +151,28 @@ JARS=""
 for j in "$LIBS"/*.jar "$OUT"/aars/*/classes.jar; do
   [ -f "$j" ] && JARS="$JARS $j"
 done
-"$D8BT/d8" --min-api 24 --lib "$AJAR" --output "$OUT/dex" "$OUT/classes.jar" $JARS
+# Shrink by default (same policy as the Windows pipeline). TV_R8=0
+# builds the old unshrunk APK with d8.
+if [ "${TV_R8:-1}" = "1" ]; then
+  R8BIN="${TV_R8_BIN:-$D8BT/r8}"
+  if [ ! -x "$R8BIN" ] && [ ! -f "$R8BIN" ]; then
+    echo "R8 FAIL: $R8BIN not found (needs build-tools 31+)."
+    echo "  set TV_R8_BIN or build unshrunk with TV_R8=0"
+    exit 1
+  fi
+  phase r8_start
+  echo "R8: shrink-only via $R8BIN"
+  "$R8BIN" --release --min-api 24 \
+    --lib "$AJAR" \
+    --output "$OUT/dex" \
+    --pg-conf "$ROOT/app/proguard-rules.pro" \
+    --pg-conf "$ROOT/app/r8-manual.pro" \
+    "$OUT/classes.jar" $JARS
+  phase r8_end
+else
+  echo "R8: disabled (TV_R8=0) -> d8, unshrunk APK"
+  "$D8BT/d8" --min-api 24 --lib "$AJAR" --output "$OUT/dex" "$OUT/classes.jar" $JARS
+fi
 phase d8_end
 
 phase package_start
