@@ -3,7 +3,6 @@ package dev.layali.tv;
 import android.content.Context;
 import dev.layali.tv.guard.Guard;
 import dev.layali.tv.guard.Level;
-import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -13,7 +12,6 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -65,7 +63,6 @@ public final class CinematicHeroView extends FrameLayout {
     private int matchGen;
 
     private static final int BLACK = 0xFF050505;
-    private static final int PLUM_SOFT = 0xFF111111;
 
     public CinematicHeroView(Context context, boolean isTv) {
         super(context);
@@ -333,7 +330,7 @@ public final class CinematicHeroView extends FrameLayout {
                     new StopShade(StopShade.SIDE, rtl)});
         }
         // Minimal readability shade only (owner v1.59: the scene is the
-        // background, no black/purple wash). No top layer: the top-bar
+        // background, no artificial wash). No top layer: the top-bar
         // scrim is scroll-driven and owns that zone alone.
         GradientDrawable side = new GradientDrawable(
                 rtl ? GradientDrawable.Orientation.RIGHT_LEFT
@@ -370,7 +367,7 @@ public final class CinematicHeroView extends FrameLayout {
         super.onLayout(changed, left, top, right, bottom);
         int w = right - left, h = bottom - top;
         if (w <= 0 || h <= 0) return;
-        // Root cause of the plain-purple hero (v1.44/v1.45): onMeasure only
+        // Root cause of the plain-black hero (v1.44/v1.45): onMeasure only
         // measures content, so FrameLayout never sized backdrop/shade —
         // they stayed 0x0 and the artwork never drew. Lay them out here.
         backdrop.layout(0, 0, w, h);
