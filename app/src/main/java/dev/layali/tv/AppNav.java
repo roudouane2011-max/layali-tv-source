@@ -278,6 +278,7 @@ public final class AppNav {
     }
 
     private static void applyActive(NavState st, String active) {
+        final boolean changed = active != null && !active.equals(st.activeTab);
         st.activeTab = active;
         for (Item it : st.items) {
             boolean on = it.tab != null && it.tab.equals(active);
@@ -301,6 +302,32 @@ public final class AppNav {
             }
             if (it.underline != null)
                 it.underline.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+            // Accessibility: the bar must SAY which section is current,
+            // not only colour it gold (colour is invisible to TalkBack and
+            // to colour-blind viewers). setSelected lets the platform
+            // report "selected" alongside the label.
+            if (it.holder != null && it.tab != null) {
+                Context ctxA = st.context();
+                String base = it.label != null ? it.label.getText().toString() : "";
+                String desc = (on && ctxA != null && !base.isEmpty())
+                        ? ctxA.getString(R.string.a11y_current, base) : base;
+                A11y.describe(it.holder, desc);
+                A11y.current(it.holder, on);
+            }
+        }
+        // Announce a real section change once. applyActive also runs on
+        // every resume and focus repaint, so announcing unconditionally
+        // would talk over the viewer.
+        if (changed) {
+            Context ctxC = st.context();
+            for (Item it : st.items) {
+                if (it.tab != null && it.tab.equals(active)
+                        && it.label != null && ctxC != null) {
+                    A11y.announce(st.host(), ctxC.getString(
+                            R.string.a11y_current, it.label.getText().toString()));
+                    break;
+                }
+            }
         }
     }
 

@@ -228,6 +228,33 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 intern(c.getString(4)), intern(c.getString(5)));
     }
 
+    /**
+     * One row by unified key, read straight from the DB.
+     *
+     * Deep links (layali://watchnext/<key>) must resolve on a COLD
+     * start, before the resident catalogue exists — the old code read
+     * Catalog.get().all() synchronously and always missed. DB-first is
+     * instant, needs no network, and works while the catalogue is
+     * still loading.
+     */
+    public Channel findByKey(String unifiedKey) {
+        if (unifiedKey == null || unifiedKey.isEmpty()) return null;
+        SQLiteDatabase db = getReadableDatabase();
+        ensureIndex(db);
+        Cursor c = db.rawQuery(
+                "SELECT name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
+                        + " FROM channels WHERE unified_key=? ORDER BY id ASC LIMIT 1",
+                new String[]{unifiedKey});
+        try {
+            if (!c.moveToNext()) return null;
+            return new Channel(c.getString(0), c.getString(1), c.getString(2), c.getString(3),
+                    c.getString(6), c.getString(7), c.getString(8),
+                    c.getString(4), c.getString(5));
+        } finally {
+            c.close();
+        }
+    }
+
     /** Delete one source's rows (free-catalogue toggle off). */
     public int deleteSource(String sourceName) {
         SQLiteDatabase db = getWritableDatabase();

@@ -81,10 +81,12 @@ public final class ScreenStateView extends LinearLayout {
 
     /** LOADING: spinner + message, no Retry to land focus on. */
     public void showLoading(CharSequence text) {
+        boolean wasHidden = getVisibility() != View.VISIBLE;
         message.setText(text == null ? "" : text);
         spinner.setVisibility(View.VISIBLE);
         retry.setVisibility(View.GONE);
         setVisibility(View.VISIBLE);
+        if (wasHidden) A11y.announce(this, message.getText());
     }
 
     /** ERROR: message + Retry. Spinner stops: never spin over an error. */
@@ -101,11 +103,15 @@ public final class ScreenStateView extends LinearLayout {
 
     private void showRetry(CharSequence text, Runnable onRetry,
                            boolean focusRetry) {
+        boolean wasHidden = getVisibility() != View.VISIBLE;
         message.setText(text == null ? "" : text);
         retryAction = onRetry;
         spinner.setVisibility(View.GONE);
         retry.setVisibility(onRetry == null ? View.GONE : View.VISIBLE);
         setVisibility(View.VISIBLE);
+        // Speak the state change once: a TalkBack user got silence when
+        // the grid turned into "Connection failed" (a11y pass).
+        if (wasHidden) A11y.announce(this, message.getText());
         if (focusRetry && onRetry != null) {
             // Post: the card may not be laid out yet on first show.
             retry.post(() -> {

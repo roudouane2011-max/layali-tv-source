@@ -621,4 +621,5 @@
     <string name="telemetry_allow">السماح</string>
     <string name="m_uiaudit">تدقيق التخطيط</string>
     <string name="d_uiaudit">تشخيص: يفحص تخطيط كل شاشة بعد استقرارها (يستهلك إطارات الواجهة). إيقافه = التشغيل الطبيعي.</string>
+    <string name="a11y_current">‏%1$s — القسم الحالي</string>
 </resources>

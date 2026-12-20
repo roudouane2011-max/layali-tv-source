@@ -42,4 +42,8 @@ NetPolicyTest
 LandingTest
 PlotPolicyTest
 PinPolicyTest
+FocusMemoryTest
+A11yLabelTest
+MediaKeysPolicyTest
+SkeletonPolicyTest
 ApiLevelTest

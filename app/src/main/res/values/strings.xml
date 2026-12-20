@@ -621,4 +621,5 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="telemetry_allow">Allow</string>
     <string name="m_uiaudit">Layout audit</string>
     <string name="d_uiaudit">Diagnostics: checks every screen layout after it settles (costs UI frames). Off = normal playback.</string>
+    <string name="a11y_current">%1$s — current section</string>
 </resources>

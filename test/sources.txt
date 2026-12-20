@@ -75,3 +75,8 @@ guard/BufferProfile
 guard/Watchdog
 StalkerClient
 StremioClient
+
+A11yLabel
+FocusMemory
+MediaKeysPolicy
+SkeletonPolicy

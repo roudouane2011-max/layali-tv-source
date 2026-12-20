@@ -3569,6 +3569,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     + (disc ? " \u00B7 " + getString(R.string.channel_unavailable)
                             : (hs >= 2 ? " \u00B7 " + getString(R.string.channel_offline) : "")));
             holder.sub.setTextColor(disc ? 0xFFFCA5A5 : Theme.MUTED);
+            A11y.describe(holder.itemView, A11yLabel.card(
+                    holder.name.getText().toString(),
+                    holder.sub.getText().toString()));
             holder.art.bind(c);
             holder.art.setDimmed(false); // icons full opacity, always
             holder.itemView.setOnClickListener(new View.OnClickListener() {

@@ -36,6 +36,7 @@ import dev.layali.tv.guard.Level;
 
 /** Poster browse page (movies / series / favourites), filtered from the live catalogue. */
 public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
+    @Override protected String focusSlotSuffix() { return mode; }
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
@@ -70,6 +71,8 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     private String curGroup;
     private List<Channel> shown = new ArrayList<>();
     private java.util.Set<String> disconnectedLabels = java.util.Collections.emptySet();
+    /** Placeholder grid shown while the first page loads (U1). */
+    private SkeletonGrid skeleton;
     private boolean xtreamMode;
     private int sortMode;
     private View accountHub;
@@ -593,6 +596,17 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private void showLoading() {
+        // First page: placeholders in the grid's own geometry, so the
+        // arriving titles do not re-lay-out the whole page (U1). A
+        // refresh that already has titles keeps them, never a skeleton
+        // over content.
+        if (skeleton != null
+                && SkeletonPolicy.show(shown.isEmpty(), false)) {
+            if (stateView != null) stateView.hide();
+            skeleton.show(SkeletonPolicy.tiles(UiAdaptive.posterColumns(this), SkeletonPolicy.ROWS));
+            return;
+        }
+        if (skeleton != null) skeleton.hide();
         if (stateView != null) {
             stateView.showLoading(getString(R.string.state_loading));
         }
@@ -604,6 +618,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
      *  error text) on screen. Callers that then show ERROR /
      *  EMPTY re-show the card via showError/showEmpty. */
     private void hideLoading() {
+        if (skeleton != null) skeleton.hide();
         if (stateView != null) stateView.hide();
     }
 
@@ -855,6 +870,15 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         stlp.setMarginStart(dp(32));
         stlp.setMarginEnd(dp(32));
         root.addView(stateView, stlp);
+        skeleton = new SkeletonGrid(this);
+        // One poster row where the grid row sits (bottom zone), aligned
+        // with the grid padding — never over the Hero (owner one-row rule).
+        FrameLayout.LayoutParams sklp =
+                new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM);
+        sklp.bottomMargin = dp(22);
+        sklp.setMarginStart(dp(tv ? 48 : 14));
+        sklp.setMarginEnd(dp(tv ? 48 : 14));
+        root.addView(skeleton, sklp);
         String active = "series".equals(mode) ? AppNav.TAB_SERIES
                 : "movies".equals(mode) ? AppNav.TAB_MOVIES
                 : "fav".equals(mode) ? AppNav.TAB_FAV : "";
@@ -1568,9 +1592,16 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 holder.itemView.setForeground(null);
             }
             final Channel c = shown.get(pos);
-            holder.itemView.setContentDescription(c.name);
             int hs = Catalog.get().healthStateFor(c.url);
             String qb = Theme.qualityBadge(c.name);
+            // What a screen reader needs is title + the facts a sighted
+            // viewer reads off the card: quality badge, rating, category
+            // and availability. A11yLabel drops duplicates ("Film HD" +
+            // "HD") and bounds the length.
+            A11y.describe(holder.itemView, A11yLabel.card(
+                    TmdbPolicy.cleanTitle(c.name), qb, c.rating,
+                    CategoryLabels.display(BrowseActivity.this, c.group),
+                    hs >= 1 ? getString(R.string.channel_unavailable) : null));
             holder.badge.setText(qb);
             holder.badge.setVisibility(qb.isEmpty() ? View.GONE : View.VISIBLE);
             holder.art.bind(c);
