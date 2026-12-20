@@ -744,8 +744,16 @@ public final class SbSync {
             entries.put(row);
         }
         root.put("entries", entries);
-        root.put("tombs", new JSONObject(longMapJson(Store.historyTombsForUuid(profileUuid))));
+        root.put("tombs", sortedLongMapObject(Store.historyTombsForUuid(profileUuid)));
         return root.toString();
+    }
+
+    private static JSONObject sortedLongMapObject(Map<String, Long> values) throws Exception {
+        JSONObject out = new JSONObject();
+        List<String> keys = new ArrayList<>(values.keySet());
+        java.util.Collections.sort(keys);
+        for (String key : keys) out.put(key, values.get(key));
+        return out;
     }
 
     private static void applyHistoryRecord(String accountId, String profileUuid,
