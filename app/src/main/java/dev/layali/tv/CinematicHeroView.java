@@ -5,6 +5,7 @@ import dev.layali.tv.guard.Guard;
 import dev.layali.tv.guard.Level;
 import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.text.SpannableString;
@@ -20,12 +21,12 @@ import android.widget.TextView;
 
 /**
  * Cinematic Home hero (owner-approved mockup nmwdhj-hero-lsynmy-y-layali,
- * «روعه طبقه» 2026-12-16). Full-bleed provider artwork behind a purple
+ * «روعه طبقه» 2026-12-16). Full-bleed provider artwork over a black
  * shade, gold-outlined badge, big title, meta line, description, gold
- * Watch button + round favourite/details actions, scene only
+ * Watch button + wide favourite/details actions, scene only
  * (floating poster deleted on owner order). No backdrop: poster enlarged
- * and blurred over the purple gradient — never a broken screen.
- * Home only: every other page keeps the single plain purple.
+ * and blurred over the black field — never a broken screen.
+ * Home only: other pages retain their own screen layouts.
  */
 public final class CinematicHeroView extends FrameLayout {
     private final ImageView backdrop;
@@ -58,22 +59,20 @@ public final class CinematicHeroView extends FrameLayout {
     // Reference match artwork (v1.62): loaded crests over the stadium
     // scene, drawn initial shields underneath as the load fallback.
     private final ImageView crest1, crest2, leagueLogo;
-    private final GradientDrawable baseBg;
+    private final ColorDrawable baseBg;
     private LinearLayout.LayoutParams infoLp;
     private LinearLayout.LayoutParams titleLp, metaLp, chipsLabelLp, chipsLp, actionsLp;
     private int matchGen;
 
-    private static final int PLUM = 0xFF050505;
+    private static final int BLACK = 0xFF050505;
     private static final int PLUM_SOFT = 0xFF111111;
 
     public CinematicHeroView(Context context, boolean isTv) {
         super(context);
         tv = isTv;
         setFocusable(false);
-        // Purple gradient base: the honest fallback when no artwork loads.
-        GradientDrawable base = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{PLUM_SOFT, 0xFF12100D, PLUM});
+        // One solid black fallback; featured artwork is the only Hero backdrop.
+        ColorDrawable base = new ColorDrawable(PLUM);
         if (!isTv) {
             // Phone keeps the rounded compact card; TV Hero is full-bleed
             // edge to edge behind the top bar — no rounded card, no frame.
@@ -93,7 +92,7 @@ public final class CinematicHeroView extends FrameLayout {
         backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
         backdrop.setAlpha(1f); // no Ken Burns / static zoom (low-memory TV)
         // No RenderEffect blur: on the owner's IRIS TV GPU it rendered the
-        // backdrop invisible (v1.44/v1.45 field proof — plain purple hero).
+        // backdrop invisible (v1.44/v1.45 field proof — plain black hero).
         // The low-resolution decode upscaled by CENTER_CROP is naturally
         // soft, costs nothing per frame, and always shows the artwork.
         backdrop.setContentDescription(null);
@@ -331,7 +330,7 @@ public final class CinematicHeroView extends FrameLayout {
         return g;
     }
 
-    /** Purple shade: strong at reading-start, bottom fade into the page. */
+    /** Black shade: strong at reading-start, bottom fade into the page. */
     private LayerDrawable buildShade(Context c) {
         boolean rtl = UiAdaptive.isRtl(c);
         if (matchMode) {
