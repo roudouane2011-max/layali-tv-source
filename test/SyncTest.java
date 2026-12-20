@@ -1,6 +1,12 @@
 package dev.layali.tv;
 
-/** Sync-report fixtures: honest counts only (v1.14). Pure Java. */
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Sync-report fixtures: honest counts and watch-history merge semantics. Pure Java. */
 public class SyncTest {
     static int pass, fail;
 
@@ -9,7 +15,54 @@ public class SyncTest {
         else { fail++; System.out.println("FAIL: " + what); }
     }
 
+    private static WatchHistoryMerge.Entry history(String key, long at, long pos) {
+        WatchHistoryMerge.Entry e = new WatchHistoryMerge.Entry();
+        e.key = key; e.name = key; e.url = "https://stream/" + key;
+        e.at = at; e.positionMs = pos; e.durationMs = 10_000;
+        return e;
+    }
+
+    private static void watchHistoryTests() {
+        WatchHistoryMerge.Result union = WatchHistoryMerge.merge(
+            Arrays.asList(history("local", 100, 4_000), history("shared", 100, 2_000)),
+            Arrays.asList(history("remote", 110, 5_000), history("shared", 120, 7_000)),
+            Collections.emptyMap(), Collections.emptyMap());
+        check("watch history union preserves both devices", union.entries.size() == 3);
+        boolean newerWon = false;
+        for (WatchHistoryMerge.Entry e : union.entries) {
+            if ("shared".equals(e.key) && e.at == 120 && e.positionMs == 7_000) newerWon = true;
+        }
+        check("watch history newer progress wins", newerWon);
+
+        Map<String, Long> deleted = new HashMap<>();
+        deleted.put("shared", 130L);
+        WatchHistoryMerge.Result tombWins = WatchHistoryMerge.merge(
+            Arrays.asList(history("shared", 120, 7_000)), null,
+            Collections.emptyMap(), deleted);
+        check("watch history deletion beats older progress", tombWins.entries.isEmpty());
+
+        WatchHistoryMerge.Result resurrected = WatchHistoryMerge.merge(
+            Arrays.asList(history("shared", 140, 8_000)), null,
+            Collections.emptyMap(), deleted);
+        check("newer re-watch clears old deletion tombstone",
+            resurrected.entries.size() == 1 && !resurrected.tombstones.containsKey("shared"));
+
+        Map<String, Long> equalDelete = new HashMap<>();
+        equalDelete.put("same", 200L);
+        check("equal timestamp deletion wins",
+            WatchHistoryMerge.merge(Arrays.asList(history("same", 200, 3_000)), null,
+                Collections.emptyMap(), equalDelete).entries.isEmpty());
+
+        List<WatchHistoryMerge.Entry> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 105; i++) many.add(history("k" + i, i + 1, i));
+        WatchHistoryMerge.Result capped = WatchHistoryMerge.merge(many, null,
+            Collections.emptyMap(), Collections.emptyMap());
+        check("watch history keeps 100 most recent", capped.entries.size() == 100);
+        check("retention pruning emits tombstones", capped.tombstones.size() == 5);
+    }
+
     public static void main(String[] a) {
+        watchHistoryTests();
         // honest counts: zero applied stays zero and never reads as sources landed
         SyncReport zero = new SyncReport(0, 0, 3, 0);
         check("zero applied encodes counts", zero.encode().equals("done:0,0,3,0"));
