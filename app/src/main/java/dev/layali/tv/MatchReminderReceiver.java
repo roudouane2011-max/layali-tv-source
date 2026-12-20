@@ -10,7 +10,7 @@ import android.content.Intent;
  *  process may be cold when the alarm fires). */
 public final class MatchReminderReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context ctx, Intent intent) {
-        try { Store.init(ctx); } catch (Throwable ignored) {}
+        try { Store.init(ctx); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         if (intent == null) return;
         MatchReminder.fire(ctx,
                 intent.getStringExtra("league"),

@@ -306,7 +306,7 @@ public final class HeroCarousel extends FrameLayout {
             // Honest placeholder: "add a source" only at truly zero sources;
             // with sources saved but content still loading, say loading.
             int sourceCount = 0;
-            try { sourceCount = Store.loadSources().size(); } catch (Throwable ignored) {}
+            try { sourceCount = Store.loadSources().size(); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
             // Honest purple fallback: small status line, no giant fake
             // title, no buttons, no scene until a backdrop is proven.
             hero.bind(getContext().getString(R.string.hero_featured_tonight), "",
@@ -356,7 +356,7 @@ public final class HeroCarousel extends FrameLayout {
                 if (TmdbPolicy.cleanTitle(e.name).toLowerCase(java.util.Locale.ROOT).equals(title))
                     return true;
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         return false;
     }
 

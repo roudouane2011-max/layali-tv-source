@@ -100,7 +100,7 @@ public final class Store {
             JSONObject o = new JSONObject(raw);
             java.util.Iterator<String> it = o.keys();
             while (it.hasNext()) { String k = it.next(); out.put(k, o.optLong(k)); }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("store", ignored); }
         return out;
     }
 
@@ -109,7 +109,7 @@ public final class Store {
             JSONObject o = new JSONObject();
             for (Map.Entry<String, Long> e : m.entrySet()) o.put(e.getKey(), e.getValue());
             sp.edit().putString(pref, o.toString()).apply();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("store", ignored); }
     }
 
     private static Map<String, Map<String, Long>> readNestedLongMap(String pref) {
@@ -129,7 +129,7 @@ public final class Store {
                 }
                 out.put(k, inner);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("store", ignored); }
         return out;
     }
 
@@ -142,7 +142,7 @@ public final class Store {
                 o.put(e.getKey(), io);
             }
             sp.edit().putString(pref, o.toString()).apply();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("store", ignored); }
     }
 
     private static String uuidForProfileId(int id) {
@@ -863,7 +863,7 @@ public final class Store {
                 out[0] = o.optString("etag", "");
                 out[1] = o.optString("lastMod", "");
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("store", ignored); }
         return out;
     }
 
@@ -883,7 +883,7 @@ public final class Store {
             if (lastMod != null && !lastMod.isEmpty()) o.put("lastMod", lastMod);
             all.put(key, o);
             sp.edit().putString("src_status", all.toString()).apply();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("store", ignored); }
     }
 
     /** Last successful catalogue refresh (any source), for the honest freshness line. */
@@ -978,7 +978,7 @@ public final class Store {
                 }
             }
             if (ed != null) ed.commit();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("store", ignored); }
     }
 
     // ---- Supabase session (encrypted with the device key; never synced) ----
@@ -1098,6 +1098,7 @@ public final class Store {
             long wiped = list.isEmpty() ? Math.max(sp.getLong("srcs_wiped_at", 0), wipedAt) : 0;
             sp.edit().putString("srcs", encrypt(a.toString())).putInt("src_active", act)
                     .putLong("srcs_updated_at", ts).putLong("srcs_wiped_at", wiped).apply();
+                invalidateSourcesCache();
             if (tombs != null) writeSrcTombs(tombs);
             markSyncDirty();
             return true;
@@ -1525,7 +1526,7 @@ public final class Store {
                 t.at = o.optLong("at");
                 if (t.at > 0) out.add(t);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("store", ignored); }
         return out;
     }
 
@@ -1538,7 +1539,7 @@ public final class Store {
                 a.put(o);
             }
             sp.edit().putString("src_tombs", a.toString()).apply();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("store", ignored); }
     }
 
     private static long tombAtFor(Source s, List<SrcTomb> tombs) {
@@ -1652,9 +1653,66 @@ public final class Store {
         }
     }
 
+    // v1.97 sources cache (IPTVnator portal-store idea, adapted):
+    // decrypt+JSON parse once per stored-blob fingerprint; every caller
+    // still gets deep copies, so caller mutation can never poison it.
+    private static String cachedSourcesKey;
+    private static List<Source> cachedSources;
+    private static boolean cachedSourcesUnreadable;
+    private static int cachedSourcesStoredCount;
+    static int sourcesDecryptCount;
+    static int sourcesCacheHits;
+    static long sourcesLastDecryptMs = -1;
+
+    private static Source copySource(Source s) {
+        Source c = new Source();
+        c.type = s.type; c.name = s.name; c.url = s.url; c.host = s.host;
+        c.user = s.user; c.pass = s.pass; c.epgUrl = s.epgUrl;
+        c.enabled = s.enabled; c.showLive = s.showLive;
+        c.showMovies = s.showMovies; c.showSeries = s.showSeries;
+        c.allowAdult = s.allowAdult; c.sid = s.sid; c.updatedAt = s.updatedAt;
+        return c;
+    }
+
+    private static List<Source> copySources(List<Source> in) {
+        List<Source> out = new ArrayList<>(in.size());
+        for (Source s : in) out.add(copySource(s));
+        return out;
+    }
+
+    /** Drop the cache; the fingerprint key would catch the change anyway,
+     *  this just frees the copies at the moment of the write. */
+    static synchronized void invalidateSourcesCache() {
+        cachedSourcesKey = null;
+        cachedSources = null;
+    }
+
     public static synchronized List<Source> loadSources() {
-        List<Source> out = new ArrayList<>();
         String enc = sp == null ? null : sp.getString("srcs", null);
+        String legacyEnc = sp == null ? null : sp.getString("src", null);
+        String key = (enc == null ? "" : enc.hashCode() + ":" + enc.length())
+                + "|" + (legacyEnc == null ? "" : legacyEnc.hashCode() + ":" + legacyEnc.length());
+        if (cachedSources != null && key.equals(cachedSourcesKey)) {
+            sourcesCacheHits++;
+            sourcesUnreadable = cachedSourcesUnreadable;
+            sourcesStoredCount = cachedSourcesStoredCount;
+            return copySources(cachedSources);
+        }
+        long t0 = System.nanoTime();
+        List<Source> out = loadSourcesUncached(enc);
+        sourcesDecryptCount++;
+        sourcesLastDecryptMs = (System.nanoTime() - t0) / 1000000L;
+        cachedSourcesKey = key;
+        cachedSources = copySources(out);
+        cachedSourcesUnreadable = sourcesUnreadable;
+        cachedSourcesStoredCount = sourcesStoredCount;
+        Guard.log(Level.INFO, "store", "loadSources decrypt+parse "
+                + sourcesLastDecryptMs + "ms n=" + out.size());
+        return out;
+    }
+
+    private static List<Source> loadSourcesUncached(String enc) {
+        List<Source> out = new ArrayList<>();
         if (enc != null && !enc.isEmpty()) {
             try {
                 JSONArray a = new JSONArray(decrypt(enc));
@@ -1782,6 +1840,7 @@ public final class Store {
                 for (Source s : list) a.put(sourceToJson(s));
                 sp.edit().putString("srcs", encrypt(a.toString())).putInt("src_active", act)
                         .putLong("srcs_updated_at", now).putLong("srcs_wiped_at", wiped).apply();
+                invalidateSourcesCache();
                 writeSrcTombs(tombs);
                 markSyncDirty();
             }

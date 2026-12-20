@@ -119,9 +119,47 @@ public final class CategoryOrderPolicy {
             "لبنان", "lebanon", "اردن", "jordan", "عراق", "iraq", "سوريا", "syria",
             "ليبيا", "libya", "يمن", "yemen", "عمان", " oman ", "بحرين", "bahrain"};
 
+    /** Whole-token matching (v1.97): the old substring contains() let
+     *  short keys fire inside unrelated words («بين» in «تبين», «عرب» in
+     *  «تعريب», «عمان» in a longer token). A key now matches a whole
+     *  token, the token with the definite article (ال), or a token whose
+     *  remainder is a plain inflection (ي/يه/ات/ون/ين/ه/s/es). Long
+     *  Latin stems (documentar, entertain) keep prefix matching.
+     *  Multi-word keys keep padded-phrase matching. */
     private static boolean has(String n, String[] keys) {
-        for (String k : keys) if (n.contains(k)) return true;
+        String[] tokens = n.trim().split(" ");
+        for (String k : keys) {
+            String key = k.trim();
+            if (key.contains(" ")) {
+                if (n.contains(" " + key + " ")) return true;
+                continue;
+            }
+            for (String t : tokens) if (tokenMatches(t, key)) return true;
+        }
         return false;
+    }
+
+    private static boolean tokenMatches(String token, String key) {
+        if (token.equals(key) || token.equals("ال" + key)) return true;
+        // «بين» (beIN) and «عمان» (Oman) are exact-token only: their
+        // inflected-looking forms are different words, not the brand/land.
+        if (key.equals("بين") || key.equals("عمان")) return false;
+        String stem = token.startsWith("ال") && token.length() > key.length() + 2
+                ? token.substring(2) : token;
+        if (!stem.startsWith(key)) return false;
+        String rest = stem.substring(key.length());
+        if (rest.isEmpty()) return true;
+        if (key.length() >= 4 && isLatin(key)) return true; // arab-ic, documentar-y, bein-sports
+        if (key.length() >= 6) return true; // انترتين-منت: long Arabic stems prefix-match
+        return rest.equals("ي") || rest.equals("يه") || rest.equals("ية")
+                || rest.equals("ات") || rest.equals("ون") || rest.equals("ين")
+                || rest.equals("ه") || rest.equals("s") || rest.equals("es");
+    }
+
+    private static boolean isLatin(String s) {
+        for (int i = 0; i < s.length(); i++)
+            if (s.charAt(i) > 127) return false;
+        return true;
     }
 
     public static int rank(String category) {

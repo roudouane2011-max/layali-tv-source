@@ -200,7 +200,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     @Override protected void onDestroy() {
         focusGen++;
         if (licenseDialog != null) {
-            try { licenseDialog.dismiss(); } catch (Throwable ignored) {}
+            try { licenseDialog.dismiss(); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
             licenseDialog = null;
         }
         h.removeCallbacksAndMessages(null);
@@ -295,7 +295,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         // Full-screen Hero pages land on Hero + top bar first (like
         // Home); Down enters chips/grid. Never auto-scroll past Hero.
         if (fullHero) return;
-        if (!UiAdaptive.isTV(this) || focusedOnce || grid == null) return;
+        if (!PlatformCapabilities.from(this).tv || focusedOnce || grid == null) return;
         if (shown.isEmpty()) { pendingGridFocus = true; return; } // slow VOD: land when results arrive
         final int gen = focusGen;
         grid.post(() -> {
@@ -307,7 +307,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
      *  first-focus already happened (owner: movies unselectable after picking
      *  a category — the old focusedOnce gate killed every later attempt). */
     private void focusGridNow() {
-        if (!UiAdaptive.isTV(this) || grid == null) return;
+        if (!PlatformCapabilities.from(this).tv || grid == null) return;
         if (shown.isEmpty()) { pendingGridFocus = true; return; }
         final int gen = ++focusGen;
         grid.post(() -> {
@@ -352,7 +352,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             focusedOnce = true;
             pendingGridFocus = false;
         } else if (attempt < 30) {
-            grid.postDelayed(() -> {
+            postDelayed(grid, () -> {
                 if (gen == focusGen && pendingGridPos == target)
                     focusGridPosition(target, attempt + 1);
             }, attempt < 4 ? 50 : 200);
@@ -408,7 +408,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
      */
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
-                && UiAdaptive.isTV(this)) {
+                && PlatformCapabilities.from(this).tv) {
             int dir;
             switch (e.getKeyCode()) {
                 case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
@@ -555,7 +555,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                     }
                     src = page;
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         }
         if (src == null || src.isEmpty()) {
             // Playlist fallback (Xtream empty): first 72 in-mode only.
@@ -567,7 +567,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                     if (page.size() >= 72) break;
                 }
                 if (!page.isEmpty()) src = page;
-            } catch (Throwable ignored) {}
+            } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         }
         if (src == null || src.isEmpty()) return;
         instantShown = true;
@@ -587,7 +587,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             try (java.io.FileWriter w = new java.io.FileWriter(f, true)) {
                 w.write(msg + "\n");
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     private void showLoading() {
@@ -608,7 +608,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     private View build() {
         FrameLayout root = new FrameLayout(this);
         Theme.applyBackground(root);
-        boolean tv = UiAdaptive.isTV(this);
+        boolean tv = PlatformCapabilities.from(this).tv;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         boolean portrait = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT;
@@ -698,7 +698,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                     miniHero.setVisibility(ed.toString().trim().isEmpty()
                             ? View.VISIBLE : View.GONE);
                 h.removeCallbacks(filterTask);
-                h.postDelayed(filterTask, 220);
+                postDelayed(filterTask, 220);
             }
         });
 
@@ -838,7 +838,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
 
     private void scheduleScrollSnap() {
         h.removeCallbacks(scrollSnap);
-        h.postDelayed(scrollSnap, 220);
+        postDelayed(scrollSnap, 220);
     }
 
     /** Up from chips/sort (above the grid) restores the full Hero. */
@@ -941,7 +941,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             if (act != null && act.type == Source.STREMIO) {
                 stremioPrefix = "movies".equals(mode) ? "stremio://movie/" : "series".equals(mode) ? "stremio://series/" : null;
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         for (Channel c : src) {
             if (xtreamMode && xtBatch != null) {
                 if (!q.isEmpty() && !c.lname.contains(q)) continue;
@@ -1038,7 +1038,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 if (act != null && act.type == Source.STREMIO)
                     stremioPrefix = "movies".equals(mode) ? "stremio://movie/"
                             : "series".equals(mode) ? "stremio://series/" : null;
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
             boolean defaultViewPre = group == null && q.isEmpty() && sort == 0 && xtBatch != null;
             List<Channel> preCached = "movies".equals(mode) ? shownCacheMovies : shownCacheSeries;
             Object preKey = "movies".equals(mode) ? shownCacheKeyMovies : shownCacheKeySeries;
@@ -1159,7 +1159,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                                     }
                                 } else chipFocusPending[0] = false;
                             }
-                            if (next[0] < groups.size()) h.postDelayed(this, 16);
+                            if (next[0] < groups.size()) postDelayed(this, 16);
                             else if (chipScroll != null && chipX >= 0
                                     && !chipFocusPending[0]) {
                                 final int fGen = focusGen;
@@ -1180,7 +1180,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                     // land in the grid so the remote always has a home.
                     if (pendingGridFocus || (!fullHero && (!focusedOnce || getCurrentFocus() == null))) {
                         final int fGen = focusGen;
-                        grid.postDelayed(() -> {
+                        postDelayed(grid, () -> {
                             // Stale if the viewer took control meanwhile
                             // (chip/sort moves cancel pendingGridFocus).
                             if (fGen == focusGen || pendingGridFocus)
@@ -1369,7 +1369,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         if (miniHero == null) return;
         pendingMiniChannel = shown.get(pos);
         h.removeCallbacks(miniSettle);
-        h.postDelayed(miniSettle, 450);
+        postDelayed(miniSettle, 450);
     }
 
     private void applyFilter() { scheduleFilter(false); }

@@ -87,7 +87,7 @@ public class PlayerActivity extends LayaliActivity {
     private final Runnable tickTask = new Runnable() {
         @Override public void run() {
             tick();
-            h.postDelayed(this, 1000);
+            postDelayed(this, 1000);
         }
     };
 
@@ -651,7 +651,7 @@ public class PlayerActivity extends LayaliActivity {
         }
         h.removeCallbacks(hideInfoTask);
         h.removeCallbacks(hideControlsTask);
-        h.postDelayed(hideControlsTask, 5000);
+        postDelayed(hideControlsTask, 5000);
     }
 
     private void hideControls() {
@@ -665,7 +665,7 @@ public class PlayerActivity extends LayaliActivity {
         infoBar.setVisibility(View.VISIBLE);
         syncChromeVisibility();
         h.removeCallbacks(hideInfoTask);
-        h.postDelayed(hideInfoTask, 3500);
+        postDelayed(hideInfoTask, 3500);
     }
 
     private void toggleHud() {
@@ -690,7 +690,7 @@ public class PlayerActivity extends LayaliActivity {
                 enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
                         .setAspectRatio(new android.util.Rational(16, 9))
                         .build());
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { Guard.ignored("player", ignored); }
         }
     }
 
@@ -783,7 +783,7 @@ public class PlayerActivity extends LayaliActivity {
             }
             if (ctl) {
                 h.removeCallbacks(hideControlsTask);
-                h.postDelayed(hideControlsTask, 5000);
+                postDelayed(hideControlsTask, 5000);
             }
         }
         return super.dispatchKeyEvent(e);
@@ -889,7 +889,7 @@ public class PlayerActivity extends LayaliActivity {
                     if (stableSinceMs == 0) {
                         stableSinceMs = SystemClock.elapsedRealtime();
                         h.removeCallbacks(stableResetTask);
-                        h.postDelayed(stableResetTask, 45_000L);
+                        postDelayed(stableResetTask, 45_000L);
                     }
                     // Success health is recorded on first rendered
                     // frame (maybeRecordSuccess), not bare READY:
@@ -940,8 +940,8 @@ public class PlayerActivity extends LayaliActivity {
                                 UiAdaptive.isTV(this)));
                 pv.getSubtitleView().setBottomPaddingFraction(0.20f);
             }
-        } catch (Exception ignored) {}
-        h.postDelayed(tickTask, 1000);
+        } catch (Exception ignored) { Guard.ignored("player", ignored); }
+        postDelayed(tickTask, 1000);
         rearmSleep(); // rebuild path: sleep timer survives recreation
     }
 
@@ -952,7 +952,7 @@ public class PlayerActivity extends LayaliActivity {
         h.removeCallbacks(sleepTask);
         if (sleepDeadlineMs <= 0) return;
         long remain = sleepDeadlineMs - System.currentTimeMillis();
-        h.postDelayed(sleepTask, Math.max(0L, remain));
+        postDelayed(sleepTask, Math.max(0L, remain));
     }
 
     /** Stop the old source before an async resolve/probe or the
@@ -963,7 +963,7 @@ public class PlayerActivity extends LayaliActivity {
         try {
             player.setPlayWhenReady(false);
             player.stop();
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("player", ignored); }
     }
 
     /** Record playback success once: after the first rendered video
@@ -1040,7 +1040,7 @@ public class PlayerActivity extends LayaliActivity {
         String savedScreen = Store.trackChoice(c.key(), 99);
         int sm = Store.settingInt("screenmode", 0);
         if (!savedScreen.isEmpty()) {
-            try { sm = Integer.parseInt(savedScreen); } catch (Exception ignored) {}
+            try { sm = Integer.parseInt(savedScreen); } catch (Exception ignored) { Guard.ignored("player", ignored); }
         }
         applyScreenMode(sm < 0 || sm > 2 ? 0 : sm);
         Store.HistoryEntry hist = Store.historyFor(c.key());
@@ -1299,7 +1299,7 @@ public class PlayerActivity extends LayaliActivity {
                     if (resolved != null && StremioClient.subsForStream(resolved).isEmpty()) {
                         try {
                             osSubs = SubsHub.fetchAll(getApplicationContext(), ch.name, ch.group, preferredSubLangs());
-                        } catch (Exception ignored) {}
+                        } catch (Exception ignored) { Guard.ignored("player", ignored); }
                     }
                 } catch (Exception e) {
                     err = e.getMessage() != null && !e.getMessage().isEmpty()
@@ -1347,7 +1347,7 @@ public class PlayerActivity extends LayaliActivity {
             // not. Past the cap start without subs under the same
             // generation/deadline; endAsyncStart bumps the token so
             // the late probe result cannot restart playback.
-            h.postDelayed(() -> {
+            postDelayed(() -> {
                 if (player == null || gen != playGen
                         || token != asyncToken || !asyncStartPending) return;
                 Guard.log(Level.WARN, "player",
@@ -1362,7 +1362,7 @@ public class PlayerActivity extends LayaliActivity {
                 if (subs.isEmpty()) {
                     try {
                         subs = SubsHub.fetchAll(getApplicationContext(), ch.name, ch.group, preferredSubLangs());
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) { Guard.ignored("player", ignored); }
                 }
                 final java.util.List<SubtitleFetcher.Sub> fsubs = subs;
                 h.post(() -> {
@@ -1572,7 +1572,7 @@ public class PlayerActivity extends LayaliActivity {
         trackPanel.setVisibility(View.VISIBLE);
         // Keep the controls visible behind the panel; hide them on selection instead.
         h.removeCallbacks(hideControlsTask);
-        h.postDelayed(hideControlsTask, 15000);
+        postDelayed(hideControlsTask, 15000);
         if (first != null) first.requestFocus();
     }
 
@@ -1855,7 +1855,7 @@ public class PlayerActivity extends LayaliActivity {
             status.setVisibility(View.VISIBLE);
             spinner.setVisibility(View.VISIBLE);
             h.removeCallbacks(retryTask);
-            h.postDelayed(retryTask, d);
+            postDelayed(retryTask, d);
         } else if (switchToAlternative()) {
             // failed over to another copy of the same content
         } else {
@@ -2077,7 +2077,7 @@ public class PlayerActivity extends LayaliActivity {
                 h.removeCallbacks(sleepTask);
                 sleepDeadlineMs = SleepPolicy.deadlineMs(sleepMin, System.currentTimeMillis());
                 if (sleepDeadlineMs > 0) {
-                    h.postDelayed(sleepTask, sleepMin * 60_000L);
+                    postDelayed(sleepTask, sleepMin * 60_000L);
                     Toast.makeText(PlayerActivity.this,
                             getString(R.string.sleep_set, sleepMin), Toast.LENGTH_SHORT).show();
                 }
@@ -2086,7 +2086,7 @@ public class PlayerActivity extends LayaliActivity {
         });
         playerSettingsPanel.setVisibility(View.VISIBLE);
         h.removeCallbacks(hideControlsTask);
-        h.postDelayed(hideControlsTask, 15000);
+        postDelayed(hideControlsTask, 15000);
         if (playerSettingsList.getChildCount() > 1) playerSettingsList.getChildAt(1).requestFocus();
     }
 
@@ -2171,7 +2171,7 @@ public class PlayerActivity extends LayaliActivity {
         }
         guidePanel.setVisibility(View.VISIBLE);
         h.removeCallbacks(hideControlsTask);
-        h.postDelayed(hideControlsTask, 15000);
+        postDelayed(hideControlsTask, 15000);
         final TextView focusRow = currentRow != null ? currentRow : first;
         if (focusRow != null) {
             focusRow.post(new Runnable() {
@@ -2265,7 +2265,7 @@ public class PlayerActivity extends LayaliActivity {
                 final String altMsg = getString(R.string.player_alt_used, shown);
                 status.setText(altMsg);
                 status.setVisibility(View.VISIBLE);
-                h.postDelayed(() -> {
+                postDelayed(() -> {
                     if (status.getText() != null && altMsg.contentEquals(status.getText())) {
                         status.setVisibility(View.GONE);
                     }
@@ -2377,7 +2377,7 @@ public class PlayerActivity extends LayaliActivity {
             status.setVisibility(View.VISIBLE);
             spinner.setVisibility(View.VISIBLE);
             h.removeCallbacks(retryTask);
-            h.postDelayed(retryTask, 1000);
+            postDelayed(retryTask, 1000);
         } else {
             spinner.setVisibility(View.GONE);
             status.setVisibility(View.GONE);
@@ -2419,7 +2419,7 @@ public class PlayerActivity extends LayaliActivity {
         if (min <= 0) return;
         sleepMin = min;
         sleepDeadlineMs = SleepPolicy.deadlineMs(min, System.currentTimeMillis());
-        h.postDelayed(sleepTask, min * 60_000L);
+        postDelayed(sleepTask, min * 60_000L);
         Guard.log(Level.INFO, "player", "default sleep timer armed " + min + "min");
     }
 
@@ -2497,10 +2497,10 @@ public class PlayerActivity extends LayaliActivity {
 
     private void releaseVolNorm() {
         try { if (dynamics != null) { dynamics.setEnabled(false); dynamics.release(); } }
-        catch (Throwable ignored) {}
+        catch (Throwable ignored) { Guard.ignored("player", ignored); }
         dynamics = null;
         try { if (loudness != null) { loudness.setEnabled(false); loudness.release(); } }
-        catch (Throwable ignored) {}
+        catch (Throwable ignored) { Guard.ignored("player", ignored); }
         loudness = null;
     }
 
@@ -2594,7 +2594,7 @@ public class PlayerActivity extends LayaliActivity {
                 status.setVisibility(View.VISIBLE);
                 spinner.setVisibility(View.VISIBLE);
                 h.removeCallbacks(retryTask);
-                h.postDelayed(retryTask, 15_000L);
+                postDelayed(retryTask, 15_000L);
             } else {
                 showStreamError(getString(R.string.err_limit), detail);
             }
@@ -2609,7 +2609,7 @@ public class PlayerActivity extends LayaliActivity {
             status.setVisibility(View.VISIBLE);
             spinner.setVisibility(View.VISIBLE);
             h.removeCallbacks(retryTask);
-            h.postDelayed(retryTask, d);
+            postDelayed(retryTask, d);
         } else if (d >= 0) {
             // Flap budget exhausted: stop looping, say so honestly.
             if (switchToAlternative()) return;

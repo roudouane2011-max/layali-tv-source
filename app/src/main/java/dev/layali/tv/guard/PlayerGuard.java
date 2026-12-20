@@ -233,7 +233,7 @@ public final class PlayerGuard implements AnalyticsListener {
                 posStuckSince = -1;
                 lastPosMs = -1;
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         long buf = player.getTotalBufferedDuration();
         lastBufferedMs = buf;
         int st = player.getPlaybackState();

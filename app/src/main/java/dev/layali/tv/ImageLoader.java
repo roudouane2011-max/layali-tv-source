@@ -271,7 +271,7 @@ public final class ImageLoader {
                                 () -> decodeFile(diskFile, reqW, reqH, config));
                         return;
                     }
-                    try { diskFile.delete(); } catch (Throwable ignored) {}
+                    try { diskFile.delete(); } catch (Throwable ignored) { Guard.ignored("image", ignored); }
                 }
                 byte[] bytes = download(cleanUrl, downloadCap);
                 // Bounds-validate BEFORE writeDisk: an HTML error page or
@@ -487,10 +487,10 @@ public final class ImageLoader {
                     bitmap = decodeFile(diskFile, reqW, reqH, config);
                     if (bitmap != null) {
                         try { diskFile.setLastModified(System.currentTimeMillis()); }
-                        catch (Throwable ignored) {}
+                        catch (Throwable ignored) { Guard.ignored("image", ignored); }
                         Guard.count("img.disk_hit");
                     } else {
-                        try { diskFile.delete(); } catch (Throwable ignored) {}
+                        try { diskFile.delete(); } catch (Throwable ignored) { Guard.ignored("image", ignored); }
                     }
                 }
                 if (bitmap == null) {
@@ -619,9 +619,9 @@ public final class ImageLoader {
                         out.write(bytes);
                     }
                     if (!renameOver(tmp, dest)) {
-                        try { tmp.delete(); } catch (Throwable ignored) {}
+                        try { tmp.delete(); } catch (Throwable ignored) { Guard.ignored("image", ignored); }
                     }
-                } catch (Throwable ignored) {}
+                } catch (Throwable ignored) { Guard.ignored("image", ignored); }
             }
         });
     }
@@ -672,7 +672,7 @@ public final class ImageLoader {
             File dir = new File(ctx.getApplicationContext().getCacheDir(), "artwork");
             File[] files = dir.listFiles();
             if (files != null) for (File f : files) if (f.isFile() && f.delete()) n++;
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("image", ignored); }
         return n;
     }
 
@@ -717,11 +717,11 @@ public final class ImageLoader {
             try (FileOutputStream out = new FileOutputStream(tmp)) {
                 out.write(bytes);
             } catch (Throwable ignored) {
-                try { tmp.delete(); } catch (Throwable ignored2) {}
+                try { tmp.delete(); } catch (Throwable ignored2) { Guard.ignored("image", ignored2); }
                 return;
             }
             if (!renameOver(tmp, file)) {
-                try { tmp.delete(); } catch (Throwable ignored) {}
+                try { tmp.delete(); } catch (Throwable ignored) { Guard.ignored("image", ignored); }
             }
         } finally {
             ACTIVE_TMP.remove(tmp.getAbsolutePath());
@@ -749,17 +749,17 @@ public final class ImageLoader {
                             f.getName(), f.length(), f.lastModified()));
                 } else if (sweep && f.getName().contains(".tmp")
                         && !ACTIVE_TMP.contains(f.getAbsolutePath())) {
-                    try { f.delete(); } catch (Throwable ignored) {}
+                    try { f.delete(); } catch (Throwable ignored) { Guard.ignored("image", ignored); }
                 }
             }
             List<String> plan = ImageCachePolicy.evictionPlan(entries,
                     ImageCachePolicy.DISK_CAP_BYTES,
                     ImageCachePolicy.DISK_TARGET_BYTES, keepName);
             for (String name : plan) {
-                try { new File(dir, name).delete(); } catch (Throwable ignored) {}
+                try { new File(dir, name).delete(); } catch (Throwable ignored) { Guard.ignored("image", ignored); }
             }
             if (!plan.isEmpty()) Guard.count("img.disk_evict");
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("image", ignored); }
     }
 
     private static Bitmap decodeFile(File file, int reqW, int reqH, Bitmap.Config config) {

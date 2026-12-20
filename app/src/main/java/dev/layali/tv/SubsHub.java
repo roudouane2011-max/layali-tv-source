@@ -23,13 +23,13 @@ public final class SubsHub {
             for (SubtitleFetcher.Sub s : OpenSubsClient.fetchFor(ctx, channelName, group, langs)) {
                 addMissing(out, s);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         if (!hasAll(out, langs)) {
             try {
                 for (SubtitleFetcher.Sub s : SubDlClient.fetchFor(ctx, channelName, group, langs)) {
                     addMissing(out, s);
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         }
         return out;
     }

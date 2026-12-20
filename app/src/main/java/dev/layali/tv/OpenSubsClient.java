@@ -334,7 +334,7 @@ public final class OpenSubsClient {
                             token = login();
                             SubtitleFetcher.Sub sub = downloadOne(dir, keyBase, p, lang, token, deadline);
                             if (sub != null) out.add(sub);
-                        } catch (Exception ignored) {}
+                        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
                     }
                 }
             }

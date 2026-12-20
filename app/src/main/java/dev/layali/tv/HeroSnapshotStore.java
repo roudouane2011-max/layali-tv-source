@@ -91,12 +91,12 @@ public final class HeroSnapshotStore {
                 out.write(json.getBytes(StandardCharsets.UTF_8));
             }
             if (!tmp.renameTo(f)) {
-                try { tmp.delete(); } catch (Throwable ignored) {}
+                try { tmp.delete(); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
                 return;
             }
             // Pin the shown backdrop's bytes outside the evictable cache.
             ImageLoader.pinBackdrop(c, s.items.get(s.index).backdrop, backdropFile(c));
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     /** Splash-time warm: decode the pinned backdrop into memory so the
@@ -111,7 +111,7 @@ public final class HeroSnapshotStore {
                 ImageLoader.warmPinnedBackdrop(c, pinned, url, 1280, 720);
             else
                 ImageLoader.prefetchBackdrop(c, url, 1280, 720);
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     /** Snapshot channels carry NO stream URL: resolve by key before play. */

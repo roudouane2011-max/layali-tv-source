@@ -38,7 +38,7 @@ public class EntryActivity extends LayaliActivity {
         Catalog.get().ensureLoaded(this);
         // Owner-approved splash as-is (2026-12-15): full 3000ms design,
         // catalogue/fast-load freshness work runs behind it.
-        h.postDelayed(new Runnable() {
+        postDelayed(new Runnable() {
             @Override public void run() { route(); }
         }, SplashMotion.DURATION_MS);
     }
@@ -48,7 +48,7 @@ public class EntryActivity extends LayaliActivity {
         // Returning from source setup / sign-in: route again if a source now exists.
         if (routed) {
             routed = false;
-            h.postDelayed(new Runnable() {
+            postDelayed(new Runnable() {
                 @Override public void run() { route(); }
             }, 350);
         }

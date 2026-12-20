@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.guard.Guard;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -79,7 +81,7 @@ public final class MatchClient {
                         .putBoolean("match_top_time", f.hasTime);
             }
             e.apply();
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("match", ignored); }
     }
 
     // ------------------------------------------------ persisted chips
@@ -104,7 +106,7 @@ public final class MatchClient {
                     .putString("match_chips", arr.toString())
                     .putLong("match_chips_at", System.currentTimeMillis())
                     .apply();
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("match", ignored); }
     }
 
     public static List<Channel> cachedChips(MatchPolicy.Fixture f) {
@@ -129,7 +131,7 @@ public final class MatchClient {
                         o.optString("cookie", ""), o.optString("epg", ""),
                         o.optString("src", "")));
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("match", ignored); }
         return out;
     }
 
@@ -138,7 +140,7 @@ public final class MatchClient {
             SharedPreferences sp = Store.sp();
             if (sp != null) sp.edit().remove("match_chips_fixture")
                     .remove("match_chips").remove("match_chips_at").apply();
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("match", ignored); }
     }
 
     // ------------------------------------------------ fetch + cache
@@ -206,7 +208,7 @@ public final class MatchClient {
                 out.add(new MatchPolicy.Fixture(league, t1, t2, kick,
                         time != null && time.length() >= 5));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("match", ignored); }
         return out;
     }
 
@@ -230,7 +232,7 @@ public final class MatchClient {
                 out.add(new MatchPolicy.Fixture(
                         m.optString("league", ""), t1, t2, kick, true));
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("match", ignored); }
         return out;
     }
 
@@ -273,7 +275,7 @@ public final class MatchClient {
                         json = got;
                         try (FileOutputStream o = new FileOutputStream(f)) {
                             o.write(got.getBytes(StandardCharsets.UTF_8));
-                        } catch (Exception ignored) {}
+                        } catch (Exception ignored) { Guard.ignored("match", ignored); }
                     } else if (f.isFile()) {
                         json = readFile(f); // stale beats absent
                     }

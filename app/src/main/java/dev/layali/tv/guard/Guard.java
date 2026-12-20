@@ -107,6 +107,20 @@ public final class Guard {
         LOG.add(System.currentTimeMillis(), level, tag, msg);
     }
 
+    private static final java.util.Set<String> IGNORED_SEEN =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
+    /** v1.97 catch policy: a best-effort failure that used to vanish in
+     *  an empty catch is recorded once per (tag, exception class) per
+     *  process — visible in diagnostics, never a log flood, and the
+     *  caller's behaviour is unchanged. */
+    public static void ignored(String tag, Throwable e) {
+        String key = tag + ":" + (e == null ? "?" : e.getClass().getSimpleName());
+        if (IGNORED_SEEN.add(key))
+            log(Level.WARN, tag, "ignored " + key);
+        count("ignored." + tag);
+    }
+
     public static void count(String key) { LOG.count(key, 1); }
 
     public static void count(String key, int n) { LOG.count(key, n); }
@@ -144,7 +158,7 @@ public final class Guard {
                     try (FileOutputStream o = new FileOutputStream(f, true)) {
                         o.write((line + "\n").getBytes(StandardCharsets.UTF_8));
                     }
-                } catch (Throwable ignored) {}
+                } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
             }
         });
     }
@@ -216,7 +230,7 @@ public final class Guard {
             try {
                 out.put(line.substring(0, eq).trim(),
                         Integer.parseInt(line.substring(eq + 1).trim()));
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException ignored) { /* intentional: best-effort, failure keeps current state */ }
         }
         return out;
     }
@@ -231,7 +245,7 @@ public final class Guard {
                     for (java.util.Map.Entry<String, Integer> e : snap.entrySet())
                         o.write((e.getKey() + "=" + e.getValue() + "\n")
                                 .getBytes(StandardCharsets.UTF_8));
-                } catch (Throwable ignored) {}
+                } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
             }
         });
     }
@@ -453,7 +467,7 @@ public final class Guard {
                         log(Level.WARN, "ui", "focus issue on " + screen
                                 + (f == null ? " (none focused)" : " (focused view not visible)"));
                     }
-                } catch (Throwable ignored) {}
+                } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
             }
         }, 1500);
     }

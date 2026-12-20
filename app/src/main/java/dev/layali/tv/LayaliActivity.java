@@ -83,15 +83,45 @@ public class LayaliActivity extends Activity {
             if (UiAdaptive.isTV(this))
                 getWindow().addFlags(
                         WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         try {
             Store.putAccountPref("sb_device_kind",
                     UiAdaptive.isTV(this) ? "tv" : "phone");
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
+
+    // v1.97 handler registry: every delayed callback an activity posts
+    // through here is tracked and cancelled in onDestroy, so no timer
+    // can fire into a dead screen. Subclasses must use these instead of
+    // h.postDelayed / view.postDelayed.
+    private final java.util.List<Object[]> pendingDelayed =
+            new java.util.ArrayList<>();
+
+    protected final void postDelayed(final Runnable r, long ms) {
+        final Object[] slot = new Object[]{null, r};
+        pendingDelayed.add(slot);
+        h.postDelayed(new Runnable() {
+            @Override public void run() { pendingDelayed.remove(slot); r.run(); }
+        }, ms);
+    }
+
+    protected final void postDelayed(final View v, final Runnable r, long ms) {
+        final Object[] slot = new Object[]{v, r};
+        pendingDelayed.add(slot);
+        v.postDelayed(new Runnable() {
+            @Override public void run() { pendingDelayed.remove(slot); r.run(); }
+        }, ms);
+    }
+
+    protected final int pendingDelayedCount() { return pendingDelayed.size(); }
 
     @Override protected void onDestroy() {
         LIVE.remove(this);
+        for (Object[] slot : pendingDelayed) {
+            if (slot[0] instanceof View)
+                ((View) slot[0]).removeCallbacks((Runnable) slot[1]);
+        }
+        pendingDelayed.clear();
         h.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
@@ -454,7 +484,7 @@ public class LayaliActivity extends Activity {
             if (resumed && (decor.getVisibility() != View.VISIBLE
                     || decor.getAlpha() < 0.99f))
                 resetSurface("key");
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         boolean handled = super.dispatchKeyEvent(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN && !isFinishing())
             postRememberFocus();

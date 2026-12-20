@@ -150,7 +150,7 @@ public final class TmdbClient {
         }
         execute(priority, () -> {
             Meta meta = null;
-            try { meta = lookup(ch, kind, arabic, ck); } catch (Throwable ignored) {}
+            try { meta = lookup(ch, kind, arabic, ck); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
             // meta == null: transient failure (network/429/parse). It is
             // NOT a "no match": never negative-cache it for 7 days, and
             // never pin it in memory — the next bind retries honestly.
@@ -205,7 +205,7 @@ public final class TmdbClient {
                 synchronized (MEM) { MEM.put(ck, disk); }
                 return disk;
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         return Meta.NONE;
     }
 
@@ -371,7 +371,7 @@ public final class TmdbClient {
             o.put("backdrop", m.backdrop); o.put("poster", m.poster);
             o.put("rating", m.rating); o.put("year", m.year);
             Files.write(f.toPath(), o.toString().getBytes(StandardCharsets.UTF_8));
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     /** Drop cached metadata (key changed/cleared in Settings). */

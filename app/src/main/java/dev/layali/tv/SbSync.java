@@ -475,7 +475,7 @@ public final class SbSync {
             try {
                 tombs = SbMerge.unionTombs(tombs, parseLongMap(
                     new JSONObject(r.payload).optJSONObject("prof_tombs")));
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { Guard.ignored("sync", ignored); }
         }
         int[] dropped = new int[1];
         List<SbMerge.Record> merged = SbMerge.filterTombstoned(
@@ -502,7 +502,7 @@ public final class SbSync {
             long tomb = tombs.getOrDefault(r.profileId, 0L);
             if (SbMerge.tombstoneWins(tomb, r.updatedAt)) {
                 try { client.deleteRecord(s, r.profileId); }
-                catch (Exception ignored) {}
+                catch (Exception ignored) { Guard.ignored("sync", ignored); }
             }
         }
 
@@ -686,7 +686,7 @@ public final class SbSync {
             for (Map.Entry<String, Long> e : m.entrySet()) {
                 o.put(e.getKey(), e.getValue());
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("sync", ignored); }
         return o.toString();
     }
 
@@ -724,7 +724,7 @@ public final class SbSync {
                 }
             }
             applySettings(p.optJSONObject("settings"));
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("sync", ignored); }
     }
 
     /** Stable plaintext representation; the entire object is encrypted before upload. */
@@ -807,7 +807,7 @@ public final class SbSync {
                 f.put("at", Store.settingAt(k));
                 o.put(k, f);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("sync", ignored); }
         return o;
     }
 
@@ -883,7 +883,7 @@ public final class SbSync {
                     return false;
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("sync", ignored); }
         return true;
     }
 
@@ -905,7 +905,7 @@ public final class SbSync {
                 d.thisDevice = d.id.equals(deviceId());
                 if (!d.id.isEmpty()) out.add(d);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { Guard.ignored("sync", ignored); }
         return out;
     }
 

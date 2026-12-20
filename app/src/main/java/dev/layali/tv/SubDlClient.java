@@ -81,7 +81,7 @@ public final class SubDlClient {
             JSONObject o = new JSONObject(body);
             String e = o.optString("error", "");
             if (!e.isEmpty() && e.length() <= 80) return " " + e;
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         return "";
     }
 

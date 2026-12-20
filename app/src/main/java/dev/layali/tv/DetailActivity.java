@@ -216,7 +216,7 @@ public class DetailActivity extends LayaliActivity {
         });
         if (UiAdaptive.isTV(this)) {
             // Initial TV focus lands on Watch (not the back pill / dead meta chips).
-            play.postDelayed(new Runnable() {
+            postDelayed(play, new Runnable() {
                 @Override public void run() { play.requestFocus(); }
             }, 250);
         }
@@ -418,7 +418,7 @@ public class DetailActivity extends LayaliActivity {
                 try {
                     double secs = Double.parseDouble(dur);
                     if (secs > 0) dur = formatDuration((long) (secs * 1000));
-                } catch (NumberFormatException ignored) {}
+                } catch (NumberFormatException ignored) { /* intentional: best-effort, failure keeps current state */ }
                 if (meta.length() > 0) meta.append("  \u00B7  ");
                 meta.append(dur);
             }

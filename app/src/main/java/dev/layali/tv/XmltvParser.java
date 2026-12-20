@@ -48,9 +48,9 @@ public final class XmltvParser {
         SAXParserFactory f = SAXParserFactory.newInstance();
         f.setNamespaceAware(false);
         // v1.93: guide URL is panel-supplied; forbid DTD/XXE.
-        try { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); } catch (Exception ignored) {}
-        try { f.setFeature("http://xml.org/sax/features/external-general-entities", false); } catch (Exception ignored) {}
-        try { f.setFeature("http://xml.org/sax/features/external-parameter-entities", false); } catch (Exception ignored) {}
+        try { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
+        try { f.setFeature("http://xml.org/sax/features/external-general-entities", false); } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
+        try { f.setFeature("http://xml.org/sax/features/external-parameter-entities", false); } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         f.setXIncludeAware(false);
         SAXParser p = f.newSAXParser();
         try {
@@ -117,7 +117,7 @@ public final class XmltvParser {
                 SimpleDateFormat df = new SimpleDateFormat(fmt, Locale.US);
                 df.setLenient(false);
                 if (offset != null) {
-                    try { df.setTimeZone(TimeZone.getTimeZone(offset)); } catch (Exception ignored) {}
+                    try { df.setTimeZone(TimeZone.getTimeZone(offset)); } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
                 }
                 Date d = df.parse(local);
                 if (d != null) return d.getTime();

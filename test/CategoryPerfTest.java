@@ -47,6 +47,19 @@ public class CategoryPerfTest {
         check("rank arab", CategoryOrderPolicy.rank("Arabic") == 30);
         check("rank rest", CategoryOrderPolicy.rank("Random XYZ") == 40);
         check("rank null rest", CategoryOrderPolicy.rank(null) == 40);
+        // v1.97 whole-token matching: short keys must not fire inside words
+        check("token bein arabic", CategoryOrderPolicy.rank("بين سبورت") == 10);
+        check("token tabyin not bein", CategoryOrderPolicy.rank("تبين الحق") == 40);
+        check("token bayni not bein", CategoryOrderPolicy.rank("بيني وبينك") == 40);
+        check("token arab exact", CategoryOrderPolicy.rank("عرب") == 30);
+        check("token alarab", CategoryOrderPolicy.rank("العرب") == 30);
+        check("token arabi", CategoryOrderPolicy.rank("قنوات عربي") == 30);
+        check("token taarib not arab", CategoryOrderPolicy.rank("تعريب البرامج") == 40);
+        check("token oman exact", CategoryOrderPolicy.rank("عمان") == 30);
+        check("token long oman not", CategoryOrderPolicy.rank("معماني") == 40);
+        check("token algeria", CategoryOrderPolicy.rank("الجزائر") == 30);
+        check("token sports ar", CategoryOrderPolicy.rank("الرياضة") == 40);
+        check("token beinsports joined", CategoryOrderPolicy.rank("beINSPORTS") == 25);
         check("rank repeat same", CategoryOrderPolicy.rank("beIN Sports")
                 == CategoryOrderPolicy.rank("beIN Sports"));
 

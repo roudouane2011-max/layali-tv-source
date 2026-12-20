@@ -145,7 +145,7 @@ public class SbPairActivity extends LayaliActivity {
         }
         countdownText.setText(getString(R.string.pair_countdown,
             SbPairing.countdownLabel(elapsed)));
-        ui.postDelayed(this::tick, 1000);
+        postDelayed(this::tick, 1000);
     }
 
     private void poll() {
@@ -175,7 +175,7 @@ public class SbPairActivity extends LayaliActivity {
                     return;
                 }
             }
-            ui.postDelayed(this::poll, 2500);
+            postDelayed(this::poll, 2500);
         }).start();
     }
 }

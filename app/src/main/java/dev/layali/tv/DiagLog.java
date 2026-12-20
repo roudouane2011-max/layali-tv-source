@@ -11,6 +11,6 @@ public final class DiagLog {
             try (FileWriter w = new FileWriter(f, true)) {
                 w.write(System.currentTimeMillis() + " " + msg + "\n");
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 }

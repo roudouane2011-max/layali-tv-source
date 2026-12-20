@@ -83,7 +83,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_channels_key_id ON channels(unified_key, id)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_channels_source ON channels(source_name)");
             indexReady = true;
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     public int count() {

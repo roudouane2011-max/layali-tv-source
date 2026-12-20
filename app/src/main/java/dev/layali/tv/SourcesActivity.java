@@ -281,7 +281,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             @Override public void afterTextChanged(Editable ed) {
                 query = ed.toString().trim().toLowerCase(Locale.ROOT);
                 h.removeCallbacks(searchTask);
-                h.postDelayed(searchTask, 200);
+                postDelayed(searchTask, 200);
             }
         });
 
@@ -478,7 +478,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             }
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
                 pendingGrabHolder = vh;
-                h.postDelayed(keyGrabTask, 600);
+                postDelayed(keyGrabTask, 600);
                 return true;
             }
             if (e.getAction() == KeyEvent.ACTION_UP) {
@@ -913,7 +913,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         Store.deleteSource(idx);
         if (undoBar != null) {
             undoBar.setVisibility(View.VISIBLE);
-            h.postDelayed(new Runnable() {
+            postDelayed(new Runnable() {
                 @Override public void run() {
                     undoSnapshot = null;
                     if (undoBar != null) undoBar.setVisibility(View.GONE);

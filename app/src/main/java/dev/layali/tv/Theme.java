@@ -301,7 +301,7 @@ public final class Theme {
         try {
             if (bg != null && bg.getColor() != null)
                 origFill[0] = bg.getColor().getDefaultColor();
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         // No permanent hardware layer: hundreds of cards each holding one
         // thrashes GPU memory on TV boxes (freeze audit 2026-12-15).
         final float[] scale = {1f};

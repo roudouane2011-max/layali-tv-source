@@ -147,7 +147,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                                 ? getString(R.string.match_live_now)
                                 : MatchPolicy.countdownHms(f.kickoffMs - now));
             }
-            h.postDelayed(this, 1000L);
+            postDelayed(this, 1000L);
         }
     };
     private View matchRowScroll;
@@ -203,7 +203,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             catalogDataSig = computeCatalogSig();
             // Prefetch Movies/Series catalogues in background so first open
             // is warm (disk-cache parse off the section-open path).
-            h.postDelayed(() -> {
+            postDelayed(() -> {
                 if (isFinishing()) return;
                 if (XtreamCatalog.hasXtreamSource()) {
                     XtreamCatalog.loadVod(this, null);
@@ -277,7 +277,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (heroCarousel != null) heroCarousel.resumeAuto();
         if (!matchCountdownViews.isEmpty()) {
             h.removeCallbacks(matchCountdownTick);
-            h.postDelayed(matchCountdownTick, 1000L);
+            postDelayed(matchCountdownTick, 1000L);
         }
         if (heroCarousel != null) {
             // Unconditional (council): every resume restores Hero
@@ -314,7 +314,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         }
         // Defer non-critical work past first frame (fast-load): auto-sync and
         // the Guard view-tree audit never compete with first content paint.
-        h.postDelayed(new Runnable() {
+        postDelayed(new Runnable() {
             @Override public void run() {
                 if (isFinishing()) return;
                 maybeAutoSync();
@@ -366,7 +366,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm != null) cm.unregisterNetworkCallback(netCallback);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         netCallback = null;
     }
 
@@ -402,7 +402,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     /** TV rail "search": open the unified search screen (the field is not focusable on TV). */
     public void focusSearchField() {
-        if (UiAdaptive.isTV(this)) {
+        if (PlatformCapabilities.from(this).tv) {
             startActivity(new Intent(this, SearchActivity.class));
             return;
         }
@@ -446,7 +446,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             applyFilter();
             return;
         }
-        if (UiAdaptive.isTV(this) && !liveMode) {
+        if (PlatformCapabilities.from(this).tv && !liveMode) {
             long now = System.currentTimeMillis();
             if (now - lastBackAt > 2000) {
                 lastBackAt = now;
@@ -473,7 +473,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         Theme.applyBackground(root);
         favUndoBar = FavUndoBar.attach(this, root);
 
-        final boolean tv = UiAdaptive.isTV(this);
+        final boolean tv = PlatformCapabilities.from(this).tv;
         final boolean portrait = UiAdaptive.isPortrait(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -593,7 +593,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             @Override public void afterTextChanged(Editable ed) {
                 cancelPendingFocus();
                 h.removeCallbacks(filterTask);
-                h.postDelayed(filterTask, 220);
+                postDelayed(filterTask, 220);
             }
         });
         search.setOnEditorActionListener(new TextView.OnEditorActionListener() {
@@ -1000,7 +1000,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private void postInitialFocus() {
-        if (!UiAdaptive.isTV(this)) return;
+        if (!PlatformCapabilities.from(this).tv) return;
         if (hasReturnState) { restoreReturnState(); return; }
         focusFirstTarget(0);
     }
@@ -1031,10 +1031,10 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 // poster/channel while the Hero pipeline is still proving
                 // backdrops — that scrolls the 100% scene off screen and
                 // the owner sees rows instead of the Hero. Wait for it.
-                if (!liveMode && UiAdaptive.isTV(HomeActivity.this)
+                if (!liveMode && PlatformCapabilities.from(HomeActivity.this).tv
                         && heroCarousel != null && attempt < 40) {
                     grid.scrollToPosition(0);
-                    grid.postDelayed(new Runnable() {
+                    postDelayed(grid, new Runnable() {
                         @Override public void run() {
                             if (gen == focusGen)
                                 focusFirstTarget(attempt + 1, gen);
@@ -1044,7 +1044,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 }
                 if (focusFirstChannel()) return;
                 if (attempt < 1) {
-                    grid.postDelayed(new Runnable() {
+                    postDelayed(grid, new Runnable() {
                         @Override public void run() {
                             if (gen == focusGen)
                                 focusFirstTarget(attempt + 1, gen);
@@ -1061,7 +1061,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
      * put focus back on the hero's primary action.
      */
     private void restoreHeroFocus() {
-        if (!UiAdaptive.isTV(this) || userNavigated || !focusedOnce
+        if (!PlatformCapabilities.from(this).tv || userNavigated || !focusedOnce
                 || hasReturnState) return;
         if (heroCarousel == null || !heroHasContent()) return;
         if (isInside(heroCarousel, getCurrentFocus())) return;
@@ -1202,7 +1202,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     private int activeRow = 0;
     private java.util.List<View> homeRowBoxes() {
         java.util.List<View> rows = new ArrayList<>();
-        if (!UiAdaptive.isTV(this)) return rows;
+        if (!PlatformCapabilities.from(this).tv) return rows;
         if (cwBox != null && (cwBox.getVisibility() == View.VISIBLE
                 || "oneRowHidden".equals(cwBox.getTag()))) rows.add(cwBox);
         if (matchRowBox != null && (matchRowBox.getVisibility() == View.VISIBLE
@@ -1386,7 +1386,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         }
         if (vh == null && attempt == 0) grid.scrollToPosition(target);
         if (attempt >= 10) { pendingGridPos = -1; return; }
-        grid.postDelayed(() -> {
+        postDelayed(grid, () -> {
             if (gen == focusGen && pendingGridPos == target)
                 focusHomeGridPos(target, attempt + 1);
         }, 50);
@@ -1832,7 +1832,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus || heroFocusSettled || userNavigated
                 || hasReturnState) return;
-        if (!UiAdaptive.isTV(this) || liveMode || !heroHasContent() || heroCarousel == null) return;
+        if (!PlatformCapabilities.from(this).tv || liveMode || !heroHasContent() || heroCarousel == null) return;
         if (isInside(heroCarousel, getCurrentFocus())) { heroFocusSettled = true; return; }
         final int gen = focusGen;
         heroCarousel.post(new Runnable() {
@@ -1861,7 +1861,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             if (!loading) {
                 stateBtn.setText(Store.loadSources().isEmpty()
                         ? getString(R.string.set_sources) : getString(R.string.player_retry));
-                if (UiAdaptive.isTV(this)) {
+                if (PlatformCapabilities.from(this).tv) {
                     final int gen = focusGen;
                     stateBtn.post(new Runnable() {
                         @Override public void run() {
@@ -1966,7 +1966,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     }
                 } else chipFocusPending[0] = false;
             }
-            if (end < pending.size()) h.postDelayed(batch[0], 16);
+            if (end < pending.size()) postDelayed(batch[0], 16);
         };
         batch[0].run();
     }
@@ -2038,7 +2038,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     private void refreshSourceHealthRing() {
         // TV: the in-page hub is never attached (top bar owns R) —
         // updating it was invisible work; refresh the real chrome.
-        if (UiAdaptive.isTV(this)) { AppNav.refreshChrome(this); return; }
+        if (PlatformCapabilities.from(this).tv) { AppNav.refreshChrome(this); return; }
         if (accountRingBg != null) accountRingBg.setStroke(dp(2), AppNav.sourceHealthColor());
     }
 
@@ -2196,7 +2196,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 requestPermissions(new String[]{
                         android.Manifest.permission.POST_NOTIFICATIONS}, 61);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     /** Fixtures refresh (bg); slide + upcoming row update on arrival. */
@@ -2211,7 +2211,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 heroCarousel.setVisibility(View.VISIBLE);
                 if (heroSpacer != null) heroSpacer.setVisibility(View.VISIBLE);
                 if (discoveryBox != null) discoveryBox.setPadding(0, 0, 0, 0);
-                if (!focusedOnce && UiAdaptive.isTV(this)) {
+                if (!focusedOnce && PlatformCapabilities.from(this).tv) {
                     focusedOnce = true;
                     postInitialFocus();
                 }
@@ -2295,7 +2295,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             alerts.show(Level.WARN, getString(R.string.match_remind_soon,
                     MatchPolicy.teamName(matchFixture.team1, ar) + " \u00D7 "
                             + MatchPolicy.teamName(matchFixture.team2, ar)));
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     /** Upcoming-matches row under the Hero (model). Card OK watches the
@@ -2437,7 +2437,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     matchRow.getChildCount() - 1))).requestFocus();
         applyOneRow();
         if (!matchCountdownViews.isEmpty())
-            h.postDelayed(matchCountdownTick, 1000L);
+            postDelayed(matchCountdownTick, 1000L);
         if (cwBox == null || cwBox.getVisibility() != View.VISIBLE)
             firstRowContainer = matchRowScroll;
     }
@@ -2599,7 +2599,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             }
             runOnUiThread(() -> {
                 if (isFinishing()) return;
-                boolean tvHero = UiAdaptive.isTV(HomeActivity.this);
+                PlatformCapabilities caps = PlatformCapabilities.from(HomeActivity.this);
+                boolean tvHero = caps.tv;
                 TmdbClient.init(HomeActivity.this);
                 if (TmdbClient.configured() && !candidates.isEmpty()) {
                     if (!snapshotShowing) {
@@ -2680,7 +2681,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     railsSignature = sig;
                     buildRailViews(movies, series, live, favs, because, becauseTitle);
                 }
-                if (!UiAdaptive.isTV(HomeActivity.this)
+                if (!PlatformCapabilities.from(HomeActivity.this).tv
                         && !hero.isEmpty() && !focusedOnce) {
                     // Claim the first focus only once real hero content exists: an empty
                     // carousel has no Play button, and the fallback focus would land in
@@ -2789,7 +2790,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                             heroCarousel.currentIndex());
                 break;
             case HeroSnapshotPolicy.SWAP_COLLAPSE:
-                if (!UiAdaptive.isTV(this)) break; // phone keeps poster Hero
+                if (!PlatformCapabilities.from(this).tv) break; // phone keeps poster Hero
                 snapshotShowing = false;
                 heroItems = new ArrayList<>();
                 heroCarousel.setItems(new ArrayList<>(), heroActions);
@@ -2805,7 +2806,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                             dp(TopBarPolicy.TOPBAR_HEIGHT_DP + 8), 0, 0);
                 break;
             default: // KEEP: snapshot (or honest black) stays
-                if (UiAdaptive.isTV(this) && !snapshotShowing && proven.isEmpty()
+                if (PlatformCapabilities.from(this).tv && !snapshotShowing && proven.isEmpty()
                         && pipelineDone && matchFixture == null) {
                     heroCarousel.setVisibility(View.GONE);
                     if (heroSpacer != null) heroSpacer.setVisibility(View.GONE);
@@ -2906,9 +2907,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 if (isFinishing() || railGen != railBuildGen
                         || nextRail[0] >= rest.size()) return;
                 rest.get(nextRail[0]++).run();
-                if (nextRail[0] < rest.size()) h.postDelayed(railTick[0], 120);
+                if (nextRail[0] < rest.size()) postDelayed(railTick[0], 120);
             };
-            h.postDelayed(railTick[0], 350);
+            postDelayed(railTick[0], 350);
         }
         railsBox.setVisibility(built > 0 ? View.VISIBLE : View.GONE);
         if (!railsBuiltOnce) {
@@ -2941,7 +2942,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                         return;
                     }
                 }
-                if (++tries[0] < 10) h.postDelayed(retry[0], 150);
+                if (++tries[0] < 10) postDelayed(retry[0], 150);
                 else if (pendingRowIdx >= 0) pendingRowIdx = -1;
             };
             retry[0].run();
@@ -2957,7 +2958,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         headLp.topMargin = dp(20);
         TextView t = Theme.text(this, title, 18, Theme.TEXT, true);
         t.setPadding(dp(9), 0, dp(9), 0); // aligns with card art edge (48+9)
-        if (UiAdaptive.isTV(this)) t.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
+        if (PlatformCapabilities.from(this).tv) t.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
         head.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1f));
         TextView all = Theme.text(this, getString(R.string.see_all) + " "
                 + (UiAdaptive.isRtl(this) ? "\u2039" : "\u203A"),
@@ -3017,7 +3018,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             art.setDimmed(false);
             card.addView(plate, new LinearLayout.LayoutParams(MATCH, dp(poster ? 123 : 92)));
             TextView nm = Theme.text(this, TmdbPolicy.cleanTitle(c.name), 12, Theme.TEXT, true);
-            if (UiAdaptive.isTV(this)) nm.setShadowLayer(dp(5), 0, dp(1), 0xCC000000);
+            if (PlatformCapabilities.from(this).tv) nm.setShadowLayer(dp(5), 0, dp(1), 0xCC000000);
             installCardFocus(card, () -> {
                 if (c.kind() == Channel.KIND_LIVE) setRowsOverHero(true);
                 showSelectedDetail(c, null);
@@ -3068,7 +3069,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                             rebuildDiscovery();
                         });
                     }
-                    h.postDelayed(new Runnable() {
+                    postDelayed(new Runnable() {
                         @Override public void run() { rebuildDiscovery(); }
                     }, 350);
                     return true;
@@ -3178,7 +3179,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     && !isFinishing())
                 heroCarousel.showFocused(target, heroActions);
         };
-        h.postDelayed(focusHeroRunnable, 300L);
+        postDelayed(focusHeroRunnable, 300L);
     }
 
     private void refreshContinue() {
@@ -3219,7 +3220,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     ? (View) cwRow.getParent() : cwBox;
             firstRowContainer = cwSv;
         }
-        final boolean tv = UiAdaptive.isTV(this);
+        final boolean tv = PlatformCapabilities.from(this).tv;
         // Poster width; plate height is 1.5x (2:3, PosterPlate default).
         // The plate IS the poster bounds: artwork crop-fills it edge to
         // edge, so every overlay anchored to the plate (play, progress)
@@ -3378,7 +3379,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     /** Sync the top-bar account hub with sign-in state (avatar initial). */
     private void refreshAccountChip() {
-        if (UiAdaptive.isTV(this)) { AppNav.refreshChrome(this); return; }
+        if (PlatformCapabilities.from(this).tv) { AppNav.refreshChrome(this); return; }
         // Owner decision on phone too: circle letter = current
         // PROFILE initial (not the account email) + source ring.
         // AppNav owns both; the old copy here showed the email.
@@ -3526,14 +3527,14 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 // jumping the viewport; only as a last resort align
                 // the focus position itself.
                 if (attempt < 10) {
-                    grid.postDelayed(() -> {
+                    postDelayed(grid, () -> {
                         if (gen == focusGen)
                             restoreReturnFocus(gen, attempt + 1);
                     }, 50);
                 } else {
                     lm.scrollToPositionWithOffset(
                             returnFocusAdapterPos, 0);
-                    grid.postDelayed(() -> {
+                    postDelayed(grid, () -> {
                         if (gen != focusGen) return;
                         RecyclerView.ViewHolder h2 = grid
                                 .findViewHolderForAdapterPosition(
@@ -3560,7 +3561,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     return;
                 }
                 if (attempt < 10) {
-                    grid.postDelayed(() -> {
+                    postDelayed(grid, () -> {
                         if (gen == focusGen)
                             restoreReturnFocus(gen, attempt + 1);
                     }, 50);
@@ -3623,7 +3624,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             plate.addView(art, new FrameLayout.LayoutParams(MATCH, MATCH));
             card.addView(plate, new LinearLayout.LayoutParams(MATCH, dp(92)));
             TextView name = Theme.text(HomeActivity.this, "", 14, Theme.TEXT, true);
-            if (UiAdaptive.isTV(HomeActivity.this))
+            if (PlatformCapabilities.from(HomeActivity.this).tv)
                 name.setShadowLayer(dp(5), 0, dp(1), 0xCC000000);
             installCardFocus(card, () -> setRowsOverHero(true));
             name.setSingleLine(true);

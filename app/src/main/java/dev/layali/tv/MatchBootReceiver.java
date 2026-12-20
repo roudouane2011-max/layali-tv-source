@@ -11,7 +11,7 @@ public final class MatchBootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context ctx, Intent intent) {
         if (intent == null || !(Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction()))) return; // v1.93: update kills alarms
-        try { Store.init(ctx); } catch (Throwable ignored) {}
+        try { Store.init(ctx); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         MatchReminder.rescheduleAll(ctx);
     }
 }

@@ -128,7 +128,7 @@ public class SearchActivity extends LayaliActivity {
             @Override public void onTextChanged(CharSequence s, int a, int b2, int c2) {}
             @Override public void afterTextChanged(Editable ed) {
                 h.removeCallbacks(searchTask);
-                h.postDelayed(searchTask, 250);
+                postDelayed(searchTask, 250);
             }
         });
         search.setOnEditorActionListener((v, actionId, ev) -> {

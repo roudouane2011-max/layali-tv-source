@@ -59,12 +59,12 @@ public final class UiAdaptive {
             UiModeManager um = (UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
             if (um != null && um.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
                 return true;
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         // 2) Leanback-capable devices (most certified TV boxes).
         try {
             if (c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK))
                 return true;
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         // 3) Cheap non-GMS boxes (e.g. IRIS 4K): no touchscreen, landscape, large screen.
         try {
             PackageManager pm = c.getPackageManager();
@@ -73,7 +73,7 @@ public final class UiAdaptive {
             boolean landscape = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE;
             boolean large = cfg.smallestScreenWidthDp >= 600 && cfg.screenWidthDp >= 960;
             if (noTouch && landscape && large) return true;
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         return false;
     }
 
@@ -88,7 +88,7 @@ public final class UiAdaptive {
                 // ≤ ~1.5GB total RAM usually indicates a low-end box
                 if (mi.totalMem < 1600L * 1024 * 1024) return true;
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         // 32-bit process indicator: no 64-bit native support
         try {
             String abi = android.os.Build.CPU_ABI;
@@ -96,7 +96,7 @@ public final class UiAdaptive {
             if (abi.contains("64") || abi2.contains("64") || abi.contains("x86_64")
                     || abi.contains("arm64") || abi2.contains("arm64"))
                 return false; // 64-bit capable
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         return true; // assume low-end if we can't confirm 64-bit
     }
 

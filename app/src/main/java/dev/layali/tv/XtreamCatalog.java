@@ -862,7 +862,7 @@ public final class XtreamCatalog {
                     while (r.hasNext()) {
                         String seasonKey = r.nextName();
                         int season = 0;
-                        try { season = Integer.parseInt(seasonKey.trim()); } catch (Exception ignored) {}
+                        try { season = Integer.parseInt(seasonKey.trim()); } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
                         if (!info.seasons.contains(season)) info.seasons.add(season);
                         r.beginArray();
                         while (r.hasNext()) {

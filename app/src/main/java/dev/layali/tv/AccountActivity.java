@@ -217,7 +217,7 @@ public class AccountActivity extends LayaliActivity {
         try {
             Store.putAccountPref("sb_app_version", getPackageManager()
                     .getPackageInfo(getPackageName(), 0).versionName);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         ScrollView sv = new ScrollView(this);
         Theme.applyBackground(sv);
         sv.setFillViewport(true);
@@ -431,7 +431,7 @@ public class AccountActivity extends LayaliActivity {
         try {
             for (Store.ProfileInfo p : Store.profiles())
                 if (p.kids) return Store.profileHasPin(p.id) ? getString(R.string.acct_on) : getString(R.string.acct_off);
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         return getString(R.string.acct_no_kids);
     }
 
@@ -879,7 +879,7 @@ public class AccountActivity extends LayaliActivity {
                     text = new String(bos.toByteArray(),
                             java.nio.charset.StandardCharsets.UTF_8);
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
             final boolean ok = text != null && SbSync.importBackupJson(text);
             runOnUiThread(() -> {
                 toast(getString(ok ? R.string.acct_import_done

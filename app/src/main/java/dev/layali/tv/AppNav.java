@@ -689,7 +689,7 @@ public final class AppNav {
                 try {
                     pos = Integer.parseInt(slash >= 0
                             ? rest.substring(0, slash) : rest);
-                } catch (NumberFormatException ignored) {}
+                } catch (NumberFormatException ignored) { /* intentional: best-effort, failure keeps current state */ }
             }
             if (rv instanceof RecyclerView && pos >= 0
                     && ((RecyclerView) rv).getAdapter() != null
@@ -1199,7 +1199,7 @@ public final class AppNav {
         // Owner decision: circle letter = first letter of the current
         // PROFILE (not the account email, not a fixed R).
         String profileName = "";
-        try { profileName = Store.currentProfileName(); } catch (Throwable ignored) {}
+        try { profileName = Store.currentProfileName(); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         if (profileName != null && !profileName.trim().isEmpty()) {
             String pn = profileName.trim();
             avatar.setText(pn.substring(0, pn.offsetByCodePoints(0, 1))
@@ -1226,7 +1226,7 @@ public final class AppNav {
                 Store.SourceStatus ss = Store.sourceStatus(Catalog.sourceKey(s));
                 states.add(ss == null ? -1 : ss.state);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         int[] arr = new int[states.size()];
         for (int i = 0; i < arr.length; i++) arr[i] = states.get(i);
         switch (HomePolicy.sourceRingState(arr)) {

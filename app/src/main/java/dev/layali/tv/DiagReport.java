@@ -57,7 +57,7 @@ public final class DiagReport {
                     || !Catalog.get().isCatalogueComplete())
                 c.put("app.catalogPartial", 1);
             MatchPolicy.Fixture top = null;
-            try { top = MatchClient.cachedTop(null); } catch (Throwable ignored) {}
+            try { top = MatchClient.cachedTop(null); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
             int chips = top == null ? 0 : MatchClient.cachedChips(top).size();
             c.put("app.matchChips", chips);
             if (top != null && chips == 0) c.put("app.matchNoChannel", 1);
@@ -68,7 +68,7 @@ public final class DiagReport {
             }
             if (fail > 0 || stalls > 0)
                 c.put("app.streamHealthPartial", 1);
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         return c;
     }
 
@@ -120,7 +120,7 @@ public final class DiagReport {
     }
 
     private static void liveChecks(Context ctx, StringBuilder sb) {
-        try { Store.init(ctx); } catch (Throwable ignored) {}
+        try { Store.init(ctx); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         // Display / UI-UX layout environment
         try {
             DisplayMetrics dm = ctx.getResources().getDisplayMetrics();

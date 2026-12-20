@@ -90,7 +90,7 @@ public final class MatchReminder {
             // Inexact window: no SCHEDULE_EXACT_ALARM permission needed.
             am.setWindow(AlarmManager.RTC_WAKEUP, at, 5 * 60_000L,
                     pending(ctx, f, channelKey, channelName));
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     private static void cancelAlarm(Context ctx, MatchPolicy.Fixture f) {
@@ -98,7 +98,7 @@ public final class MatchReminder {
             AlarmManager am = (AlarmManager)
                     ctx.getSystemService(Context.ALARM_SERVICE);
             if (am != null) am.cancel(pending(ctx, f, "", ""));
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     /** Reschedule all persisted future reminders (boot / app start);
@@ -127,7 +127,7 @@ public final class MatchReminder {
                         p[4], p[5]);
             }
             if (dirty) ed.apply();
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     /** Fire: notification + clear the persisted reminder. */
@@ -174,6 +174,6 @@ public final class MatchReminder {
                         new MatchPolicy.Fixture(league, t1, t2, kick, true);
                 sp.edit().remove(PREFIX + f.id()).apply();
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 }

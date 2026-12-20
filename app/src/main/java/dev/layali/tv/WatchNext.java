@@ -58,7 +58,7 @@ public final class WatchNext {
                     try {
                         ctx.getContentResolver().delete(
                                 ContentUris.withAppendedId(uri, oldId), null, null);
-                    } catch (Throwable ignored) {}
+                    } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
                 }
                 Uri created = ctx.getContentResolver().insert(uri, v);
                 long id = created == null ? -1 : ContentUris.parseId(created);
@@ -80,7 +80,7 @@ public final class WatchNext {
                         TvContract.WatchNextPrograms.CONTENT_URI, id), null, null);
             }
             Store.sp().edit().remove(PREF_ID).remove(PREF_KEY).apply();
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
 
     /** True when the provider answers (diagnostics/screenshot honesty). */

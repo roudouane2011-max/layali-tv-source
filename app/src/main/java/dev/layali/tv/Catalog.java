@@ -152,7 +152,7 @@ public final class Catalog {
         try {
             Store.SourceStatus ss = Store.sourceStatus(sourceKey(s));
             if (ss != null) return ss.lastOk;
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         return 0;
     }
 
@@ -479,7 +479,7 @@ public final class Catalog {
             }
             if (!forceDownload && hasSnapshot) {
                 Store.SourceStatus ss = null;
-                try { ss = Store.sourceStatus(sourceKey(s)); } catch (Throwable ignored) {}
+                try { ss = Store.sourceStatus(sourceKey(s)); } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
                 if (ss != null && !LazyPolicy.attemptAtColdOpen(ss.state, ss.lastFail,
                         System.currentTimeMillis(), true)) {
                     deferredDead.add(s);
@@ -519,7 +519,7 @@ public final class Catalog {
                 tail.sort((a, b) -> Long.compare(cacheSizeOf(a), cacheSizeOf(b)));
                 for (int i = 1; i < sources.size(); i++) sources.set(i, tail.get(i - 1));
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         final long now = System.currentTimeMillis();
         final Map<String, int[]> stats = Collections.synchronizedMap(new HashMap<>(sourceStats));
         final java.util.concurrent.atomic.AtomicInteger ok = new java.util.concurrent.atomic.AtomicInteger(0);
@@ -848,12 +848,12 @@ public final class Catalog {
         String[] v = pendingValidatorsTl.get();
         if (v != null) {
             try { Store.recordSourceValidators(key, v[0], v[1]); }
-            catch (Throwable ignored) {}
+            catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         }
         String fp = pendingFingerprintTl.get();
         if (fp != null) {
             try { Store.recordSourceFingerprint(key, fp); }
-            catch (Throwable ignored) {}
+            catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         }
         clearPendingValidators();
     }
@@ -878,7 +878,7 @@ public final class Catalog {
         if (!dst.exists()) {
             File legacy = cacheFile(appCtx);
             if (legacy.exists()) {
-                try { legacy.renameTo(dst); } catch (Exception ignored) {}
+                try { legacy.renameTo(dst); } catch (Exception ignored) { Guard.ignored("catalog", ignored); }
             }
         }
         String key = sourceKey(s);
@@ -1128,7 +1128,7 @@ public final class Catalog {
                     new android.app.ActivityManager.MemoryInfo();
             if (am != null) { am.getMemoryInfo(mi); ramMb = mi.totalMem / (1024 * 1024); }
             low = appCtx != null && UiAdaptive.isLowEnd(appCtx);
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         return TrustPolicy.residentCap(low, ramMb);
     }
 
@@ -1245,7 +1245,7 @@ public final class Catalog {
             for (Source s : Store.loadSources()) {
                 if (s.allowAdult) out.add(sourceLabel(s));
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         return out;
     }
 
@@ -1292,7 +1292,7 @@ public final class Catalog {
         Map<String, Source> byLabel = new HashMap<>();
         try {
             for (Source s : Store.loadSources()) byLabel.put(sourceLabel(s), s);
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         if (byLabel.isEmpty()) return list;
         List<Channel> kept = new ArrayList<>(list.size());
         for (Channel c : list) {
@@ -1368,7 +1368,7 @@ public final class Catalog {
                 else if (st == 3) out[3]++;
                 else out[4]++;
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         return out;
     }
 
@@ -1383,7 +1383,7 @@ public final class Catalog {
                     out.put(sourceLabel(s), Boolean.TRUE);
                 }
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         return out;
     }
 
@@ -1413,7 +1413,7 @@ public final class Catalog {
         try {
             for (Source src : Store.loadSources())
                 if (src.enabled) out.add(sourceLabel(src));
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         if (Store.freeCatalogOn()) {
             out.add(FreeCatalog.TV_LABEL);
             out.add(FreeCatalog.NATURE_LABEL);
@@ -1438,7 +1438,7 @@ public final class Catalog {
         try {
             for (Source src : Store.loadSources())
                 if (src.enabled) byLabel.put(sourceLabel(src), src);
-        } catch (Throwable ignored) {}
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         // AUDIT P0-2: orphan gate (deleted/disabled/renamed sources).
         // Derived from byLabel (already enabled-only) to avoid a second
         // decrypt of the sources blob on the publish path.
