@@ -147,8 +147,8 @@ public class TopBarTest {
         check("hero no circular arrows, dots+remote kept", !carousel.contains("pagerArrow")
                 && !carousel.contains("arrowBg") && carousel.contains("buildDots")
                 && carousel.contains("dispatchKeyEvent"));
-        check("version 1.98/99", read("app/src/main/AndroidManifest.xml").contains("1.98")
-                && read("app/src/main/AndroidManifest.xml").contains("versionCode=\"99\""));
+        check("version 1.99/100", read("app/src/main/AndroidManifest.xml").contains("1.99")
+                && read("app/src/main/AndroidManifest.xml").contains("versionCode=\"100\""));
         System.out.println("TopBarTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

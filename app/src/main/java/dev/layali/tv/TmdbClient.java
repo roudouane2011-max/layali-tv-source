@@ -46,11 +46,15 @@ public final class TmdbClient {
     private TmdbClient() {}
 
     public static final class Meta {
-        public final String title, overview, backdrop, poster, rating, year;
+        public final String title, overview, backdrop, poster, rating, year, genres;
         public final boolean found;
         Meta(String t, String o, String b, String p, String r, String y, boolean f) {
+            this(t, o, b, p, r, y, "", f);
+        }
+        Meta(String t, String o, String b, String p, String r, String y,
+             String g, boolean f) {
             title = t; overview = o; backdrop = b; poster = p;
-            rating = r; year = y; found = f;
+            rating = r; year = y; genres = g == null ? "" : g; found = f;
         }
         static final Meta NONE = new Meta("", "", "", "", "", "", false);
     }
@@ -255,13 +259,24 @@ public final class TmdbClient {
                             TmdbPolicy.backdropUrl(r.optString("backdrop_path")),
                             TmdbPolicy.posterUrl(r.optString("poster_path")),
                             TmdbPolicy.ratingText(r.optDouble("vote_average", 0)),
-                            candYear, true);
+                            candYear,
+                            TmdbPolicy.genreNames(genreIds(r),
+                                    series, arabic),
+                            true);
                 }
             }
         }
         if (!TmdbPolicy.accept(bestScore)) best = Meta.NONE;
         writeDisk(ck, best);
         return best;
+    }
+
+    private static int[] genreIds(JSONObject r) {
+        JSONArray a = r == null ? null : r.optJSONArray("genre_ids");
+        if (a == null) return new int[0];
+        int[] out = new int[a.length()];
+        for (int i = 0; i < a.length(); i++) out[i] = a.optInt(i, -1);
+        return out;
     }
 
     private static JSONObject getJson(String url, boolean ownKey) throws Exception {
@@ -356,7 +371,8 @@ public final class TmdbClient {
             return new Meta(o.optString("title"), o.optString("overview"),
                     TmdbPolicy.cleanImageUrl(o.optString("backdrop")),
                     TmdbPolicy.cleanImageUrl(o.optString("poster")),
-                    o.optString("rating"), o.optString("year"), true);
+                    o.optString("rating"), o.optString("year"),
+                    o.optString("genres"), true);
         } catch (Exception e) { return null; }
     }
 
@@ -370,6 +386,7 @@ public final class TmdbClient {
             o.put("title", m.title); o.put("overview", m.overview);
             o.put("backdrop", m.backdrop); o.put("poster", m.poster);
             o.put("rating", m.rating); o.put("year", m.year);
+            o.put("genres", m.genres);
             Files.write(f.toPath(), o.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
     }

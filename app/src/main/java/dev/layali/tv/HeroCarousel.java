@@ -134,10 +134,15 @@ public final class HeroCarousel extends FrameLayout {
     private String pinnedKey = "";
     private String signature = "\u0000";
     private Channel focusOverride; // focus-aware Hero (owner 2026-12-17)
+    private String focusExtra = ""; // CW remaining/progress in meta
     public boolean hasFocusOverride(){return focusOverride!=null;}
     public void showFocused(Channel c, ActionListener l) {
+        showFocused(c, l, "");
+    }
+    public void showFocused(Channel c, ActionListener l, String extra) {
         if (c == null) return;
         actions = l;
+        focusExtra = extra == null ? "" : extra;
         // Same title, fresher object (snapshot -> resolved): adopt it
         // and rebind, so Watch/details listeners never capture the
         // stale snapshot channel with no stream URL.
@@ -189,7 +194,7 @@ public final class HeroCarousel extends FrameLayout {
         render(c, ov != null ? ov
                 : TmdbClient.cached(c, UiAdaptive.isRtl(getContext())));
     }
-    public void clearFocused(){ if(focusOverride==null)return; focusOverride=null; hero.setFocusMode(false); hero.setRowsOverZone(false); if(slideCount()>0) show(matchFixture!=null?0:Math.min(index,slideCount()-1),false); }
+    public void clearFocused(){ if(focusOverride==null)return; focusOverride=null; focusExtra=""; hero.setFocusMode(false); hero.setRowsOverZone(false); if(slideCount()>0) show(matchFixture!=null?0:Math.min(index,slideCount()-1),false); }
 
 
     private final Runnable tick = new Runnable() {
@@ -618,6 +623,15 @@ public final class HeroCarousel extends FrameLayout {
             if (metaLine.length() > 0) metaLine.append("  \u00B7  ");
             metaLine.append(quality);
         }
+        if (meta.found && !meta.genres.isEmpty()) {
+            if (metaLine.length() > 0) metaLine.append("  \u00B7  ");
+            metaLine.append(meta.genres);
+        }
+        if (focusOverride != null && c.key().equals(focusOverride.key())
+                && !focusExtra.isEmpty()) {
+            if (metaLine.length() > 0) metaLine.append("  \u00B7  ");
+            metaLine.append(focusExtra);
+        }
         String group = CategoryLabels.display(getContext(),
                 HeroPolicy.cleanGroup(c.group, year));
         if (!group.isEmpty() && !group.equalsIgnoreCase(cleanTitle(c.name))) {
@@ -630,7 +644,16 @@ public final class HeroCarousel extends FrameLayout {
         // TV: scene ONLY from a real TMDB backdrop. A provider poster/logo
         // enlarged is the washed fake scene the owner rejected — while
         // enrichment is in flight the honest purple gradient stands.
-        String backdrop = realBackdrop ? meta.backdrop : (tv ? "" : c.logo);
+        // Focused Continue card (owner field defect 2026-12-20): the
+        // top must never vanish to black. No proven backdrop = the
+        // poster itself becomes the dimmed scene under the shade.
+        boolean focusPosterScene = !realBackdrop && focusOverride != null
+                && c.key().equals(focusOverride.key());
+        String backdrop = realBackdrop ? meta.backdrop
+                : focusPosterScene
+                        ? (meta.found && !meta.poster.isEmpty()
+                                ? meta.poster : c.logo)
+                        : (tv ? "" : c.logo);
         // Snapshot first frame: pinned local bytes beat any network path.
         if (realBackdrop && c.key().equals(pinnedKey)
                 && !pinnedBackdropPath.isEmpty())
@@ -639,7 +662,7 @@ public final class HeroCarousel extends FrameLayout {
         hero.bindRich(getContext().getString(R.string.hero_featured_tonight),
                 heading, metaLine.toString(),
                 meta.found ? HeroPolicy.truncateWords(meta.overview, 110) : "",
-                backdrop, poster, realBackdrop, Store.isFav(c),
+                backdrop, poster, realBackdrop || focusPosterScene, Store.isFav(c),
                 v -> { if (actions != null) actions.onPlay(c); },
                 v -> {
                     boolean added = Store.toggleFav(c);

@@ -24,6 +24,11 @@ public final class HomeRowsSnapshot {
         } catch (Exception ignored) { /* snapshot is best-effort */ }
     }
 
+    /** v1.99: deleted Home rails must never repaint from old cache. */
+    public static void clear(Context c) {
+        try { file(c).delete(); } catch (Exception ignored) { }
+    }
+
     public static List<List<Channel>> load(Context c) {
         try {
             File f = file(c);

@@ -133,6 +133,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     private volatile int matchGen;
     private List<MatchPolicy.Fixture> upcomingFixtures = new ArrayList<>();
     private LinearLayout matchRowBox, matchRow;
+    private LinearLayout newsBox, newsRow;
+    private boolean newsLoaded;
     private final List<TextView> matchCountdownViews = new ArrayList<>();
     private final List<MatchPolicy.Fixture> matchCountdownFixtures =
             new ArrayList<>();
@@ -196,6 +198,17 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 MatchReminder.rescheduleAll(this);
                 refreshMatch();
             }, 1500);
+            // News row: cache paints first, fetch deferred past first
+            // frame (owner 2026-12-20). Setting off = row never builds.
+            if (Store.settingInt("newsrow", 0) == 0) {
+                buildNewsRow(NewsClient.cached(this));
+                postDelayed(() -> {
+                    if (isFinishing()) return;
+                    NewsClient.fetch(this, items -> {
+                        if (!isFinishing()) buildNewsRow(items);
+                    });
+                }, 2500);
+            }
         }
         final long createAt = System.nanoTime();
         getWindow().getDecorView().post(() -> Guard.log(Level.INFO, "startup",
@@ -738,24 +751,43 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         matchRowBox.addView(matchSv, mslp);
         discoveryBox.addView(matchRowBox, new LinearLayout.LayoutParams(MATCH, WRAP));
 
-        // ---- content rails: movies, series, live, favourites
+        // ---- important news row (owner 2026-12-20): general Arabic
+        // news, Algerian + world. Home is Hero -> Continue -> Matches
+        // -> News; channels/movies/series rows left Home for good.
+        newsBox = new LinearLayout(this);
+        newsBox.setOrientation(LinearLayout.VERTICAL);
+        newsBox.setGravity(Gravity.START);
+        newsBox.setPadding(dp(tv ? 48 : 14), 0, dp(tv ? 48 : 14), 0);
+        if (fixedHero) newsBox.setBackground(null);
+        newsBox.setVisibility(View.GONE);
+        TextView newsTitle = Theme.text(this, getString(R.string.home_news),
+                18, Theme.TEXT, true);
+        newsTitle.setPaddingRelative(dp(7), dp(6), dp(28), dp(2));
+        if (tv) newsTitle.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
+        LinearLayout.LayoutParams ntlp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        ntlp.topMargin = dp(16);
+        newsBox.addView(newsTitle, ntlp);
+        HorizontalScrollView newsSv = new HorizontalScrollView(this);
+        newsSv.setHorizontalScrollBarEnabled(false);
+        Theme.clipToBounds(newsSv);
+        newsSv.setPadding(0, dp(12), 0, dp(6));
+        newsRow = new LinearLayout(this);
+        newsRow.setOrientation(LinearLayout.HORIZONTAL);
+        newsRow.setClipChildren(false); newsRow.setTag("posterRow");
+        newsSv.addView(newsRow);
+        newsBox.addView(newsSv, new LinearLayout.LayoutParams(MATCH, WRAP));
+        discoveryBox.addView(newsBox, new LinearLayout.LayoutParams(MATCH, WRAP));
+
+        // ---- content rails removed from Home (owner 2026-12-20);
+        // railsBox stays empty/gone, sections keep their own pages.
         railsBox = new LinearLayout(this);
         railsBox.setOrientation(LinearLayout.VERTICAL);
         if (tv) railsBox.setPadding(dp(48), 0, dp(48), 0);
         if (fixedHero) railsBox.setBackground(null);
         railsBox.setVisibility(View.GONE);
         discoveryBox.addView(railsBox, new LinearLayout.LayoutParams(MATCH, WRAP));
-        // Cold-start rows snapshot: last session's rails on the first
-        // frame while the catalogue loads behind them (v1.98).
-        if (!liveMode && Catalog.get().all().isEmpty()) {
-            java.util.List<java.util.List<Channel>> snapRails =
-                    HomeRowsSnapshot.load(this);
-            if (!snapRails.get(0).isEmpty() || !snapRails.get(1).isEmpty()
-                    || !snapRails.get(2).isEmpty())
-                buildRailViews(snapRails.get(0), snapRails.get(1),
-                        snapRails.get(2), new ArrayList<>(),
-                        new ArrayList<>(), "");
-        }
+        // v1.99: old rails snapshot must never repaint deleted rows.
+        HomeRowsSnapshot.clear(this);
         headerBox.addView(discoveryBox, new LinearLayout.LayoutParams(MATCH, WRAP));
         if (tv && freshRow != null) {
             if (fixedHero) freshRow.setBackground(null);
@@ -809,7 +841,11 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                         headerTop = child.getTop();
                 }
                 int heroH = HeroCarousel.preferredHeight(HomeActivity.this, tv);
-                boolean over = headerTop < -dp(8); // fade before rows reach Hero foreground
+                // Focused-card Hero stays visible above its row: the
+                // sceneOnly fade is what made the top vanish on CW
+                // focus (owner field defect 2026-12-20).
+                boolean over = headerTop < -dp(8)
+                        && !heroCarousel.hasFocusOverride();
                 if (over != sceneOnly) {
                     sceneOnly = over;
                     if (!over) clearFocusHero();
@@ -1233,11 +1269,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 || "oneRowHidden".equals(cwBox.getTag()))) rows.add(cwBox);
         if (matchRowBox != null && (matchRowBox.getVisibility() == View.VISIBLE
                 || "oneRowHidden".equals(matchRowBox.getTag()))) rows.add(matchRowBox);
-        if (railsBox != null) for (int i = 0; i < railsBox.getChildCount(); i++) {
-            View c = railsBox.getChildAt(i);
-            if ("homeRow".equals(c.getTag())
-                    || "oneRowHidden".equals(c.getTag())) rows.add(c);
-        }
+        if (newsBox != null && (newsBox.getVisibility() == View.VISIBLE
+                || "oneRowHidden".equals(newsBox.getTag()))) rows.add(newsBox);
         while (rows.size() > 6) rows.remove(rows.size() - 1);
         return rows;
     }
@@ -1497,6 +1530,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
      *  so a row can never sit on the match title/chips/buttons. */
     private void setRowsOverHero(boolean over) {
         if (!fixedHero || heroCarousel == null) return;
+        if (over && heroCarousel.hasFocusOverride()) over = false;
         if (sceneOnly == over && over) { heroCarousel.setSceneOnly(true); return; }
         sceneOnly = over;
         heroCarousel.setSceneOnly(over);
@@ -1778,6 +1812,10 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     private boolean switchRowAction(int dir, View focused) {
         if (switchRow(dir)) return true;
+        // Home ends at the news row: Down at the last row is consumed,
+        // never a fall into chips/grid (deleted from Home, v1.99).
+        if (dir > 0 && !liveMode
+                && search.getText().toString().trim().isEmpty()) return true;
         // Up from the first row returns to the fixed Hero (owner bug:
         // rows never gave the Hero back).
         if (dir < 0 && focused != null && headerBox != null
@@ -2093,10 +2131,17 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             h.post(() -> {
                 if (gen != homeFilterGen || isFinishing()) return;
                 disconnectedLabels = disc;
-                shown = out;
+                // Home composition (owner 2026-12-20): no channel grid
+                // under the rows; only an explicit search lists results.
+                boolean homeIdle = !live && q.isEmpty();
+                shown = homeIdle ? new ArrayList<>() : out;
                 notifyGridPreservingFocus();
-                countText.setText(getString(R.string.count_channels, out.size()));
-                if (!out.isEmpty()) {
+                countText.setText(getString(R.string.count_channels, shown.size()));
+                countText.setVisibility(homeIdle ? View.GONE : View.VISIBLE);
+                if (chipRow != null && chipRow.getParent() instanceof View)
+                    ((View) chipRow.getParent()).setVisibility(
+                            homeIdle ? View.GONE : View.VISIBLE);
+                if (!shown.isEmpty() || homeIdle) {
                     stateBox.setVisibility(View.GONE);
                 } else if (Catalog.get().state() == Catalog.State.READY) {
                     showState(getString(R.string.state_no_results), false);
@@ -2686,7 +2731,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 // Quiet prefetch of upcoming rail artwork (low priority;
                 // visible loads always jump ahead in ImageLoader).
                 int warmed = 0;
-                for (List<Channel> rail : new List[]{movies, live, series}) {
+                for (List<Channel> rail : new List[]{movies, series}) {
                     for (Channel c : rail) {
                         if (warmed >= 18) break;
                         if (c.logo != null && !c.logo.isEmpty()) {
@@ -2705,8 +2750,11 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 boolean railsChanged = !sig.equals(railsSignature);
                 if (railsChanged) {
                     railsSignature = sig;
-                    buildRailViews(movies, series, live, favs, because, becauseTitle);
-                    HomeRowsSnapshot.save(HomeActivity.this, movies, series, live);
+                    // v1.99: rails left Home; discovery only feeds Hero.
+                    if (railsBox != null) {
+                        railsBox.removeAllViews();
+                        railsBox.setVisibility(View.GONE);
+                    }
                 }
                 if (!UiAdaptive.capabilities(HomeActivity.this).tv
                         && !hero.isEmpty() && !focusedOnce) {
@@ -2850,270 +2898,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         out.add(c);
     }
 
-    private void buildRailViews(List<Channel> movies, List<Channel> series,
-                                List<Channel> live, List<Channel> favs,
-                                List<Channel> because, String becauseTitle) {
-        // Skip rebuild when nothing changed: compute a cheap signature of the content.
-        StringBuilder sig = new StringBuilder();
-        sig.append(because == null ? 0 : because.size()).append('|');
-        sig.append(movies.size()).append('|').append(series.size()).append('|');
-        sig.append(live.size()).append('|').append(favs.size()).append('|');
-        sig.append(becauseTitle == null ? "" : becauseTitle);
-        sig.append('|').append(movies.isEmpty() ? "" : movies.get(0).key());
-        sig.append('|').append(series.isEmpty() ? "" : series.get(0).key());
-        sig.append('|').append(live.isEmpty() ? "" : live.get(0).key());
-        sig.append('|').append(favs.isEmpty() ? "" : favs.get(0).key());
-        sig.append('|').append(because == null || because.isEmpty()
-                ? "" : because.get(0).key());
-        String newSig = sig.toString();
-        if (newSig.equals(lastRailSig)) return;
-        lastRailSig = newSig;
-        // Capture focused rail position: removeAllViews destroys the
-        // card, focus must return to the same row + card index (or
-        // the pending/return row), never fallback/scroll-to-top.
-        View focusedBefore = getCurrentFocus();
-        int focusRailIdx = -1;
-        int focusCardIdx = focusedRowCardIdx(focusedBefore);
-        if (focusedBefore != null && isInside(railsBox, focusedBefore)) {
-            java.util.List<View> before = homeRowBoxes();
-            int rowIdx = focusedRowIdx(before, focusedBefore);
-            // Rail index = row index minus cw/match rows before rails.
-            int offset = 0;
-            if (cwBox != null && before.contains(cwBox)) offset++;
-            if (matchRowBox != null && before.contains(matchRowBox)) offset++;
-            if (rowIdx >= offset) focusRailIdx = rowIdx - offset;
-        }
-        final int restoreRailIdx = focusRailIdx;
-        final int restoreCardIdx = focusCardIdx;
-        final int railGen = ++railBuildGen;
-        railsBox.removeAllViews();
-        if ((cwBox == null || cwBox.getVisibility() != View.VISIBLE)
-                && (matchRowBox == null
-                        || matchRowBox.getVisibility() != View.VISIBLE))
-            firstRowContainer = null; // reset; first built rail claims it
-        final java.util.List<Runnable> railBuilders = new ArrayList<>();
-        int built = 0;
-        if (because != null && because.size() >= 4) {
-            String shortTitle = TmdbPolicy.cleanTitle(
-                    becauseTitle == null ? "" : becauseTitle);
-            if (shortTitle.length() > 28) shortTitle = shortTitle.substring(0, 28) + "\u2026";
-            final String railTitle = shortTitle;
-            final String tab = because.get(0).kind() == Channel.KIND_MOVIE ? AppNav.TAB_MOVIES
-                    : because.get(0).kind() == Channel.KIND_SERIES ? AppNav.TAB_SERIES : AppNav.TAB_LIVE;
-            railBuilders.add(() -> addContentRail(getString(R.string.because_you_watched, railTitle), because, tab, true));
-            built++;
-        }
-        if (movies.size() >= 4) {
-            railBuilders.add(() -> addContentRail(getString(R.string.mode_movies), movies, AppNav.TAB_MOVIES, true));
-            built++;
-        }
-        if (series.size() >= 4) {
-            railBuilders.add(() -> addContentRail(getString(R.string.mode_series), series, AppNav.TAB_SERIES, true));
-            built++;
-        }
-        if (live.size() >= 4) {
-            railBuilders.add(() -> addContentRail(getString(R.string.home_channels), live, AppNav.TAB_LIVE, false));
-            built++;
-        }
-        if (!favs.isEmpty()) {
-            railBuilders.add(() -> addContentRail(getString(R.string.mode_fav), favs, "fav", true));
-            built++;
-        }
-        // Visible rows first: build the first two rails immediately, append
-        // the rest just after first paint so cold open stays light.
-        int immediate = Math.min(2, railBuilders.size());
-        for (int i = 0; i < immediate; i++) railBuilders.get(i).run();
-        if (railBuilders.size() > immediate) {
-            final java.util.List<Runnable> rest =
-                    new ArrayList<>(railBuilders.subList(immediate, railBuilders.size()));
-            // Freeze fix: one rail per tick, never all remaining rails
-            // (3 rows x 12 cards) in a single main-thread pass.
-            final int[] nextRail = {0};
-            Runnable[] railTick = new Runnable[1];
-            railTick[0] = () -> {
-                if (isFinishing() || railGen != railBuildGen
-                        || nextRail[0] >= rest.size()) return;
-                rest.get(nextRail[0]++).run();
-                if (nextRail[0] < rest.size()) postDelayed(railTick[0], 120);
-            };
-            postDelayed(railTick[0], 350);
-        }
-        railsBox.setVisibility(built > 0 ? View.VISIBLE : View.GONE);
-        if (!railsBuiltOnce) {
-            railsBuiltOnce = true;
-            if (grid != null && !hasReturnState && !userNavigated)
-                grid.scrollToPosition(0);
-        }
-        if (restoreRailIdx >= 0 && getCurrentFocus() == null) {
-            // Remaining rails append asynchronously; retry (guarded)
-            // until the captured rail exists, then land on its card.
-            final int gen = focusGen;
-            Runnable[] retry = new Runnable[1];
-            int[] tries = {0};
-            retry[0] = () -> {
-                if (gen != focusGen || isFinishing()
-                        || getCurrentFocus() != null) return;
-                if (restoreRailIdx < railsBox.getChildCount()) {
-                    View rail = railsBox.getChildAt(restoreRailIdx);
-                    java.util.List<View> rows = homeRowBoxes();
-                    int rowIdx = rows.indexOf(rail);
-                    if (rowIdx >= 0) {
-                        activeRow = rowIdx;
-                        pendingRowIdx = rowIdx;
-                        pendingRowCardIdx = restoreCardIdx;
-                    }
-                    applyOneRow();
-                    View card = rowCardAt(rail, restoreCardIdx);
-                    if (card != null && card.requestFocus()) {
-                        pendingRowIdx = -1;
-                        return;
-                    }
-                }
-                if (++tries[0] < 10) postDelayed(retry[0], 150);
-                else if (pendingRowIdx >= 0) pendingRowIdx = -1;
-            };
-            retry[0].run();
-        }
-    }
-
-    private void addContentRail(final String title, final List<Channel> items,
-                                final String seeAllTab, final boolean vodStyle) {
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams headLp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        headLp.topMargin = dp(20);
-        TextView t = Theme.text(this, title, 18, Theme.TEXT, true);
-        t.setPadding(dp(9), 0, dp(9), 0); // aligns with card art edge (48+9)
-        if (UiAdaptive.capabilities(this).tv) t.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
-        head.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1f));
-        TextView all = Theme.text(this, getString(R.string.see_all) + " "
-                + (UiAdaptive.isRtl(this) ? "\u2039" : "\u203A"),
-                13, Theme.BRAND_SOFT, true);
-        all.setPadding(dp(10), dp(6), dp(10), dp(6));
-        all.setBackground(null);
-        Theme.focusFx(all, null);
-        all.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openSeeAll(seeAllTab); }
-        });
-        head.addView(all);
-        LinearLayout railBox = new LinearLayout(this);
-        railBox.setOrientation(LinearLayout.VERTICAL);
-        railBox.setTag("homeRow");
-        railBox.addView(head, headLp);
-
-        HorizontalScrollView hsv = new HorizontalScrollView(this);
-        hsv.setHorizontalScrollBarEnabled(false);
-        Theme.clipToBounds(hsv);
-        hsv.setPadding(0, dp(10), 0, dp(10));
-        if (firstRowContainer == null
-                && (cwBox == null || cwBox.getVisibility() != View.VISIBLE))
-            firstRowContainer = hsv;
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setClipChildren(false); row.setTag("posterRow");
-        hsv.addView(row, new ViewGroup.LayoutParams(WRAP, WRAP));
-        int limit = Math.min(12, items.size());
-        for (int i = 0; i < limit; i++) {
-            final Channel c = items.get(i);
-            final boolean vod = c.kind() != Channel.KIND_LIVE;
-            final boolean poster = vodStyle && vod;
-            LinearLayout card = new LinearLayout(this);
-            card.setTag(c.key()); // stable focus-memory identity
-            card.setOrientation(LinearLayout.VERTICAL);
-            // No card background: poster floats over the scene; ring
-            // clearance 9dp inside card bounds (Browse pattern).
-            card.setPadding(dp(9), dp(9), dp(9), dp(9));
-            card.setClipChildren(false);
-            Theme.noClip(card);
-
-            FrameLayout plate = new FrameLayout(this);
-            plate.setClipChildren(false);
-            plate.setClipToPadding(false);
-            ChannelArt art = new ChannelArt(this, 10,
-                    poster ? 99 : 168, poster ? 141 : 96);
-            if (poster) {
-                art.setFill(true);
-                if (c.kind() == Channel.KIND_SERIES) art.setFillCrop(true);
-            } else {
-                // Channel/radio logo: FIT_CENTER bounded in the plate,
-                // full opacity, never crop-filled over the name.
-                art.setLogoContain(true);
-            }
-            plate.addView(art, new FrameLayout.LayoutParams(MATCH, MATCH));
-            art.bind(c);
-            art.setDimmed(false);
-            card.addView(plate, new LinearLayout.LayoutParams(MATCH, dp(poster ? 123 : 92)));
-            TextView nm = Theme.text(this, TmdbPolicy.cleanTitle(c.name), 12, Theme.TEXT, true);
-            if (UiAdaptive.capabilities(this).tv) nm.setShadowLayer(dp(5), 0, dp(1), 0xCC000000);
-            installCardFocus(card, () -> {
-                if (c.kind() == Channel.KIND_LIVE) setRowsOverHero(true);
-                showSelectedDetail(c, null);
-            });
-            nm.setMaxLines(1);
-            nm.setSingleLine(true);
-            nm.setEllipsize(TextUtils.TruncateAt.END);
-            nm.setIncludeFontPadding(false);
-            if (!poster) {
-                // Channel name always visible below the bounded logo.
-                LinearLayout.LayoutParams nlp =
-                        new LinearLayout.LayoutParams(MATCH, dp(22));
-                nlp.setMargins(dp(3), 0, dp(3), 0);
-                card.addView(nm, nlp);
-            }
-            String sub = qualityBadge(c.name);
-            if (sub.isEmpty()) sub = CategoryLabels.display(this, c.group);
-            if (sub != null && !sub.isEmpty()) {
-                TextView st = Theme.text(this, sub, 10, Theme.MUTED, false);
-                st.setMaxLines(1);
-                st.setEllipsize(TextUtils.TruncateAt.END);
-                LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(MATCH, WRAP);
-                stlp.setMargins(dp(3), dp(2), dp(3), 0);
-            }
-            card.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (c.kind() == Channel.KIND_LIVE) {
-                        Catalog.get().setPlaylist(new ArrayList<>(items));
-                        openPlayer(items.indexOf(c));
-                    } else {
-                        Catalog.get().setPlaylist(new ArrayList<>(items));
-                        Intent di = new Intent(HomeActivity.this, DetailActivity.class);
-                        di.putExtra("pos", items.indexOf(c));
-                        startActivity(di);
-                    }
-                }
-            });
-            card.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View v) {
-                    boolean now = Store.toggleFav(c);
-                    if (now) {
-                        Toast.makeText(HomeActivity.this, R.string.fav_on,
-                                Toast.LENGTH_SHORT).show();
-                    } else if (favUndoBar != null) {
-                        final int idx = items.indexOf(c);
-                        favUndoBar.show(() -> {
-                            Store.toggleFav(c);
-                            rebuildDiscovery();
-                        });
-                    }
-                    postDelayed(new Runnable() {
-                        @Override public void run() { rebuildDiscovery(); }
-                    }, 350);
-                    return true;
-                }
-            });
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
-                    dp((poster ? 87 : 172) + 18), WRAP);
-            ilp.setMarginStart(i == 0 ? 0 : dp(10));
-            row.addView(card, ilp);
-        }
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        rlp.topMargin = dp(10);
-        railBox.addView(hsv, rlp);
-        railsBox.addView(railBox, new LinearLayout.LayoutParams(MATCH, WRAP));
-        applyOneRow();
-    }
-
     private void openSeeAll(String tab) {
         if (AppNav.TAB_LIVE.equals(tab)) {
             Intent i = new Intent(this, LiveActivity.class);
@@ -3204,9 +2988,121 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         focusHeroRunnable = () -> {
             if (gen == focusGen && target.key().equals(focusHeroKey)
                     && !isFinishing())
-                heroCarousel.showFocused(target, heroActions);
+                heroCarousel.showFocused(target, heroActions, extra);
         };
         postDelayed(focusHeroRunnable, 300L);
+    }
+
+
+    /** Important-news row (owner 2026-12-20). Empty = hidden quietly. */
+    private void buildNewsRow(List<NewsPolicy.Item> items) {
+        if (newsBox == null || newsRow == null || liveMode) return;
+        if (Store.settingInt("newsrow", 0) != 0) {
+            newsBox.setVisibility(View.GONE);
+            return;
+        }
+        int focusIdx = getCurrentFocus() != null
+                && isInside(newsRow, getCurrentFocus())
+                ? focusedRowCardIdx(getCurrentFocus()) : -1;
+        boolean hadFocus = focusIdx >= 0;
+        newsRow.removeAllViews();
+        if (items == null || items.isEmpty()) {
+            newsBox.setVisibility(View.GONE);
+            if ("oneRowHidden".equals(newsBox.getTag())) newsBox.setTag(null);
+            return;
+        }
+        newsLoaded = true;
+        final boolean tv = UiAdaptive.capabilities(this).tv;
+        final boolean ar = UiAdaptive.isRtl(this);
+        long now = System.currentTimeMillis();
+        int i = 0;
+        for (final NewsPolicy.Item n : items) {
+            LinearLayout card = new LinearLayout(this);
+            card.setTag(n.key()); // stable focus-memory identity
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setFocusable(true);
+            card.setClickable(true);
+            card.setBackground(Theme.rounded(this, 0xE6171717, 14));
+            card.setClipChildren(true);
+            card.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v,
+                        android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(14));
+                }
+            });
+            card.setClipToOutline(true);
+            android.widget.ImageView img = new android.widget.ImageView(this);
+            img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            img.setBackgroundColor(0xFF111111);
+            card.addView(img, new LinearLayout.LayoutParams(MATCH, dp(tv ? 120 : 96)));
+            if (n.image != null && !n.image.isEmpty())
+                ImageLoader.load(img, n.image, dp(320), dp(180));
+            TextView title = Theme.text(this, n.title, tv ? 14 : 13,
+                    Theme.TEXT, true);
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setPadding(dp(12), dp(8), dp(12), 0);
+            card.addView(title, new LinearLayout.LayoutParams(MATCH, WRAP));
+            String rel = NewsPolicy.relative(n.pubMs, now, ar);
+            TextView meta = Theme.text(this,
+                    n.source + (rel.isEmpty() ? "" : "  \u00B7  " + rel),
+                    11, Theme.GOLD, true);
+            meta.setMaxLines(1);
+            meta.setPadding(dp(12), dp(4), dp(12), dp(10));
+            card.addView(meta, new LinearLayout.LayoutParams(MATCH, WRAP));
+            installCardFocus(card, title, null, 1.05f,
+                    () -> setRowsOverHero(true));
+            card.setOnClickListener(v -> showNewsSummary(n));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    dp(tv ? 320 : 260), dp(tv ? 216 : 188));
+            clp.setMarginStart(i == 0 ? 0 : dp(12));
+            newsRow.addView(card, clp);
+            i++;
+        }
+        newsBox.setVisibility(View.VISIBLE);
+        applyOneRow();
+        if (hadFocus && getCurrentFocus() == null
+                && newsRow.getChildCount() > 0)
+            newsRow.getChildAt(Math.max(0, Math.min(focusIdx,
+                    newsRow.getChildCount() - 1))).requestFocus();
+    }
+
+    /** News summary inside the app: image, title, text, source, time. */
+    private void showNewsSummary(NewsPolicy.Item n) {
+        boolean ar = UiAdaptive.isRtl(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(16), dp(24), dp(8));
+        if (n.image != null && !n.image.isEmpty()) {
+            android.widget.ImageView img = new android.widget.ImageView(this);
+            img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            box.addView(img, new LinearLayout.LayoutParams(MATCH, dp(220)));
+            ImageLoader.load(img, n.image, dp(720), dp(405));
+        }
+        String rel = NewsPolicy.relative(n.pubMs,
+                System.currentTimeMillis(), ar);
+        TextView meta = Theme.text(this,
+                n.source + (rel.isEmpty() ? "" : "  \u00B7  " + rel),
+                12, Theme.GOLD, true);
+        LinearLayout.LayoutParams mlp =
+                new LinearLayout.LayoutParams(MATCH, WRAP);
+        mlp.topMargin = dp(12);
+        box.addView(meta, mlp);
+        if (n.summary != null && !n.summary.isEmpty()) {
+            TextView body = Theme.text(this, n.summary, 15, Theme.TEXT, false);
+            body.setLineSpacing(0, 1.3f);
+            LinearLayout.LayoutParams blp =
+                    new LinearLayout.LayoutParams(MATCH, WRAP);
+            blp.topMargin = dp(8);
+            box.addView(body, blp);
+        }
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(box);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(n.title)
+                .setView(sv)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private void refreshContinue() {
@@ -3335,32 +3231,11 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             blp.setMargins(0, 0, 0, 0);
             plate.addView(bar, blp);
 
-            // Title + remaining under the poster, exactly poster width
-            // (MATCH inside the padded item), edges aligned with it.
-            // The title is the gold focus indicator; both views are
-            // actually added (they were built and dropped before, so
-            // focus had no title to turn gold).
-            TextView nm = Theme.text(this, TmdbPolicy.cleanTitle(e.name),
-                    tv ? 14 : 13, Theme.TEXT, true);
-            if (tv) nm.setShadowLayer(dp(5), 0, dp(1), 0xCC000000);
-            nm.setMaxLines(1);
-            nm.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(MATCH, WRAP);
-            nlp.setMargins(0, dp(6), 0, 0);
-            item.addView(nm, nlp);
-            TextView rem = Theme.text(this,
-                    getString(R.string.home_remaining, shortDuration(e.durationMs - e.positionMs)),
-                    tv ? 12 : 11, Theme.BRAND_SOFT, false);
-            if (tv) rem.setShadowLayer(dp(5), 0, dp(1), 0xCC000000);
-            rem.setMaxLines(1);
-            rem.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(MATCH, WRAP);
-            rlp.setMargins(0, dp(2), 0, 0);
-            item.addView(rem, rlp);
-            // 1.08 scale: expansion stays inside the 7dp side padding
-            // and the scroll view's top headroom, so the focused card
-            // neither overlaps neighbours nor clips at the row edge.
-            installCardFocus(item, nm, play, 1.08f, () -> showSelectedDetail(items.get(idx), getString(R.string.home_remaining, shortDuration(e.durationMs - e.positionMs))));
+            // Clean poster (owner 2026-12-20): no title/remaining
+            // under it; progress stays inside the poster bottom, and
+            // focus turns Hero into this title's scene with details,
+            // remaining time and progress in the meta line.
+            installCardFocus(item, null, play, 1.08f, () -> showSelectedDetail(items.get(idx), getString(R.string.home_remaining, shortDuration(e.durationMs - e.positionMs)) + "  \u00B7  " + (int) (100 * e.positionMs / Math.max(1, e.durationMs)) + "%"));
 
             item.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {

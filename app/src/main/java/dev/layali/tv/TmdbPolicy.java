@@ -105,6 +105,52 @@ public final class TmdbPolicy {
         return arabic ? "ar-SA" : "en-US";
     }
 
+    /**
+     * Genre names from TMDB search genre_ids (real data in the search
+     * response; duration/cast are not, so they are never invented).
+     * Max 3, Arabic or English by UI language.
+     */
+    public static String genreNames(int[] ids, boolean series,
+                                    boolean arabic) {
+        if (ids == null) return "";
+        StringBuilder sb = new StringBuilder();
+        int added = 0;
+        for (int i = 0; i < ids.length && added < 3; i++) {
+            String name = genreName(ids[i], series, arabic);
+            if (name.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(" \u00B7 ");
+            sb.append(name);
+            added++;
+        }
+        return sb.toString();
+    }
+
+    private static String genreName(int id, boolean series, boolean ar) {
+        switch (id) {
+            case 28: case 10759: return ar ? "\u0623\u0643\u0634\u0646" : "Action";
+            case 12: return ar ? "\u0645\u063a\u0627\u0645\u0631\u0629" : "Adventure";
+            case 16: return ar ? "\u0631\u0633\u0648\u0645 \u0645\u062a\u062d\u0631\u0643\u0629" : "Animation";
+            case 35: return ar ? "\u0643\u0648\u0645\u064a\u062f\u064a" : "Comedy";
+            case 80: return ar ? "\u062c\u0631\u064a\u0645\u0629" : "Crime";
+            case 99: return ar ? "\u0648\u062b\u0627\u0626\u0642\u064a" : "Documentary";
+            case 18: return ar ? "\u062f\u0631\u0627\u0645\u0627" : "Drama";
+            case 10751: return ar ? "\u0639\u0627\u0626\u0644\u064a" : "Family";
+            case 14: case 10765: return ar ? "\u062e\u064a\u0627\u0644" : "Fantasy/Sci-Fi";
+            case 36: return ar ? "\u062a\u0627\u0631\u064a\u062e\u064a" : "History";
+            case 27: return ar ? "\u0631\u0639\u0628" : "Horror";
+            case 9648: return ar ? "\u063a\u0645\u0648\u0636" : "Mystery";
+            case 10749: return ar ? "\u0631\u0648\u0645\u0627\u0646\u0633\u064a" : "Romance";
+            case 878: return ar ? "\u062e\u064a\u0627\u0644 \u0639\u0644\u0645\u064a" : "Sci-Fi";
+            case 53: return ar ? "\u0625\u062b\u0627\u0631\u0629" : "Thriller";
+            case 10752: case 10768: return ar ? "\u062d\u0631\u0628" : "War";
+            case 37: return ar ? "\u063a\u0631\u0628\u064a" : "Western";
+            case 10762: return ar ? "\u0623\u0637\u0641\u0627\u0644" : "Kids";
+            case 10763: return ar ? "\u0623\u062e\u0628\u0627\u0631" : "News";
+            case 10764: return ar ? "\u0648\u0627\u0642\u0639" : "Reality";
+            default: return "";
+        }
+    }
+
     /** Full image URL from a TMDB path ("/abc.jpg"), "" when absent. */
     public static String imageUrl(String path, String size) {
         if (path == null || path.trim().isEmpty()) return "";

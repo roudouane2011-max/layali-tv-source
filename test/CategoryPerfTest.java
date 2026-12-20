@@ -60,7 +60,7 @@ public class CategoryPerfTest {
         check("token algeria", CategoryOrderPolicy.rank("الجزائر") == 30);
         check("token sports ar", CategoryOrderPolicy.rank("الرياضة") == 40);
         check("token beinsports joined", CategoryOrderPolicy.rank("beINSPORTS") == 25);
-        // v1.98 equivalence: snapshot encode/decode roundtrip = identity
+        // v1.99 equivalence: snapshot encode/decode roundtrip = identity
         java.util.List<Channel> m1 = java.util.Arrays.asList(
             new Channel("Film \t A", "http://x/1", "Movies", "http://x/a.jpg"),
             new Channel("فيلم", "http://x/2", "أفلام", ""));
@@ -80,6 +80,44 @@ public class CategoryPerfTest {
             && PlatformCapabilities.of(true, false, 960).heroCollapsesOnProven);
         check("caps phone", !PlatformCapabilities.of(false, true, 400).tv
             && PlatformCapabilities.of(false, true, 400).posterWhileEnriching);
+        // v1.99 news: RSS parse, merge, relative, cache codec
+        String rss = "<rss><channel>"
+            + "<item><title><![CDATA[خبر أول]]></title>"
+            + "<description><![CDATA[<p>ملخص &amp; تفاصيل</p>]]></description>"
+            + "<link>https://x/1</link>"
+            + "<pubDate>Sun, 20 Dec 2026 10:00:00 GMT</pubDate>"
+            + "<media:content url=\"https://x/a.jpg\"/></item>"
+            + "<item><title>خبر ثان</title><link>https://x/2</link>"
+            + "<pubDate>Sun, 20 Dec 2026 11:00:00 GMT</pubDate></item>"
+            + "</channel></rss>";
+        java.util.List<NewsPolicy.Item> parsed =
+            NewsPolicy.parse(rss, "مصدر", 10);
+        check("news parse count", parsed.size() == 2);
+        check("news parse fields", parsed.get(0).title.equals("خبر أول")
+            && parsed.get(0).summary.contains("ملخص & تفاصيل")
+            && parsed.get(0).image.equals("https://x/a.jpg")
+            && parsed.get(0).pubMs > 0);
+        java.util.List<NewsPolicy.Item> merged = NewsPolicy.merge(
+            java.util.Arrays.asList(parsed.get(0), parsed.get(1), parsed.get(0)));
+        check("news merge dedupe newest", merged.size() == 2
+            && merged.get(0).title.equals("خبر ثان"));
+        check("news relative western digits",
+            NewsPolicy.relative(1000000L, 1000000L + 5 * 60000L, true)
+                .equals("قبل 5 د"));
+        NewsPolicy.Cached nc = NewsPolicy.decode(
+            NewsPolicy.encode(merged, 123456L));
+        check("news cache roundtrip", nc.items.size() == 2
+            && nc.fetchedAtMs == 123456L
+            && nc.items.get(0).title.equals("خبر ثان"));
+        check("news cache fresh", NewsPolicy.cacheFresh(nc, 123456L + 1000)
+            && !NewsPolicy.cacheFresh(nc, 123456L + NewsPolicy.CACHE_TTL_MS + 1));
+        check("news empty parse", NewsPolicy.parse("", "x", 10).isEmpty()
+            && NewsPolicy.parse(null, "x", 10).isEmpty());
+        // v1.99 hero genres from TMDB genre_ids
+        check("genres ar", TmdbPolicy.genreNames(new int[]{28, 18, 99999},
+                false, true).contains("أكشن"));
+        check("genres en", TmdbPolicy.genreNames(new int[]{28, 18, 99999},
+                false, false).equals("Action \u00B7 Drama"));
         check("rank repeat same", CategoryOrderPolicy.rank("beIN Sports")
                 == CategoryOrderPolicy.rank("beIN Sports"));
 

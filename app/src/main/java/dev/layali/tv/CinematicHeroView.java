@@ -448,11 +448,13 @@ public final class CinematicHeroView extends FrameLayout {
     public void setRowsOverZone(boolean over) {
         if (!tv) return;
         // Desc leaves the row zone entirely: title+meta only above it.
-        desc.setVisibility(over ? View.GONE : View.VISIBLE);
-        title.setMaxLines(over ? 1 : 2);
+        // Focused-card Hero keeps its description above the row zone
+        // (owner field defect: top vanished/clipped on CW focus).
+        desc.setVisibility(over && !focusMode ? View.GONE : View.VISIBLE);
+        title.setMaxLines(over && !focusMode ? 1 : 2);
         int pad = Theme.dp(getContext(), 48);
         content.setPadding(pad, Theme.dp(getContext(), 44), pad,
-                Theme.dp(getContext(), over ? 320 : 84));
+                Theme.dp(getContext(), over ? 330 : 84));
         requestLayout();
     }
 
@@ -540,7 +542,7 @@ public final class CinematicHeroView extends FrameLayout {
         matchMode = false;
         matchGen++;
         content.setPadding(content.getPaddingLeft(), content.getPaddingTop(),
-                content.getPaddingRight(), Theme.dp(getContext(), tv ? (focusMode ? 285 : 84) : 34));
+                content.getPaddingRight(), Theme.dp(getContext(), tv ? (focusMode ? 330 : 84) : 34));
         setBackground(baseBg);
         stadium.setVisibility(View.GONE);
         matchBackdrop.setVisibility(View.GONE);

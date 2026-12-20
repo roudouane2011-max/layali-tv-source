@@ -614,4 +614,7 @@
     <string name="tmdb_saved">اتصل TMDB. ستُثرى الصور أثناء التصفح.</string>
     <string name="tmdb_removed">حُذف المفتاح الشخصي. الخدمة المدمجة تعمل.</string>
     <string name="set_simple_mode">الوضع البسيط (المقهى)</string><string name="d_simple_mode">قنوات مباشرة كبيرة فقط، بلا صفوف اكتشاف</string><string name="m_reset_group">إعادة ضبط هذا القسم</string>
+    <string name="home_news">أخبار مهمة</string>
+    <string name="m_newsrow">الأخبار في الرئيسية</string>
+    <string name="d_newsrow">صف أخبار عربية عامة في الرئيسية</string>
 </resources>

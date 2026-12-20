@@ -120,6 +120,18 @@ public class HomeLiveLayoutTest {
         check("art contain fitCenter", art.contains("logoContain")
                 && art.contains("ImageView.ScaleType.FIT_CENTER"));
 
+        // v1.99 home composition: Hero -> Continue -> Matches -> News
+        check("home news row", home.contains("buildNewsRow")
+            && home.contains("home_news"));
+        check("home no rails build", !home.contains("buildRailViews(movies")
+            && home.contains("HomeRowsSnapshot.clear(this)"));
+        check("home no channel grid idle",
+            home.contains("shown = homeIdle ? new ArrayList<>() : out"));
+        check("cw clean poster", !home.contains("Title + remaining under the poster")
+            && home.contains("Clean poster (owner 2026-12-20)"));
+        check("cw hero top stays", home.contains("!heroCarousel.hasFocusOverride()"));
+        check("cw hero remaining progress",
+            home.contains("showFocused(target, heroActions, extra)"));
         System.out.println("HomeLiveLayoutTest " + pass + "/" + (pass + fail));
         if (fail > 0) System.exit(1);
     }

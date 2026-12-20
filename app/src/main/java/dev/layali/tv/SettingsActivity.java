@@ -198,6 +198,8 @@ public class SettingsActivity extends LayaliActivity {
                 "freecat", -1, vs(R.string.val_off, R.string.val_on)));
         out.add(val(R.drawable.ic_nav_live, R.string.m_radiohome, R.string.d_radiohome, G2, 0xFFE8C766,
                 "radiohome", 0, vs(R.string.val_on, R.string.val_off)));
+        out.add(val(R.drawable.ic_nav_guide, R.string.m_newsrow, R.string.d_newsrow, G2, 0xFF6EE7B7,
+                "newsrow", 0, vs(R.string.val_on, R.string.val_off)));
         out.add(val(R.drawable.ic_set_shield, R.string.set_hide_adult, R.string.d_hideadult, G2, 0xFFFCA5A5,
                 "hideadult", 0, vs(R.string.val_off, R.string.val_on)));
         out.add(act(R.drawable.ic_set_shield, R.string.m_kidspin, R.string.d_kidspin, G2, 0xFFE3D3A8,

@@ -614,4 +614,7 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="tmdb_saved">TMDB connected. Artwork will enrich as you browse.</string>
     <string name="tmdb_removed">Own key removed. Built-in service active.</string>
     <string name="set_simple_mode">Simple mode (cafe)</string><string name="d_simple_mode">Big live channels only, no discovery rows</string><string name="m_reset_group">Reset this section</string>
+    <string name="home_news">Important news</string>
+    <string name="m_newsrow">News on home</string>
+    <string name="d_newsrow">General Arabic news row on Home</string>
 </resources>

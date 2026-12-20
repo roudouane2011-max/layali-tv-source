@@ -1338,6 +1338,10 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             if (ml.length() > 0) ml.append("  \u00B7  ");
             ml.append(qb);
         }
+        if (meta.found && !meta.genres.isEmpty()) {
+            if (ml.length() > 0) ml.append("  \u00B7  ");
+            ml.append(meta.genres);
+        }
         String group = HeroPolicy.cleanGroup(c.group, year);
         if (!group.isEmpty()) {
             if (ml.length() > 0) ml.append("  \u00B7  ");
