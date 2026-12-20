@@ -614,7 +614,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         discoveryBox.setVisibility(liveMode ? View.GONE : View.VISIBLE);
 
         heroCarousel = new HeroCarousel(this, tv);
-        fixedHero = tv && !liveMode;
+        fixedHero = !liveMode; // shared Hero state, independent TV/phone chrome and touch layout
         // Instant match slide from prefs (0 delay on reopen); channels
         // resolve when the catalogue lands, fixtures refresh behind it.
         if (!liveMode) {
@@ -782,7 +782,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     if (rv.getChildAdapterPosition(child) == 0)
                         headerTop = child.getTop();
                 }
-                int heroH = HeroCarousel.preferredHeight(HomeActivity.this, true);
+                int heroH = HeroCarousel.preferredHeight(HomeActivity.this, tv);
                 boolean over = headerTop < -dp(8); // fade before rows reach Hero foreground
                 if (over != sceneOnly) {
                     sceneOnly = over;
@@ -877,9 +877,16 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         LinearLayout.LayoutParams sdmlp = new LinearLayout.LayoutParams(MATCH, WRAP);
         sdmlp.topMargin = dp(4);
         selDetail.addView(selDetailMeta, sdmlp);
-        FrameLayout.LayoutParams sdlp = new FrameLayout.LayoutParams(dp(680), WRAP,
+        int detailWidth = tv ? dp(680) : Math.max(dp(240),
+                getResources().getDisplayMetrics().widthPixels - dp(36));
+        FrameLayout.LayoutParams sdlp = new FrameLayout.LayoutParams(detailWidth, WRAP,
                 Gravity.TOP | Gravity.START);
-        sdlp.setMargins(dp(48), dp(80), dp(48), 0);
+        sdlp.setMargins(dp(tv ? 48 : 18), dp(tv ? 80 : 72), dp(tv ? 48 : 18), 0);
+        if (!tv) {
+            selDetail.setPadding(dp(18), dp(12), dp(18), dp(10));
+            selDetailTitle.setTextSize(22);
+            selDetailMeta.setTextSize(12);
+        }
         root.addView(selDetail, sdlp);
 
         alerts = new AlertBar(this);
