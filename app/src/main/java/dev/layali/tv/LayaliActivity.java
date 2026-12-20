@@ -323,8 +323,11 @@ public class LayaliActivity extends Activity {
             int flags = target < 0 ? NavPolicy.F_EDGE : 0;
             NavPolicy.Result r = NavPolicy.transition(
                     NavPolicy.Zone.GRID, key, rtl, flags);
-            if (r.action == NavPolicy.Action.MOVE_WITHIN && target >= 0)
-                row.getChildAt(target).requestFocus();
+            if (r.action == NavPolicy.Action.MOVE_WITHIN && target >= 0) {
+                // F5: a failed requestFocus must not swallow the key.
+                View next = row.getChildAt(target);
+                if (next == null || !next.requestFocus()) return false;
+            }
             return r.consume; // row edge: stay, never wrap/jump
         }
         // RecyclerView card.
