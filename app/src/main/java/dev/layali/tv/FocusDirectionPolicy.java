@@ -99,4 +99,60 @@ public final class FocusDirectionPolicy {
         int rowDp = availDp / rows;
         return Math.max(56, rowDp - LIVE_CARD_CHROME_DP);
     }
+
+    // ------------------------------------------------ Direction table
+    // One declared table decides every D-pad press on Home
+    // (owner phase 2026-12-20, reference-study idea 1): the Activity
+    // classifies the focused zone ONCE, looks the action up here, and
+    // executes exactly that action. No per-screen intercept branches:
+    // a press is handled in one place or falls to the platform.
+    public enum Zone { HERO, FIRST_ROW, ROW, CHIPS, GRID, HEADER,
+                       PENDING_GRID, PENDING_ROW, OTHER }
+    public enum Dir { LEFT, RIGHT, UP, DOWN, OTHER }
+    public enum Action { PLATFORM, ROW_STEP, CHIP_STEP, GRID_STEP,
+                         GRID_UP, PENDING_GRID_STEP, PENDING_ROW_STEP,
+                         SWITCH_ROW_DOWN, SWITCH_ROW_UP,
+                         HERO_TO_ROW, HERO_ALIGN_TOP, LEFT_EDGE_GUARD }
+
+    /** The table: (zone x direction) -> action. Pure and total. */
+    public static Action decide(Zone zone, Dir dir) {
+        if (zone == null || dir == null || dir == Dir.OTHER)
+            return Action.PLATFORM;
+        switch (zone) {
+            case HERO:
+                if (dir == Dir.DOWN) return Action.HERO_TO_ROW;
+                if (dir == Dir.UP) return Action.HERO_ALIGN_TOP;
+                return Action.PLATFORM; // carousel owns Left/Right slides
+            case FIRST_ROW:
+            case ROW:
+                if (dir == Dir.LEFT || dir == Dir.RIGHT)
+                    return Action.ROW_STEP;
+                return dir == Dir.DOWN ? Action.SWITCH_ROW_DOWN
+                                       : Action.SWITCH_ROW_UP;
+            case CHIPS:
+                if (dir == Dir.LEFT || dir == Dir.RIGHT)
+                    return Action.CHIP_STEP;
+                return Action.PLATFORM;
+            case GRID:
+                if (dir == Dir.UP) return Action.GRID_UP;
+                return Action.GRID_STEP;
+            case HEADER:
+                return dir == Dir.LEFT ? Action.LEFT_EDGE_GUARD
+                                       : Action.PLATFORM;
+            case PENDING_GRID:
+                return Action.PENDING_GRID_STEP;
+            case PENDING_ROW:
+                if (dir == Dir.LEFT || dir == Dir.RIGHT)
+                    return Action.PENDING_ROW_STEP;
+                return dir == Dir.DOWN ? Action.SWITCH_ROW_DOWN
+                                       : Action.SWITCH_ROW_UP;
+            default:
+                return Action.PLATFORM;
+        }
+    }
+
+    /** Stable focus-memory key: row identity + card identity. */
+    public static String memoryKey(int rowIdx, String cardKey) {
+        return rowIdx + "|" + (cardKey == null ? "" : cardKey);
+    }
 }

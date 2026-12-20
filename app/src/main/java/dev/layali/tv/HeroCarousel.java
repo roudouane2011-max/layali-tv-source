@@ -149,6 +149,7 @@ public final class HeroCarousel extends FrameLayout {
         h.removeCallbacks(countdownTick);
         dots.setVisibility(View.GONE);
         hero.setSceneOnly(false);
+        hero.setRowsOverZone(sceneOnlyFlag);
         TmdbClient.Meta ov = metaOverrides.get(c.key());
         render(c, ov != null ? ov
                 : TmdbClient.cached(c, UiAdaptive.isRtl(getContext())));
@@ -188,7 +189,7 @@ public final class HeroCarousel extends FrameLayout {
         render(c, ov != null ? ov
                 : TmdbClient.cached(c, UiAdaptive.isRtl(getContext())));
     }
-    public void clearFocused(){ if(focusOverride==null)return; focusOverride=null; hero.setFocusMode(false); if(slideCount()>0) show(matchFixture!=null?0:Math.min(index,slideCount()-1),false); }
+    public void clearFocused(){ if(focusOverride==null)return; focusOverride=null; hero.setFocusMode(false); hero.setRowsOverZone(false); if(slideCount()>0) show(matchFixture!=null?0:Math.min(index,slideCount()-1),false); }
 
 
     private final Runnable tick = new Runnable() {
@@ -687,6 +688,7 @@ public final class HeroCarousel extends FrameLayout {
     public void setSceneOnly(boolean sceneOnly) {
         sceneOnlyFlag = sceneOnly;
         hero.setSceneOnly(sceneOnly && focusOverride == null);
+        hero.setRowsOverZone(sceneOnly && focusOverride != null);
         dots.setVisibility(sceneOnly || focusOverride != null || slideCount() < 2 ? View.GONE : View.VISIBLE);
         setRotationPaused(sceneOnly);
     }

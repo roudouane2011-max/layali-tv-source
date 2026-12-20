@@ -439,6 +439,23 @@ public final class CinematicHeroView extends FrameLayout {
      */
     public boolean isBackdropProven() { return backdropProven || matchMode; }
 
+    /**
+     * Fixed zones (phase 2026-12-20): when rows cover the scene and
+     * the focused card drives this Hero, the text block lifts above
+     * the row zone and shrinks (title/desc one line), so the row
+     * title can never overlap a Hero description line by construction.
+     */
+    public void setRowsOverZone(boolean over) {
+        if (!tv) return;
+        // Desc leaves the row zone entirely: title+meta only above it.
+        desc.setVisibility(over ? View.GONE : View.VISIBLE);
+        title.setMaxLines(over ? 1 : 2);
+        int pad = Theme.dp(getContext(), 48);
+        content.setPadding(pad, Theme.dp(getContext(), 44), pad,
+                Theme.dp(getContext(), over ? 320 : 84));
+        requestLayout();
+    }
+
     public void setSceneOnly(boolean sceneOnly) {
         desiredSceneOnly = sceneOnly;
         applySceneOnly();

@@ -70,6 +70,35 @@ public final class NavPolicyTest {
         eq(NavPolicy.isFirstGridRow(6, 6, 1), true, "first row incl header");
         eq(NavPolicy.isFirstGridRow(7, 6, 1), false, "second row");
         eq(NavPolicy.isLastGridRow(19, 25, 6), true, "last row");
+        // Direction table (phase 2026-12-20): one press, one place.
+        eq(FocusDirectionPolicy.decide(FocusDirectionPolicy.Zone.HERO,
+           FocusDirectionPolicy.Dir.DOWN),
+           FocusDirectionPolicy.Action.HERO_TO_ROW, "table hero down");
+        eq(FocusDirectionPolicy.decide(FocusDirectionPolicy.Zone.HERO,
+           FocusDirectionPolicy.Dir.LEFT),
+           FocusDirectionPolicy.Action.PLATFORM, "table hero left platform");
+        eq(FocusDirectionPolicy.decide(FocusDirectionPolicy.Zone.FIRST_ROW,
+           FocusDirectionPolicy.Dir.UP),
+           FocusDirectionPolicy.Action.SWITCH_ROW_UP, "table first row up");
+        eq(FocusDirectionPolicy.decide(FocusDirectionPolicy.Zone.ROW,
+           FocusDirectionPolicy.Dir.RIGHT),
+           FocusDirectionPolicy.Action.ROW_STEP, "table row right");
+        eq(FocusDirectionPolicy.decide(FocusDirectionPolicy.Zone.CHIPS,
+           FocusDirectionPolicy.Dir.DOWN),
+           FocusDirectionPolicy.Action.PLATFORM, "table chips down platform");
+        eq(FocusDirectionPolicy.decide(FocusDirectionPolicy.Zone.GRID,
+           FocusDirectionPolicy.Dir.UP),
+           FocusDirectionPolicy.Action.GRID_UP, "table grid up");
+        eq(FocusDirectionPolicy.decide(FocusDirectionPolicy.Zone.HEADER,
+           FocusDirectionPolicy.Dir.LEFT),
+           FocusDirectionPolicy.Action.LEFT_EDGE_GUARD, "table header left guard");
+        eq(FocusDirectionPolicy.decide(FocusDirectionPolicy.Zone.PENDING_ROW,
+           FocusDirectionPolicy.Dir.LEFT),
+           FocusDirectionPolicy.Action.PENDING_ROW_STEP, "table pending row left");
+        eq(FocusDirectionPolicy.decide(FocusDirectionPolicy.Zone.PENDING_GRID,
+           FocusDirectionPolicy.Dir.DOWN),
+           FocusDirectionPolicy.Action.PENDING_GRID_STEP, "table pending grid down");
+        eq(FocusDirectionPolicy.memoryKey(2, "k1"), "2|k1", "memory key stable");
         System.out.println("NavPolicyTest " + (checks - fails) + "/" + checks);
         if (fails > 0) System.exit(1);
     }

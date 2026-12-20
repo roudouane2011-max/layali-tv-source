@@ -1318,6 +1318,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private boolean switchRow(int dir) {
+        recordFocusMemory();
         java.util.List<View> rows = homeRowBoxes();
         View focused = getCurrentFocus();
         int cur = focusedRowIdx(rows, focused);
@@ -1343,7 +1344,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // the next rapid press had no row to step from.
         target.setVisibility(View.VISIBLE);
         target.setTag("homeRow");
-        View card = rowCardAt(target, cardIdx);
+        View card = rowCardByKey(target, rowCardMemory.get(next), cardIdx);
         boolean landed = card != null && card.requestFocus();
         for (int i = 0; i < rows.size(); i++) {
             if (i == next) continue;
@@ -1510,233 +1511,316 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         });
     }
 
+    // ---- Direction table dispatch (phase 2026-12-20) -------------
+    // One press, one place: classify the focused zone once, look the
+    // action up in FocusDirectionPolicy.decide, execute exactly it.
+    // Focus memory is keyed by stable card identity (channel key in
+    // the card tag), so returning to a row lands on the same card
+    // even after the row rebuilt. No bringToFront anywhere here.
+    private final java.util.Map<Integer, String> rowCardMemory =
+            new java.util.HashMap<>();
+    private int focusMemRow = -1;
+    private String focusMemCardKey;
+
+    private void recordFocusMemory() {
+        View focused = getCurrentFocus();
+        if (focused == null) return;
+        java.util.List<View> rows = homeRowBoxes();
+        int r = focusedRowIdx(rows, focused);
+        if (r < 0) return;
+        focusMemRow = r;
+        Object tag = focused.getTag();
+        if (tag instanceof String
+                && !"posterRow".equals(tag) && !"homeRow".equals(tag)
+                && !"oneRowHidden".equals(tag)) {
+            focusMemCardKey = (String) tag;
+            rowCardMemory.put(r, focusMemCardKey);
+        }
+    }
+
+    /** Card by stable key inside a row box, else clamped index. */
+    private View rowCardByKey(View box, String key, int fallbackIdx) {
+        LinearLayout row = posterRowIn(box);
+        if (row != null && key != null)
+            for (int i = 0; i < row.getChildCount(); i++)
+                if (key.equals(row.getChildAt(i).getTag()))
+                    return row.getChildAt(i);
+        return rowCardAt(box, fallbackIdx);
+    }
+
+    private FocusDirectionPolicy.Zone classifyZone(View focused) {
+        if (focused == null) {
+            if (pendingGridPos >= 0)
+                return FocusDirectionPolicy.Zone.PENDING_GRID;
+            if (pendingRowIdx >= 0)
+                return FocusDirectionPolicy.Zone.PENDING_ROW;
+            return FocusDirectionPolicy.Zone.OTHER;
+        }
+        if (heroCarousel != null && isInside(heroCarousel, focused))
+            return FocusDirectionPolicy.Zone.HERO;
+        if (focused.getParent() == chipRow)
+            return FocusDirectionPolicy.Zone.CHIPS;
+        java.util.List<View> rows = homeRowBoxes();
+        int r = focusedRowIdx(rows, focused);
+        if (r >= 0)
+            return r == 0 ? FocusDirectionPolicy.Zone.FIRST_ROW
+                          : FocusDirectionPolicy.Zone.ROW;
+        if (grid != null && isInside(grid, focused)
+                && !isInside(headerBox, focused))
+            return FocusDirectionPolicy.Zone.GRID;
+        if (headerBox != null && isInside(headerBox, focused))
+            return FocusDirectionPolicy.Zone.HEADER;
+        return FocusDirectionPolicy.Zone.OTHER;
+    }
+
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN) userNavigated = true;
-        // D-pad direction matrix (FocusDirectionPolicy): visual
-        // Left/Right in RTL (ar) and LTR (en/fr), edges consumed.
-        // Hero focus keeps its own chain/slide switching below.
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && fixedHero) {
-            boolean left = e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_LEFT;
-            boolean right = e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
-            boolean downKey = e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN;
-            if ((left || right || downKey)
-                    && !(downKey && getCurrentFocus() != null
-                            && isInside(heroCarousel, getCurrentFocus()))) {
-                View focused = getCurrentFocus();
-                boolean rtl = UiAdaptive.isRtl(this);
-                if (focused != null && !isInside(heroCarousel, focused)) {
-                    // Horizontal row of cards (rails / continue / matches).
-                    View parent = focused.getParent() instanceof View
-                            ? (View) focused.getParent() : null;
-                    if ((left || right) && parent instanceof LinearLayout
-                            && "posterRow".equals(parent.getTag())) {
-                        LinearLayout row = (LinearLayout) parent;
-                        int target = FocusDirectionPolicy.rowTarget(
-                                row.indexOfChild(focused),
-                                row.getChildCount(), rtl, left);
-                        cancelPendingFocus();
-                        if (target >= 0) row.getChildAt(target).requestFocus();
-                        return true;
-                    }
-                    // Category chips row.
-                    if ((left || right) && parent == chipRow) {
-                        int target = FocusDirectionPolicy.rowTarget(
-                                chipRow.indexOfChild(focused),
-                                chipRow.getChildCount(), rtl, left);
-                        cancelPendingFocus();
-                        if (target >= 0) chipRow.getChildAt(target).requestFocus();
-                        return true;
-                    }
-                    // Channel grid below the header (header = position 0).
-                    if (grid != null && isInside(grid, focused)
-                            && !isInside(headerBox, focused)) {
-                        View child = focused;
-                        while (child != null && child.getParent() != grid)
-                            child = child.getParent() instanceof View
-                                    ? (View) child.getParent() : null;
-                        if (child != null) {
-                            RecyclerView.ViewHolder vh =
-                                    grid.getChildViewHolder(child);
-                            int pos = vh == null ? RecyclerView.NO_POSITION
-                                    : vh.getBindingAdapterPosition();
-                            int span = lm == null ? 6 : lm.getSpanCount();
-                            int count = adapter == null ? 0
-                                    : adapter.getItemCount();
-                            // Rapid repeats step from the pending
-                            // target, not the still-focused stale card.
-                            int base = pendingGridPos >= 0
-                                    ? pendingGridPos : pos;
-                            int target = downKey
-                                    ? FocusDirectionPolicy.gridVerticalTarget(
-                                            base, count, span, 1, true)
-                                    : FocusDirectionPolicy
-                                            .gridHorizontalTarget(base, count,
-                                                    span, 1, rtl, left);
-                            if (target >= 0) focusHomeGridPos(target);
-                            else if (pendingGridPos >= 0)
-                                focusHomeGridPos(pendingGridPos);
-                            return true; // edge consumed, no wrap/jump
-                        }
-                    }
-                }
-            }
+        if (e.getAction() != android.view.KeyEvent.ACTION_DOWN)
+            return super.dispatchKeyEvent(e);
+        userNavigated = true;
+        recordFocusMemory();
+        if (!fixedHero) return super.dispatchKeyEvent(e);
+        FocusDirectionPolicy.Dir dir;
+        switch (e.getKeyCode()) {
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
+                dir = FocusDirectionPolicy.Dir.LEFT; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
+                dir = FocusDirectionPolicy.Dir.RIGHT; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_UP:
+                dir = FocusDirectionPolicy.Dir.UP; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
+                dir = FocusDirectionPolicy.Dir.DOWN; break;
+            default:
+                return super.dispatchKeyEvent(e);
         }
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && fixedHero
-                && getCurrentFocus() == null
-                && (pendingGridPos >= 0 || pendingRowIdx >= 0)) {
-            boolean rtl = UiAdaptive.isRtl(this);
-            int code = e.getKeyCode();
-            if (pendingGridPos >= 0 && adapter != null && lm != null) {
-                int span = lm.getSpanCount();
-                int count = adapter.getItemCount();
-                int target = -1;
-                if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN)
-                    target = FocusDirectionPolicy.gridVerticalTarget(
-                            pendingGridPos, count, span, 1, true);
-                else if (code == android.view.KeyEvent.KEYCODE_DPAD_UP)
-                    target = FocusDirectionPolicy.gridVerticalTarget(
-                            pendingGridPos, count, span, 1, false);
-                else if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT
-                        || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
-                    target = FocusDirectionPolicy.gridHorizontalTarget(
-                            pendingGridPos, count, span, 1, rtl,
-                            code == android.view.KeyEvent.KEYCODE_DPAD_LEFT);
-                if (target >= 0) { focusHomeGridPos(target); return true; }
-                if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN
-                        || code == android.view.KeyEvent.KEYCODE_DPAD_UP
-                        || code == android.view.KeyEvent.KEYCODE_DPAD_LEFT
-                        || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    focusHomeGridPos(pendingGridPos); // edge: re-drive landing
-                    return true;
-                }
-            } else if (pendingRowIdx >= 0
-                    && (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT
-                        || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
-                int delta = FocusDirectionPolicy.horizontalDelta(rtl,
-                        code == android.view.KeyEvent.KEYCODE_DPAD_LEFT);
-                pendingRowCardIdx = Math.max(0,
-                        (pendingRowCardIdx < 0 ? 0 : pendingRowCardIdx) + delta);
-                focusGen++; // supersede the queued landing, re-drive below
-                java.util.List<View> rows = homeRowBoxes();
-                if (pendingRowIdx < rows.size()) {
-                    View box = rows.get(pendingRowIdx);
-                    View card = rowCardAt(box, pendingRowCardIdx);
-                    final int gen = focusGen;
-                    final int rowIdx = pendingRowIdx;
-                    box.post(() -> {
-                        if (gen != focusGen || pendingRowIdx != rowIdx) return;
-                        View c = rowCardAt(box, pendingRowCardIdx);
-                        if (c != null && c.requestFocus())
-                            pendingRowIdx = -1;
-                    });
-                    if (card != null && card.requestFocus())
-                        pendingRowIdx = -1;
-                }
-                return true;
-            }
+        View focused = getCurrentFocus();
+        FocusDirectionPolicy.Zone zone = classifyZone(focused);
+        FocusDirectionPolicy.Action action =
+                FocusDirectionPolicy.decide(zone, dir);
+        boolean left = dir == FocusDirectionPolicy.Dir.LEFT;
+        boolean handled;
+        switch (action) {
+            case ROW_STEP: handled = rowStep(focused, left); break;
+            case CHIP_STEP: handled = chipStep(focused, left); break;
+            case GRID_STEP:
+                handled = gridStep(focused, left,
+                        dir == FocusDirectionPolicy.Dir.DOWN);
+                break;
+            case GRID_UP: handled = gridUp(focused); break;
+            case PENDING_GRID_STEP: handled = pendingGridStep(dir, left); break;
+            case PENDING_ROW_STEP: handled = pendingRowStep(left); break;
+            case SWITCH_ROW_DOWN: handled = switchRowAction(1, focused); break;
+            case SWITCH_ROW_UP: handled = switchRowAction(-1, focused); break;
+            case HERO_TO_ROW: handled = heroToRow(); break;
+            case HERO_ALIGN_TOP: handled = heroAlignTop(focused); break;
+            case LEFT_EDGE_GUARD: handled = leftEdgeGuard(focused); break;
+            default: handled = false; break;
         }
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && fixedHero
-                && e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN
-                && switchRow(1)) return true;
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && fixedHero
-                && e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_UP
-                && switchRow(-1)) return true;
-        // Left from the leftmost content must NOT jump to the R hub.
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
-                && e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_LEFT
-                && fixedHero) {
-            View focused = getCurrentFocus();
-            if (focused != null && !isInside(heroCarousel, focused)
-                    && (isInside(grid, focused) || isInside(headerBox, focused))) {
-                View next = android.view.FocusFinder.getInstance().findNextFocus(
-                        (ViewGroup) getWindow().getDecorView(), focused,
-                        View.FOCUS_LEFT);
-                if (next == null || (!isInside(grid, next)
-                        && !isInside(headerBox, next)
-                        && !isInside(heroCarousel, next))) return true;
-            }
+        return handled || super.dispatchKeyEvent(e);
+    }
+
+    private boolean rowStep(View focused, boolean left) {
+        View parent = focused.getParent() instanceof View
+                ? (View) focused.getParent() : null;
+        if (!(parent instanceof LinearLayout)
+                || !"posterRow".equals(parent.getTag())) {
+            if (left && leftEdgeGuard(focused)) return true;
+            // Row head (See-all): platform search, as before.
+            return super.dispatchKeyEvent(
+                    new android.view.KeyEvent(
+                            android.view.KeyEvent.ACTION_DOWN,
+                            left ? android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                                 : android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
         }
-        // Ladder: Down from Hero buttons lands on the first row CARD
-        // explicitly (platform search landed on the See-all head).
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
-                && e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN
-                && fixedHero && heroCarousel != null) {
-            View focused = getCurrentFocus();
-            if (focused != null && isInside(heroCarousel, focused)
-                    && !heroCarousel.isChipFocused()) {
-                setRowsOverHero(true);
-                if (focusFirstRowCard()) return true;
-                setRowsOverHero(false);
-            }
+        LinearLayout row = (LinearLayout) parent;
+        int target = FocusDirectionPolicy.rowTarget(
+                row.indexOfChild(focused), row.getChildCount(),
+                UiAdaptive.isRtl(this), left);
+        cancelPendingFocus();
+        if (target >= 0) row.getChildAt(target).requestFocus();
+        return true;
+    }
+
+    private boolean chipStep(View focused, boolean left) {
+        int target = FocusDirectionPolicy.rowTarget(
+                chipRow.indexOfChild(focused), chipRow.getChildCount(),
+                UiAdaptive.isRtl(this), left);
+        cancelPendingFocus();
+        if (target >= 0) chipRow.getChildAt(target).requestFocus();
+        return true;
+    }
+
+    private int gridPosOf(View focused) {
+        View child = focused;
+        while (child != null && child.getParent() != grid)
+            child = child.getParent() instanceof View
+                    ? (View) child.getParent() : null;
+        if (child == null) return RecyclerView.NO_POSITION;
+        RecyclerView.ViewHolder vh = grid.getChildViewHolder(child);
+        return vh == null ? RecyclerView.NO_POSITION
+                : vh.getBindingAdapterPosition();
+    }
+
+    private boolean gridStep(View focused, boolean left, boolean down) {
+        int pos = gridPosOf(focused);
+        if (pos == RecyclerView.NO_POSITION) return false;
+        int span = lm == null ? 6 : lm.getSpanCount();
+        int count = adapter == null ? 0 : adapter.getItemCount();
+        // Rapid repeats step from the pending target, not stale focus.
+        int base = pendingGridPos >= 0 ? pendingGridPos : pos;
+        int target = down
+                ? FocusDirectionPolicy.gridVerticalTarget(
+                        base, count, span, 1, true)
+                : FocusDirectionPolicy.gridHorizontalTarget(
+                        base, count, span, 1, UiAdaptive.isRtl(this), left);
+        if (target >= 0) focusHomeGridPos(target);
+        else if (pendingGridPos >= 0) focusHomeGridPos(pendingGridPos);
+        return true; // edge consumed, no wrap/jump
+    }
+
+    private boolean gridUp(View focused) {
+        if (grid == null || heroCarousel == null || liveMode) return false;
+        int pos = gridPosOf(focused);
+        int span = lm == null ? 0 : lm.getSpanCount();
+        int base = pendingGridPos >= 0 ? pendingGridPos : pos;
+        if (base >= 1 && base <= span && span > 0) {
+            returnToHeroTop();
+            return true;
         }
-        // Predictable scroll-to-top on TV:
-        //  - UP from inside the hero keeps the header aligned to the top of the viewport.
-        //  - UP from the first poster row (adapter positions 1..span, right below the
-        //    full-span header) returns to the top section and focuses the hero Play button,
-        //    instead of leaving the hero scrolled half off screen.
-        //  - Everywhere else the platform focus search handles UP/DOWN step by step.
-        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
-                && e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_UP
+        if (base > span && span > 0) {
+            // Deep grid Up: one row at a time from the pending target.
+            focusHomeGridPos(base - span);
+            return true;
+        }
+        return false;
+    }
+
+    private void returnToHeroTop() {
+        grid.scrollToPosition(0);
+        if (sceneOnly) {
+            sceneOnly = false;
+            heroCarousel.setSceneOnly(false);
+        }
+        cancelPendingFocus(); clearFocusHero();
+        final int gen = focusGen;
+        heroCarousel.post(() -> {
+            if (gen == focusGen) heroCarousel.requestInitialFocus();
+        });
+    }
+
+    private boolean pendingGridStep(FocusDirectionPolicy.Dir dir,
+                                    boolean left) {
+        if (adapter == null || lm == null) return false;
+        int span = lm.getSpanCount();
+        int count = adapter.getItemCount();
+        int target;
+        if (dir == FocusDirectionPolicy.Dir.DOWN)
+            target = FocusDirectionPolicy.gridVerticalTarget(
+                    pendingGridPos, count, span, 1, true);
+        else if (dir == FocusDirectionPolicy.Dir.UP)
+            target = FocusDirectionPolicy.gridVerticalTarget(
+                    pendingGridPos, count, span, 1, false);
+        else
+            target = FocusDirectionPolicy.gridHorizontalTarget(
+                    pendingGridPos, count, span, 1,
+                    UiAdaptive.isRtl(this), left);
+        // Edge: re-drive the pending landing; the press is consumed.
+        focusHomeGridPos(target >= 0 ? target : pendingGridPos);
+        return true;
+    }
+
+    private boolean pendingRowStep(boolean left) {
+        int delta = FocusDirectionPolicy.horizontalDelta(
+                UiAdaptive.isRtl(this), left);
+        pendingRowCardIdx = Math.max(0,
+                (pendingRowCardIdx < 0 ? 0 : pendingRowCardIdx) + delta);
+        focusGen++; // supersede the queued landing, re-drive below
+        java.util.List<View> rows = homeRowBoxes();
+        if (pendingRowIdx < rows.size()) {
+            View box = rows.get(pendingRowIdx);
+            View card = rowCardAt(box, pendingRowCardIdx);
+            final int gen = focusGen;
+            final int rowIdx = pendingRowIdx;
+            box.post(() -> {
+                if (gen != focusGen || pendingRowIdx != rowIdx) return;
+                View c = rowCardAt(box, pendingRowCardIdx);
+                if (c != null && c.requestFocus()) pendingRowIdx = -1;
+            });
+            if (card != null && card.requestFocus()) pendingRowIdx = -1;
+        }
+        return true;
+    }
+
+    private boolean switchRowAction(int dir, View focused) {
+        if (switchRow(dir)) return true;
+        // Up from the first row returns to the fixed Hero (owner bug:
+        // rows never gave the Hero back).
+        if (dir < 0 && focused != null && headerBox != null
+                && isInside(headerBox, focused)
+                && isFirstRowFocus(focused)
                 && grid != null && heroCarousel != null && !liveMode) {
-            View focused = getCurrentFocus();
-            if (focused != null && isInside(heroCarousel, focused)) {
-                // Only consume UP when the header is actually scrolled away from the
-                // top; when aligned, let the platform move focus up to Play/Details.
-                boolean headerMisaligned = headerBox != null
-                        && headerBox.getTop() < grid.getPaddingTop();
-                if (headerMisaligned) {
-                    grid.scrollToPosition(0);
-                    return true;
-                }
-            }
-            // UP from the first content row (continue/rails inside the
-            // header item) returns to the fixed full-screen Hero: scroll
-            // to top and focus Watch. This was the owner bug — Up from
-            // the rows never brought the Hero back.
-            if (focused != null && fixedHero && !isInside(heroCarousel, focused)
-                    && isInside(headerBox, focused) && isFirstRowFocus(focused)) {
-                grid.scrollToPosition(0);
-                cancelPendingFocus(); clearFocusHero();
-                final int gen = focusGen;
-                heroCarousel.post(() -> {
-                    if (gen == focusGen) heroCarousel.requestInitialFocus();
-                });
-                return true;
-            }
-            if (focused != null && isInside(grid, focused)) {
-                View child = focused;
-                while (child != null && child.getParent() != grid) {
-                    child = child.getParent() instanceof View ? (View) child.getParent() : null;
-                }
-                if (child != null) {
-                    RecyclerView.ViewHolder vh = grid.getChildViewHolder(child);
-                    int pos = vh == null ? RecyclerView.NO_POSITION : vh.getBindingAdapterPosition();
-                    int span = lm == null ? 0 : lm.getSpanCount();
-                    int base = pendingGridPos >= 0 ? pendingGridPos : pos;
-                    if (base >= 1 && base <= span && span > 0) {
-                        grid.scrollToPosition(0);
-                        if (sceneOnly) {
-                            sceneOnly = false;
-                            heroCarousel.setSceneOnly(false);
-                        }
-                        cancelPendingFocus(); clearFocusHero();
-                        final int gen = focusGen;
-                        heroCarousel.post(() -> {
-                            if (gen == focusGen)
-                                heroCarousel.requestInitialFocus();
-                        });
-                        return true;
-                    }
-                    if (base > span && span > 0 && fixedHero) {
-                        // Deep grid Up: one row at a time from the
-                        // pending target (never a jump to hero/R).
-                        focusHomeGridPos(base - span);
-                        return true;
-                    }
-                }
-            }
+            returnToHeroTop();
+            return true;
         }
-        return super.dispatchKeyEvent(e);
+        return false;
+    }
+
+    private boolean heroToRow() {
+        // A pending row switch outranks the ladder (rapid repeats).
+        if (pendingRowIdx >= 0 && switchRow(1)) return true;
+        if (heroCarousel == null || heroCarousel.isChipFocused())
+            return false;
+        setRowsOverHero(true);
+        // Focus memory: return to the remembered row/card by stable
+        // key; first-card landing only when nothing is remembered.
+        if (focusMemRow > 0 && restoreFocusMemory()) return true;
+        if (focusFirstRowCard()) return true;
+        setRowsOverHero(false);
+        return false;
+    }
+
+    private boolean restoreFocusMemory() {
+        java.util.List<View> rows = homeRowBoxes();
+        if (focusMemRow < 0 || focusMemRow >= rows.size()) return false;
+        activeRow = focusMemRow;
+        pendingRowIdx = focusMemRow;
+        View target = rows.get(focusMemRow);
+        target.setVisibility(View.VISIBLE);
+        target.setTag("homeRow");
+        View card = rowCardByKey(target,
+                rowCardMemory.get(focusMemRow), 0);
+        boolean landed = card != null && card.requestFocus();
+        for (int i = 0; i < rows.size(); i++) {
+            if (i == focusMemRow) continue;
+            rows.get(i).setVisibility(View.GONE);
+            rows.get(i).setTag("oneRowHidden");
+        }
+        if (landed) pendingRowIdx = -1;
+        return landed;
+    }
+
+    private boolean heroAlignTop(View focused) {
+        if (pendingRowIdx >= 0 && switchRow(-1)) return true;
+        if (grid == null || heroCarousel == null || liveMode) return false;
+        // Only consume UP when the header is scrolled away from the
+        // top; aligned, the platform moves focus to Play/Details.
+        boolean headerMisaligned = headerBox != null
+                && headerBox.getTop() < grid.getPaddingTop();
+        if (headerMisaligned) {
+            grid.scrollToPosition(0);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean leftEdgeGuard(View focused) {
+        // Left from the leftmost content must NOT jump to the R hub.
+        if (focused == null) return false;
+        View next = android.view.FocusFinder.getInstance().findNextFocus(
+                (ViewGroup) getWindow().getDecorView(), focused,
+                View.FOCUS_LEFT);
+        return next == null || (!isInside(grid, next)
+                && !isInside(headerBox, next)
+                && !isInside(heroCarousel, next));
     }
 
     /**
@@ -2243,6 +2327,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         int i = 0;
         for (final MatchPolicy.Fixture f : upcomingFixtures) {
             LinearLayout card = new LinearLayout(this);
+            card.setTag("match:" + f.id()); // stable focus-memory identity
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(18), dp(14), dp(18), dp(14));
             card.setFocusable(true);
@@ -2906,6 +2991,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             final boolean vod = c.kind() != Channel.KIND_LIVE;
             final boolean poster = vodStyle && vod;
             LinearLayout card = new LinearLayout(this);
+            card.setTag(c.key()); // stable focus-memory identity
             card.setOrientation(LinearLayout.VERTICAL);
             // No card background: poster floats over the scene; ring
             // clearance 9dp inside card bounds (Browse pattern).
@@ -3144,6 +3230,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             final int idx = i;
             final Store.HistoryEntry e = entries.get(i);
             LinearLayout item = new LinearLayout(this);
+            item.setTag(items.get(idx).key()); // stable focus-memory identity
             item.setOrientation(LinearLayout.VERTICAL);
             item.setPadding(dp(cwPad), dp(8), dp(cwPad), dp(6));
             item.setBackground(null);
