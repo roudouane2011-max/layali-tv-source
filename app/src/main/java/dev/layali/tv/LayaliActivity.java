@@ -40,6 +40,8 @@ public class LayaliActivity extends Activity {
      *  never a View reference: ensureVisibleFocus re-resolves it
      *  against the live tree after recycle/rebuild. */
     private String rememberedFocusKey;
+    /** Prefs slot name for this screen ("fk_homeactivity"), N1. */
+    private String focusSlot;
 
     /** Player keeps playing across a language change. */
     protected boolean recreateOnLanguageChange() { return true; }
@@ -70,6 +72,7 @@ public class LayaliActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         LIVE.add(this);
+        focusSlot = FocusMemory.slot(getClass());
         try {
             getWindow().setBackgroundDrawable(new ColorDrawable(Theme.BG));
             getWindow().getDecorView().setBackgroundColor(Theme.BG);
@@ -142,6 +145,7 @@ public class LayaliActivity extends Activity {
 
     @Override protected void onDestroy() {
         LIVE.remove(this);
+        if (isFinishing() && focusSlot != null) Store.clearFocusKey(focusSlot);
         for (Object[] slot : pendingDelayed) {
             if (slot[0] instanceof View)
                 ((View) slot[0]).removeCallbacks((Runnable) slot[2]);
@@ -233,6 +237,14 @@ public class LayaliActivity extends Activity {
                 Guard.count("ui.focusIssue");
                 return true;
             }
+            // Cold start after the process was killed: the RAM memory is
+            // gone, the persisted one is not (N1). Same key format, same
+            // 24 h expiry, ignored when the tree no longer resolves it.
+            String saved = focusSlot == null ? null : Store.focusKey(focusSlot);
+            if (saved != null && AppNav.restoreFocusKey(decorRoot, saved)) {
+                Guard.count("ui.focusIssue");
+                return true;
+            }
             View fallback = focusFallback();
             if (fallback != null && fallback.isShown()
                     && fallback.requestFocus()) {
@@ -285,6 +297,23 @@ public class LayaliActivity extends Activity {
         String key = AppNav.focusKeyOf(
                 getWindow().getDecorView(), focused);
         if (key != null) rememberedFocusKey = key;
+    }
+
+    /** Persist the current content focus so it survives a process kill
+     *  while the player is in front (N1). Written once per pause. */
+    private void persistFocus() {
+        if (focusSlot == null || isFinishing()) return;
+        try {
+            View f = getCurrentFocus();
+            String key = rememberedFocusKey;
+            if (f != null) {
+                String live = AppNav.focusKeyOf(getWindow().getDecorView(), f);
+                if (live != null) key = live;
+            }
+            if (FocusMemory.usable(key)) Store.putFocusKey(focusSlot, key);
+        } catch (Throwable ignored) {
+            // best effort: focus memory must never break a pause
+        }
     }
 
     private static View firstFocusable(View v, int[] budget) {
@@ -498,7 +527,15 @@ public class LayaliActivity extends Activity {
     /** Single core dispatch place: repeat-action guard, NavPolicy
      *  routing, surface repair, platform dispatch, then focus
      *  memory records where focus landed. */
+    /**
+     * True when this screen handles remote media keys itself. The player
+     * does (play/pause/stop belong to playback), every browsing screen
+     * leaves it to the base rule in MediaKeysPolicy.
+     */
+    protected boolean handlesMediaKeys() { return true; }
+
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (mediaKey(e)) return true;
         if (isRepeatActionKey(e)) return true;
         if (routeNavKey(e)) {
             if (e.getAction() == KeyEvent.ACTION_DOWN)
@@ -517,6 +554,44 @@ public class LayaliActivity extends Activity {
         return handled;
     }
 
+    /**
+     * N4: make the remote's Play button do something outside the player.
+     * Only ACTION_DOWN is acted on, and an unconsumed key falls through
+     * to the platform (returning true for a key that did nothing is how
+     * remotes start feeling broken).
+     */
+    private boolean mediaKey(KeyEvent e) {
+        if (!handlesMediaKeys() || e == null) return false;
+        int code = e.getKeyCode();
+        if (!MediaKeysPolicy.isMediaKey(code)) return false;
+        if (e.getAction() == KeyEvent.ACTION_UP) {
+            // Swallow the matching UP only when the DOWN was acted on.
+            boolean acted = lastMediaActed;
+            lastMediaActed = false;
+            return acted;
+        }
+        if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+        View focused = getCurrentFocus();
+        boolean clickable = focused != null && focused.isClickable()
+                && focused.isShown() && focused.isAttachedToWindow();
+        int action = MediaKeysPolicy.action(code, false, clickable);
+        if (!MediaKeysPolicy.consumeWhenHandled(action)) {
+            lastMediaActed = false;
+            return false;
+        }
+        lastMediaActed = true;
+        try {
+            Guard.count("ui.mediaKey");
+            focused.performClick();
+        } catch (Throwable ignored) {
+            lastMediaActed = false;
+            return false;
+        }
+        return true;
+    }
+
+    private boolean lastMediaActed;
+
     /** Record focus after the next layout pass: the view that lands is
      *  not always the one current right after dispatch (F3: focus moved
      *  through FocusFinder settles one frame later, so the old immediate
@@ -530,6 +605,7 @@ public class LayaliActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        persistFocus();
         landing.cancel();
         h.removeCallbacksAndMessages(null);
         super.onPause();

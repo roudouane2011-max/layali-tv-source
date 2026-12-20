@@ -552,4 +552,5 @@
     <string name="home_news">أخبار مهمة</string>
     <string name="m_newsrow">الأخبار في الرئيسية</string>
     <string name="d_newsrow">صف أخبار عربية عامة في الرئيسية</string>
+    <string name="a11y_current">‏%1$s — القسم الحالي</string>
 </resources>

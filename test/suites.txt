@@ -40,5 +40,9 @@ HomeLiveLayoutTest
 NavPolicyTest
 NetPolicyTest
 LandingTest
+FocusMemoryTest
+A11yLabelTest
+MediaKeysPolicyTest
+SkeletonPolicyTest
 PinPolicyTest
 ApiLevelTest

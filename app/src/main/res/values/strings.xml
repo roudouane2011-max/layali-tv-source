@@ -552,4 +552,5 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="home_news">Important news</string>
     <string name="m_newsrow">News on home</string>
     <string name="d_newsrow">General Arabic news row on Home</string>
+    <string name="a11y_current">%1$s — current section</string>
 </resources>

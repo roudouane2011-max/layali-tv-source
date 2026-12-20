@@ -63,6 +63,9 @@ import dev.layali.tv.guard.Watchdog;
  * OK opens the controls. INFO / MENU / long-press toggles the diagnostics HUD.
  */
 public class PlayerActivity extends LayaliActivity {
+    /** Playback owns PLAY/PAUSE/STOP here; the base rule must not fire. */
+    @Override protected boolean handlesMediaKeys() { return false; }
+
     @Override protected boolean recreateOnLanguageChange() { return false; }
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
