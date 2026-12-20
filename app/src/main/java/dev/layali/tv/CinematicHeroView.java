@@ -72,7 +72,7 @@ public final class CinematicHeroView extends FrameLayout {
         tv = isTv;
         setFocusable(false);
         // One solid black fallback; featured artwork is the only Hero backdrop.
-        ColorDrawable base = new ColorDrawable(PLUM);
+        ColorDrawable base = new ColorDrawable(BLACK);
         if (!isTv) {
             // Phone keeps the rounded compact card; TV Hero is full-bleed
             // edge to edge behind the top bar — no rounded card, no frame.
