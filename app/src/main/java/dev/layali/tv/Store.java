@@ -716,42 +716,49 @@ public final class Store {
 
     private static long lastHistorySyncNoticeMs;
 
-    public static synchronized void saveHistory(HistoryEntry e) {
+    public static void saveHistory(HistoryEntry e) {
         saveHistory(e, false);
     }
 
     /** Persist progress locally; requestSync=true is used when playback leaves an item. */
-    public static synchronized void saveHistory(HistoryEntry e, boolean requestSync) {
-        if (e == null || e.key == null || e.key.isEmpty()) return;
-        List<HistoryEntry> l = historyList();
-        for (int i = l.size() - 1; i >= 0; i--) if (e.key.equals(l.get(i).key)) l.remove(i);
-        l.add(0, e);
+    public static void saveHistory(HistoryEntry e, boolean requestSync) {
+        boolean notifySync = false;
+        synchronized (Store.class) {
+            if (e == null || e.key == null || e.key.isEmpty()) return;
+            List<HistoryEntry> l = historyList();
+            for (int i = l.size() - 1; i >= 0; i--) if (e.key.equals(l.get(i).key)) l.remove(i);
+            l.add(0, e);
 
-        Map<String, Long> tombs = readLongMap(histTombKey(currentProfile));
-        tombs.remove(e.key);
-        while (l.size() > 100) {
-            HistoryEntry dropped = l.remove(l.size() - 1);
-            if (dropped.key != null && !dropped.key.isEmpty())
-                tombs.merge(dropped.key, dropped.at, (a, b) -> Math.max(a, b));
-        }
-        writeHistoryFor(currentProfile, l, true);
-        writeLongMap(histTombKey(currentProfile), tombs);
+            Map<String, Long> tombs = readLongMap(histTombKey(currentProfile));
+            tombs.remove(e.key);
+            while (l.size() > 100) {
+                HistoryEntry dropped = l.remove(l.size() - 1);
+                if (dropped.key != null && !dropped.key.isEmpty())
+                    tombs.merge(dropped.key, dropped.at, (a, b) -> Math.max(a, b));
+            }
+            writeHistoryFor(currentProfile, l, true);
+            writeLongMap(histTombKey(currentProfile), tombs);
 
-        long now = System.currentTimeMillis();
-        if (requestSync || now - lastHistorySyncNoticeMs >= 60_000L) {
-            lastHistorySyncNoticeMs = now;
-            SbSync.noteLocalChange();
+            long now = System.currentTimeMillis();
+            if (requestSync || now - lastHistorySyncNoticeMs >= 60_000L) {
+                lastHistorySyncNoticeMs = now;
+                notifySync = true;
+            }
         }
+        // Do not acquire SbSync's session lock while holding Store's monitor.
+        if (notifySync) SbSync.noteLocalChange();
     }
 
-    public static synchronized void removeHistory(String key) {
+    public static void removeHistory(String key) {
         if (key == null || key.isEmpty()) return;
-        List<HistoryEntry> l = historyList();
-        for (int i = l.size() - 1; i >= 0; i--) if (key.equals(l.get(i).key)) l.remove(i);
-        writeHistoryFor(currentProfile, l, true);
-        Map<String, Long> tombs = readLongMap(histTombKey(currentProfile));
-        tombs.put(key, System.currentTimeMillis());
-        writeLongMap(histTombKey(currentProfile), tombs);
+        synchronized (Store.class) {
+            List<HistoryEntry> l = historyList();
+            for (int i = l.size() - 1; i >= 0; i--) if (key.equals(l.get(i).key)) l.remove(i);
+            writeHistoryFor(currentProfile, l, true);
+            Map<String, Long> tombs = readLongMap(histTombKey(currentProfile));
+            tombs.put(key, System.currentTimeMillis());
+            writeLongMap(histTombKey(currentProfile), tombs);
+        }
         SbSync.noteLocalChange();
     }
 
