@@ -636,6 +636,23 @@ public final class CinematicHeroView extends FrameLayout {
 
     public boolean isMatchMode() { return matchMode; }
 
+    /** True when (x,y) in this view's coords hits a visible action/chip. */
+    public boolean isPointOnAction(float x, float y) {
+        View[] acts = {watchButton, favButton, infoButton};
+        int[] loc = new int[2]; getLocationOnScreen(loc);
+        for (View a : acts) if (a.getVisibility() == VISIBLE) {
+            int[] al = new int[2]; a.getLocationOnScreen(al);
+            float ax = al[0] - loc[0], ay = al[1] - loc[1];
+            if (x >= ax && x <= ax + a.getWidth() && y >= ay && y <= ay + a.getHeight()) return true;
+        }
+        for (View ch : chipViews) if (ch.getVisibility() == VISIBLE) {
+            int[] al = new int[2]; ch.getLocationOnScreen(al);
+            float ax = al[0] - loc[0], ay = al[1] - loc[1];
+            if (x >= ax && x <= ax + ch.getWidth() && y >= ay && y <= ay + ch.getHeight()) return true;
+        }
+        return false;
+    }
+
     public int focusedChip() {
         for (int i = 0; i < chipViews.size(); i++)
             if (chipViews.get(i).isFocused()) return i;

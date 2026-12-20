@@ -40,8 +40,8 @@ public class IdentityTest {
         check("continue poster bounds", read(pkg+"HomeActivity.java").contains("plate IS the poster bounds"));
         check("selected detail hero upper", read(pkg+"HomeActivity.java").contains("showSelectedDetail"));
         check("match chips survive republish", read(pkg+"Catalog.java").contains("lastProgressivePublishMs"));
-        check("version 1.100/100", read("app/src/main/AndroidManifest.xml").contains("versionName=\"1.100\"")
-                && read("app/src/main/AndroidManifest.xml").contains("versionCode=\"101\""));
+        check("version 1.101/102", read("app/src/main/AndroidManifest.xml").contains("versionName=\"1.101\"")
+                && read("app/src/main/AndroidManifest.xml").contains("versionCode=\"102\""));
         check("phone hero pipeline ungated", read(pkg+"HomeActivity.java").contains("startHeroPipeline(candidates)")
                 && !read(pkg+"HomeActivity.java").contains("tvHero && TmdbClient.configured()"));
         check("almarai default font", theme.contains("fonts/almarai_regular.ttf")
@@ -51,7 +51,8 @@ public class IdentityTest {
         check("focus memory stable key", read(pkg+"HomeActivity.java").contains("rowCardMemory")
                 && read(pkg+"HomeActivity.java").contains("item.setTag(items.get(idx).key())"));
         check("hero row fixed zones", read(pkg+"CinematicHeroView.java").contains("setRowsOverZone")
-                && read(pkg+"HeroCarousel.java").contains("hero.setRowsOverZone(sceneOnlyFlag)"));
+                && read(pkg+"HeroCarousel.java").contains("hero.setRowsOverZone(true)")
+                && read(pkg+"HeroCarousel.java").contains("hero.setRowsOverZone(sceneOnly && focusOverride != null)"));
         System.out.println("IdentityTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

@@ -642,7 +642,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         discoveryBox.setVisibility(liveMode ? View.GONE : View.VISIBLE);
 
         heroCarousel = new HeroCarousel(this, tv);
-        fixedHero = !liveMode; // shared Hero state, independent TV/phone chrome and touch layout
+        fixedHero = tv && !liveMode; // fixed layer is TV-only: on phone it sat behind the full-screen grid+spacer, which swallowed every touch over the Hero (field defect 2026-12-20); phone Hero lives inside the scroll header
         // Instant match slide from prefs (0 delay on reopen); channels
         // resolve when the catalogue lands, fixtures refresh behind it.
         if (!liveMode) {
@@ -655,7 +655,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         }
         // Instant reopen: last proven featured set renders on the first
         // frame from disk; catalogue/TMDB refresh behind it.
-        HeroSnapshotPolicy.Snapshot snap = fixedHero
+        HeroSnapshotPolicy.Snapshot snap = !liveMode
                 ? HeroSnapshotStore.load(this) : null;
         if (snap != null) {
             snapshotShowing = true;
@@ -862,7 +862,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         grid.setClipChildren(false); grid.setClipToPadding(false);
         // TV: no side padding so the header Hero is truly full-bleed;
         // channel cards regain the 48dp safe margin by decoration.
-        grid.setPadding(tv ? 0 : dp(14), tv ? 0 : dp(14), tv ? 0 : dp(14), dp(22));
+        grid.setPadding(tv || !liveMode ? 0 : dp(14), tv || !liveMode ? 0 : dp(14), tv || !liveMode ? 0 : dp(14), dp(22)); // phone Home Hero full-bleed in header
         // Owner v1.59 B: NO background panel under the rows —
         // the fixed Hero backdrop is the only background, rows scroll
         // over the scene. Text readability comes from shadows only.

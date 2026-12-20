@@ -10,6 +10,7 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -84,6 +85,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         }
     };
     private Channel pendingMiniChannel;
+    private Channel heroChannel; // phone mini-hero current title
     // Focus memory per section (category/sort/card survive section switches).
     private static final java.util.Map<String, String> savedGroup = new java.util.HashMap<>();
     private static final java.util.Map<String, Integer> savedSort = new java.util.HashMap<>();
@@ -686,6 +688,48 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         if (tv) bar.addView(title, new LinearLayout.LayoutParams(0, WRAP, 1f));
         else { title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); col.addView(title, new LinearLayout.LayoutParams(MATCH, WRAP)); }
         if (!tv) col.addView(bar, new LinearLayout.LayoutParams(MATCH, WRAP));
+        if (!tv && vodMode) {
+            // Phone Movies/Series Hero (field defect 2026-12-20: no
+            // hero existed on phone at all, fullHero was TV-only).
+            // In-flow above chips/grid so touch reaches it: tap opens
+            // the title, horizontal swipe cycles featured titles,
+            // vertical swipe scrolls the poster grid below.
+            miniHero = new MiniHeroView(this);
+            int heroH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.44f);
+            LinearLayout.LayoutParams mhlp = new LinearLayout.LayoutParams(MATCH, heroH);
+            mhlp.topMargin = dp(10);
+            col.addView(miniHero, mhlp);
+            final float[] down = new float[2];
+            final long[] downMs = new long[1];
+            miniHero.setOnTouchListener((v, ev) -> {
+                int act = ev.getActionMasked();
+                if (act == MotionEvent.ACTION_DOWN) {
+                    down[0] = ev.getX(); down[1] = ev.getY();
+                    downMs[0] = ev.getEventTime();
+                    return true;
+                }
+                if (act == MotionEvent.ACTION_MOVE) {
+                    float dy = ev.getY() - down[1];
+                    if (Math.abs(dy) > dp(24) && grid != null) {
+                        grid.scrollBy(0, (int) -dy);
+                        down[1] = ev.getY();
+                    }
+                    return true;
+                }
+                if (act == MotionEvent.ACTION_UP) {
+                    float dx = ev.getX() - down[0], dy = ev.getY() - down[1];
+                    if (Math.abs(dx) > dp(56) && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                        boolean forward = UiAdaptive.isRtl(this) ? dx > 0 : dx < 0;
+                        cyclePhoneHero(forward ? 1 : -1);
+                    } else if (Math.abs(dx) < dp(16) && Math.abs(dy) < dp(16)
+                            && ev.getEventTime() - downMs[0] < 400) {
+                        openPhoneHero();
+                    }
+                    return true;
+                }
+                return true;
+            });
+        }
         // TV: sections/search/R live in the top bar; no duplicate header.
 
         heroArt = null;
@@ -1320,6 +1364,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
 
     private void bindMiniHero(final Channel c) {
         if (miniHero == null || c == null) return;
+        heroChannel = c;
         boolean ar = UiAdaptive.isRtl(this);
         // Page mode is the authoritative kind (instant items read LIVE).
         final int modeKind = "series".equals(mode)
@@ -1363,6 +1408,41 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             if (tm.found && c.key().equals(miniHero.shownKey()) && !isFinishing())
                 bindMiniHero(c);
         });
+    }
+
+    /** Phone hero tap: same destination as tapping its poster. */
+    private void openPhoneHero() {
+        if (heroChannel == null) return;
+        int p = -1;
+        for (int i = 0; i < shown.size(); i++)
+            if (shown.get(i).key().equals(heroChannel.key())) { p = i; break; }
+        if (p < 0) return;
+        Channel c = shown.get(p);
+        if ("series".equals(mode) && (xtreamMode
+                || (c.url != null && c.url.startsWith("stremio://series/")))) {
+            Intent i = new Intent(this, SeriesDetailActivity.class);
+            i.putExtra("seriesId", c.epgId);
+            i.putExtra("name", c.name);
+            i.putExtra("cover", c.logo);
+            i.putExtra("stremio", c.url != null && c.url.startsWith("stremio://"));
+            startActivity(i);
+            return;
+        }
+        Catalog.get().setPlaylist(new ArrayList<>(shown));
+        Intent i = new Intent(this, DetailActivity.class);
+        i.putExtra("pos", p);
+        startActivity(i);
+    }
+
+    /** Phone hero horizontal swipe: cycle featured titles in shown. */
+    private void cyclePhoneHero(int delta) {
+        if (shown.isEmpty()) return;
+        int cur = 0;
+        if (heroChannel != null)
+            for (int i = 0; i < shown.size(); i++)
+                if (shown.get(i).key().equals(heroChannel.key())) { cur = i; break; }
+        int next = ((cur + delta) % shown.size() + shown.size()) % shown.size();
+        bindMiniHero(shown.get(next));
     }
 
     /** Focused poster settles -> mini Hero follows calmly (no flicker). */

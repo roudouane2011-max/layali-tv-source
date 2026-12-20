@@ -737,13 +737,62 @@ public final class HeroCarousel extends FrameLayout {
         return hero.requestInitialFocus();
     }
 
+    private float touchDownX, touchDownY;
+    private long touchDownMs;
+    private boolean touchOnAction;
+
+    /** Phone touch (field defect 2026-12-20: Hero frozen to touch):
+     *  horizontal swipe switches the scene (RTL-aware), a scene tap
+     *  plays like TV OK, buttons/chips keep their own clicks, and
+     *  vertical movement is left to the parent scroll (rows below). */
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+        int a = ev.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            touchDownX = ev.getX(); touchDownY = ev.getY();
+            touchDownMs = ev.getEventTime();
+            touchOnAction = hero.isPointOnAction(ev.getX(), ev.getY());
             // Touch holds the current card for one cycle, not forever.
             h.removeCallbacks(tick);
             if (attached && !paused && slideCount() > 1) h.postDelayed(tick, AUTO_MS);
+        } else if (a == MotionEvent.ACTION_MOVE) {
+            float dx = ev.getX() - touchDownX, dy = ev.getY() - touchDownY;
+            if (Math.abs(dx) > dp(getContext(), 24) && Math.abs(dx) > Math.abs(dy) * 1.5f
+                    && getParent() != null)
+                getParent().requestDisallowInterceptTouchEvent(true);
+        } else if (a == MotionEvent.ACTION_UP && !tv) {
+            float dx = ev.getX() - touchDownX, dy = ev.getY() - touchDownY;
+            if (Math.abs(dx) > dp(getContext(), 56)
+                    && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                boolean forward = UiAdaptive.isRtl(getContext()) ? dx > 0 : dx < 0;
+                manual(forward ? 1 : -1);
+                return true; // swipe consumed: no button/scene click
+            }
+            if (!touchOnAction && Math.abs(dx) < dp(getContext(), 16)
+                    && Math.abs(dy) < dp(getContext(), 16)
+                    && ev.getEventTime() - touchDownMs < 400) {
+                tapScene();
+                return true;
+            }
         }
         return super.dispatchTouchEvent(ev);
+    }
+
+    /** Scene tap = TV OK: play featured, or watch the match channel. */
+    private void tapScene() {
+        if (focusOverride != null) {
+            if (actions != null) actions.onPlay(focusOverride);
+            return;
+        }
+        if (isMatchIndex(index)) {
+            if (matchListener != null && !matchChannels.isEmpty())
+                matchListener.onWatch(matchChannels.get(0));
+            else if (matchListener != null)
+                matchListener.onDetails(matchFixture, matchChannels);
+            return;
+        }
+        int cur = index - (matchFixture != null ? 1 : 0);
+        if (actions != null && cur >= 0 && cur < items.size())
+            actions.onPlay(items.get(cur));
     }
 
     @Override protected void onAttachedToWindow() {
