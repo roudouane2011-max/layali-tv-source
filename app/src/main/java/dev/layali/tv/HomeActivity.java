@@ -159,6 +159,20 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     private String catalogDataSig = "";
     /** Signature of continue-watching history; avoids rebuilding CW row when unchanged. */
     private String continueWatchSig = "";
+    /** Settings/profile signature used to refresh Home after returning from R pages. */
+    private String homeContextSig = "";
+    /** Smaller signature for changes that can invalidate the current Hero. */
+    private String homeHeroContextSig = "";
+    /** Favourite-set signature; favourites affect Hero candidate ordering. */
+    private String homeFavoriteSig = "";
+    /** Catalog display-policy signature; avoids needless DB republish for News/category changes. */
+    private String homeCatalogPolicySig = "";
+    /** Device form factor used to detect a display-mode change on resume. */
+    private boolean homeWasTv;
+    /** Invalidates discovery callbacks that outlive a profile/filter change. */
+    private volatile int discoveryGen;
+    /** Coalesces delayed news refreshes after the Home policy changes. */
+    private int newsFetchGen;
 
     private final Choreographer.FrameCallback jank = new Choreographer.FrameCallback() {
         @Override public void doFrame(long ns) {
@@ -179,9 +193,13 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         super.onCreate(b);
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
-        liveMode = AppNav.TAB_LIVE.equals(getIntent().getStringExtra("tab"))
-                || Store.settingInt("simplemode", 0) == 1; // simple/cafe mode: big live grid only
+        liveMode = requestedLiveMode(); // simple/cafe mode: big live grid only
         setContentView(build());
+        homeWasTv = UiAdaptive.capabilities(this).tv;
+        homeHeroContextSig = computeHomeHeroContextSig();
+        homeContextSig = computeHomeContextSig();
+        homeFavoriteSig = computeHomeFavoriteSig();
+        homeCatalogPolicySig = computeHomeCatalogPolicySig();
         // Reminder notification tap: play the matched channel once the
         // catalogue resolves it (same honest queue as snapshot Watch).
         String matchKey = getIntent() == null ? null
@@ -202,12 +220,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             // frame (owner 2026-12-20). Setting off = row never builds.
             if (Store.settingInt("newsrow", 0) == 0) {
                 buildNewsRow(NewsClient.cached(this));
-                postDelayed(() -> {
-                    if (isFinishing()) return;
-                    NewsClient.fetch(this, items -> {
-                        if (!isFinishing()) buildNewsRow(items);
-                    });
-                }, 2500);
+                scheduleNewsFetch(2500L);
             }
         }
         final long createAt = System.nanoTime();
@@ -276,6 +289,38 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     @Override protected void onResume() {
         super.onResume();
+        // Settings, profiles and the display-mode selector live outside Home.
+        // Reconcile them before drawing the old screen again; otherwise a
+        // profile switch leaves the previous profile's Continue row and Hero
+        // visible until a full process restart.
+        if (requestedLiveMode() != liveMode
+                || UiAdaptive.capabilities(this).tv != homeWasTv) {
+            recreate();
+            return;
+        }
+        String resumedHeroContext = computeHomeHeroContextSig();
+        String resumedContext = computeHomeContextSig();
+        String resumedFavoriteSig = computeHomeFavoriteSig();
+        String resumedCatalogPolicySig = computeHomeCatalogPolicySig();
+        boolean favoritesChanged = !resumedFavoriteSig.equals(homeFavoriteSig);
+        homeFavoriteSig = resumedFavoriteSig;
+        boolean contextChanged = !resumedContext.equals(homeContextSig);
+        if (contextChanged) {
+            boolean heroChanged = !resumedHeroContext.equals(homeHeroContextSig);
+            boolean catalogPolicyChanged = !resumedCatalogPolicySig.equals(homeCatalogPolicySig);
+            homeHeroContextSig = resumedHeroContext;
+            homeContextSig = resumedContext;
+            homeCatalogPolicySig = resumedCatalogPolicySig;
+            refreshHomeContext(heroChanged, catalogPolicyChanged);
+        }
+        if (favoritesChanged && !contextChanged) {
+            // A favourite toggled in Player/Details or merged from the
+            // account changes Hero priority even when Catalog.all() is
+            // byte-for-byte identical.
+            lastDiscoveryAll = null;
+            rebuildDiscovery();
+            if (favOnly) applyFilter();
+        }
         Catalog.get().refreshHealthSnapshot();
         // Sources may have arrived while this screen was paused (account sync from
         // the Account page): reload then, so pulled channels actually appear.
@@ -291,12 +336,20 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         refreshAccountChip();
         refreshSourceBanner();
         refreshFreshnessLine();
+        String previousContinueSig = continueWatchSig;
         if (dataChanged) {
             rebuildDiscovery();
             notifyGridPreservingFocus();
             catalogDataSig = newSig;
         } else {
             refreshContinue();
+            // Hero candidacy excludes watched titles and the local
+            // "because you watched" row depends on history too. A player
+            // return can change history without changing Catalog.all().
+            if (!previousContinueSig.equals(continueWatchSig)) {
+                lastDiscoveryAll = null;
+                rebuildDiscovery();
+            }
         }
         registerNetRetry();
         if (!liveMode && matchFixture != null) resolveMatchChannels();
@@ -398,6 +451,14 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     @Override protected void onDestroy() {
+        // Invalidate every worker callback before the view tree disappears;
+        // configuration recreation is not always reported as finishing.
+        ++heroPipelineGen;
+        ++discoveryGen;
+        ++newsFetchGen;
+        ++homeFilterGen;
+        ++matchGen;
+        ++focusGen;
         // No leaked executor thread or pending handler work holding
         // this dead screen (filter/match pipelines, countdown, the
         // deferred sync/audit posts).
@@ -422,9 +483,140 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        boolean targetLive = AppNav.TAB_LIVE.equals(intent.getStringExtra("tab"));
+        boolean targetLive = requestedLiveMode();
         if (targetLive != liveMode) { recreate(); return; }
         if (intent.getBooleanExtra("focusSearch", false)) focusSearchField();
+    }
+
+    /** Whether this instance should render the live/simple Home shell. */
+    private boolean requestedLiveMode() {
+        return AppNav.TAB_LIVE.equals(getIntent().getStringExtra("tab"))
+                || Store.settingInt("simplemode", 0) == 1;
+    }
+
+    /**
+     * Presentation inputs that can change while Home is stopped. Keeping
+     * this separate from the catalogue signature is important: profile
+     * history/favourites and display filters can change without changing a
+     * single Channel row.
+     */
+    private String computeHomeHeroContextSig() {
+        StringBuilder b = new StringBuilder(80);
+        b.append(Store.currentProfileId()).append('|')
+                .append(Store.isKidsProfile() ? 1 : 0).append('|')
+                .append(Store.settingInt("hideadult", 0)).append('|')
+                .append(Store.hideUnavailable() ? 1 : 0).append('|')
+                .append(Store.freeCatalogOn() ? 1 : 0).append('|')
+                .append(Store.settingInt("radiohome", 0)).append('|')
+                .append(UiAdaptive.isRtl(this) ? "rtl" : "ltr").append('|')
+                .append(Locale.getDefault().getLanguage());
+        return b.toString();
+    }
+
+    private String computeHomeContextSig() {
+        return computeHomeHeroContextSig() + '|'
+                + Store.settingInt("catorder", 0) + '|'
+                + Store.settingInt("newsrow", 0);
+    }
+
+    private String computeHomeCatalogPolicySig() {
+        return Store.currentProfileId() + '|'
+                + (Store.isKidsProfile() ? 1 : 0) + '|'
+                + Store.settingInt("hideadult", 0) + '|'
+                + (Store.hideUnavailable() ? 1 : 0) + '|'
+                + (Store.freeCatalogOn() ? 1 : 0);
+    }
+
+    /** Stable, small signature for the active profile's favourites. */
+    private String computeHomeFavoriteSig() {
+        try {
+            String uuid = "";
+            for (Store.ProfileInfo p : Store.profiles()) {
+                if (p.id == Store.currentProfileId()) {
+                    uuid = p.uuid == null ? "" : p.uuid;
+                    break;
+                }
+            }
+            java.util.Set<String> keys = Store.favoritesForUuid(uuid);
+            return keys.size() + ":" + keys.hashCode();
+        } catch (Throwable ignored) {
+            return "?";
+        }
+    }
+
+    /**
+     * Reconcile all Home-owned rows after leaving Settings/Account/Profile.
+     * The DB is republished so adult/kids and unavailable-source gates apply
+     * in both directions; generation guards prevent the old Hero pipeline
+     * from painting stale content over the new profile.
+     */
+    private void refreshHomeContext(boolean heroChanged, boolean catalogPolicyChanged) {
+        ++heroPipelineGen;
+        ++discoveryGen;
+        ++newsFetchGen;
+        ++focusGen;
+        pendingRowIdx = -1;
+        pendingRowCardIdx = -1;
+        pendingGridPos = -1;
+        lastDiscoveryAll = null;
+        lastChipSig = "\u0000";
+        railsSignature = "";
+        catalogDataSig = "";
+        continueWatchSig = "";
+        if (heroChanged) {
+            // A profile/filter transition must not leave the previous
+            // profile's snapshot scene visible while the new policy is
+            // resolving. The placeholder remains interactive-safe; the
+            // next proven set replaces it through the normal Hero policy.
+            hasReturnState = false;
+            returnFocusView = null;
+            returnFocusAdapterPos = RecyclerView.NO_POSITION;
+            returnHeroAction = -1;
+            returnHeroChip = -1;
+            snapshotShowing = false;
+            snapshotKeys.clear();
+            snapshotCurrentGone = false;
+            heroItems = new ArrayList<>();
+            clearFocusHero();
+            if (heroCarousel != null) {
+                heroCarousel.clearMetaOverrides();
+                heroCarousel.setItems(new ArrayList<>(), heroActions);
+                heroCarousel.setVisibility(View.VISIBLE);
+                if (heroSpacer != null) heroSpacer.setVisibility(View.VISIBLE);
+                if (discoveryBox != null) discoveryBox.setPadding(0, 0, 0, 0);
+            }
+        }
+        buildChips();
+        refreshContinue();
+        if (!liveMode) {
+            if (Store.settingInt("newsrow", 0) == 0) {
+                buildNewsRow(NewsClient.cached(this));
+                scheduleNewsFetch(250L);
+            } else {
+                buildNewsRow(new ArrayList<>());
+            }
+        }
+        applyFilter();
+        rebuildDiscovery();
+        // Catalog stores complete records in SQLite and applies these gates
+        // at publish time; no source re-download is needed for a profile or
+        // display-filter change. Category/news changes only rebuild Home;
+        // they must not force a full DB read.
+        if (catalogPolicyChanged) Catalog.get().republishFromDb();
+    }
+
+    /** Coalesce delayed news requests when Home settings change repeatedly. */
+    private void scheduleNewsFetch(long delayMs) {
+        final int gen = ++newsFetchGen;
+        postDelayed(() -> {
+            if (gen != newsFetchGen || isFinishing() || liveMode
+                    || Store.settingInt("newsrow", 0) != 0) return;
+            NewsClient.fetch(this, items -> {
+                if (gen == newsFetchGen && !isFinishing() && !liveMode
+                        && Store.settingInt("newsrow", 0) == 0)
+                    buildNewsRow(items);
+            });
+        }, Math.max(0L, delayMs));
     }
 
     /** TV rail "search": open the unified search screen (the field is not focusable on TV). */
@@ -2120,6 +2312,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         final String group = curGroup;
         final boolean live = liveMode;
         final List<Channel> all = Catalog.get().all();
+        final java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
+        final boolean adultFilter = Catalog.adultFilterEnabled();
         final int gen = ++homeFilterGen;
         if (homeBg.isShutdown()) return;
         homeBg.execute(() -> {
@@ -2128,6 +2322,10 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             ArrayList<Channel> out = new ArrayList<>();
             for (Channel c : all) {
                 if (live && c.kind() != Channel.KIND_LIVE) continue;
+                // Catalog normally publishes this gate already, but keep
+                // explicit searches safe during the short async window
+                // between a profile/filter change and DB republish.
+                if (Catalog.get().isAdultBlocked(c, adultAllowed, adultFilter)) continue;
                 if (hideBad && Catalog.get().healthStateFor(c.url) >= 2) continue;
                 if (fav && !Store.isFav(c)) continue;
                 if (group != null && !groupMatches(c.group, group)) continue;
@@ -2531,6 +2729,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // discovery scan (re-publishes during a refresh cycle re-ran it).
         if (all == lastDiscoveryAll) return;
         lastDiscoveryAll = all;
+        final int buildGen = ++discoveryGen;
         final java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
         final boolean hideBad = Store.hideUnavailable();
         final boolean radioHome = SettingsPolicy.radioHomeOn(Store.settingInt("radiohome", 0));
@@ -2675,7 +2874,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     addUnique(hero, c);
             }
             runOnUiThread(() -> {
-                if (isFinishing()) return;
+                if (buildGen != discoveryGen || isFinishing()) return;
                 PlatformCapabilities caps = UiAdaptive.capabilities(HomeActivity.this);
                 boolean tvHero = caps.tv;
                 TmdbClient.init(HomeActivity.this);
@@ -3596,9 +3795,15 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                                 notifyItemChanged(at);
                                 if (grid != null) grid.scrollToPosition(at);
                             }
+                            lastDiscoveryAll = null;
                             rebuildDiscovery();
                         });
                     }
+                    // Favourites participate in the Hero candidate pool;
+                    // invalidate discovery for both add and remove, not only
+                    // when the undo action restores a removed favourite.
+                    lastDiscoveryAll = null;
+                    rebuildDiscovery();
                     if (p != RecyclerView.NO_POSITION) notifyItemChanged(p);
                     return true;
                 }
@@ -3619,12 +3824,16 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         return sb.toString();
     }
 
-    /** Cheap signature of continue-watching history: entries count + url+position pairs. */
+    /** Cheap signature of continue-watching history: stable fields used by
+     *  both the row and discovery (one read, not two list parses). */
     private String computeContinueWatchSig() {
         StringBuilder sb = new StringBuilder();
-        sb.append(Store.historyList().size()).append('|');
-        for (Store.HistoryEntry e : Store.historyList()) {
-            sb.append(e.url).append(':').append(e.positionMs).append('|');
+        java.util.List<Store.HistoryEntry> history = Store.historyList();
+        sb.append(history.size()).append('|');
+        for (Store.HistoryEntry e : history) {
+            sb.append(e.key).append(':').append(e.url).append(':')
+                    .append(e.name).append(':').append(e.group).append(':')
+                    .append(e.positionMs).append(':').append(e.durationMs).append('|');
         }
         return sb.toString();
     }

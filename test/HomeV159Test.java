@@ -153,6 +153,14 @@ public class HomeV159Test {
                 && home.contains("buildNewsRow"));
         check("chips split semicolon", home.contains("g.split(\";\")")
                 && home.contains("groupMatches"));
+        check("home reconciles external context", home.contains("computeHomeContextSig")
+                && home.contains("refreshHomeContext(heroChanged, catalogPolicyChanged)")
+                && home.contains("requestedLiveMode() != liveMode"));
+        check("history invalidates Hero discovery", home.contains("previousContinueSig")
+                && home.contains("lastDiscoveryAll = null")
+                && home.contains("candidates.removeIf(HeroCarousel::isWatched)"));
+        check("stale discovery callback guarded", home.contains("buildGen != discoveryGen")
+                && home.contains("++discoveryGen"));
 
         // ---- layout numbers (1920x1080, density 2)
         check("hero 100% share", TopBarPolicy.homeHeroFits(1080,1080));
