@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -797,11 +798,19 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 for (int i = 0; i < hist.size(); i++)
                     recentRank.put(hist.get(i).key, i);
             } catch (Throwable ignored) {}
+            // Snapshot favourite state once per channel. The comparator may
+            // run O(n log n) times; reading Store repeatedly inside it
+            // adds avoidable work on large IPTV catalogues.
+            java.util.Set<String> favoriteKeys = new HashSet<>();
+            for (Channel c : out) {
+                if (Store.isFav(c)) favoriteKeys.add(c.key());
+            }
             java.util.Collections.sort(out, (a, b) -> {
                 int ra = recentRank.containsKey(a.key()) ? recentRank.get(a.key()) : Integer.MAX_VALUE;
                 int rb = recentRank.containsKey(b.key()) ? recentRank.get(b.key()) : Integer.MAX_VALUE;
                 if (ra != rb) return Integer.compare(ra, rb);
-                boolean fa = Store.isFav(a), fb = Store.isFav(b);
+                boolean fa = favoriteKeys.contains(a.key());
+                boolean fb = favoriteKeys.contains(b.key());
                 if (fa != fb) return fa ? -1 : 1;
                 return 0;
             });
