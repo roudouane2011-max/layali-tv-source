@@ -242,7 +242,7 @@ public class PlayerActivity extends LayaliActivity {
         bufferDeadlineAt = 0;
         Catalog.get().setPlaybackActive(false);
         Guard.setAlertListener(null);
-        saveHistoryCurrent();
+        saveHistoryCurrent(true);
         releasePlayer();
     }
 
@@ -1165,7 +1165,7 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     private void zapEpisode(int delta) {
-        saveHistoryCurrent();
+        saveHistoryCurrent(true);
         int target = findEpisode(pos, delta);
         if (target < 0 || target == pos) return;
         pos = target;
@@ -1175,6 +1175,10 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     private void saveHistoryCurrent() {
+        saveHistoryCurrent(false);
+    }
+
+    private void saveHistoryCurrent(boolean syncHistoryNow) {
         if (player == null || list == null || pos < 0 || pos >= list.size()) return;
         try {
             Channel c = list.get(pos);
@@ -1188,7 +1192,7 @@ public class PlayerActivity extends LayaliActivity {
             e.durationMs = dur > 0 ? dur : 0;
             e.positionMs = seekable() ? player.getCurrentPosition() : 0;
             e.at = System.currentTimeMillis();
-            Store.saveHistory(e);
+            Store.saveHistory(e, syncHistoryNow);
         } catch (Throwable ignored) {
             // history must never break playback
         }
@@ -1682,7 +1686,7 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     private void zap(int delta) {
-        saveHistoryCurrent();
+        saveHistoryCurrent(true);
         int n = list.size();
         pos = ((pos + delta) % n + n) % n;
         resumePosMs = -1;
@@ -2351,7 +2355,7 @@ public class PlayerActivity extends LayaliActivity {
                 int next = findEpisode(pos, 1);
                 if (next >= 0 && next != pos) {
                     Guard.log(Level.INFO, "player", "episode finished - next episode");
-                    saveHistoryCurrent();
+                    saveHistoryCurrent(true);
                     pos = next;
                     resumePosMs = -1;
                     startPlayback();
