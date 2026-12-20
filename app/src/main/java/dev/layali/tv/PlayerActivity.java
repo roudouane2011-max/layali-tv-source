@@ -130,6 +130,8 @@ public class PlayerActivity extends LayaliActivity {
     private boolean sleepDefaultArmed;
     private boolean resumeAskPending;
     private long resumeAskPosMs;
+    /** Activity-owned resume prompt; dismissed whenever this Activity stops. */
+    private android.app.AlertDialog resumeAskDialog;
     private android.media.audiofx.DynamicsProcessing dynamics;
     private android.media.audiofx.LoudnessEnhancer loudness;
     private final Runnable sleepTask = new Runnable() {
@@ -235,6 +237,7 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     @Override protected void onStop() {
+        dismissResumeAskDialog(); // keep resumeAskPending so onStart can show it again
         super.onStop();
         playGen++; // stop: invalidate every in-flight async result
         asyncToken++;
@@ -2421,28 +2424,49 @@ public class PlayerActivity extends LayaliActivity {
 
     /** Ask-me resume: viewer chooses resume vs start over. */
     private void showResumeAsk() {
+        if (isFinishing() || isDestroyed()) return;
+        if (resumeAskDialog != null && resumeAskDialog.isShowing()) return;
         stopOldSource(); // dialog must not have the old channel playing under it
         spinner.setVisibility(View.GONE);
         long mins = resumeAskPosMs / 60_000L;
-        new android.app.AlertDialog.Builder(this)
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.resume_ask_title)
                 .setMessage(getString(R.string.resume_ask_msg, mins))
                 .setPositiveButton(R.string.v_resume, (d, w) -> {
-                    if (!resumeAskPending) return;
+                    resumeAskDialog = null;
+                    if (!resumeAskPending || isFinishing() || isDestroyed()) return;
                     resumeAskPending = false;
                     resumePosMs = resumeAskPosMs;
                     spinner.setVisibility(View.VISIBLE);
                     restartCurrent();
                 })
                 .setNegativeButton(R.string.v_start, (d, w) -> {
-                    if (!resumeAskPending) return;
+                    resumeAskDialog = null;
+                    if (!resumeAskPending || isFinishing() || isDestroyed()) return;
                     resumeAskPending = false;
                     resumePosMs = -1;
                     spinner.setVisibility(View.VISIBLE);
                     restartCurrent();
                 })
                 .setCancelable(false)
-                .show();
+                .create();
+        resumeAskDialog = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (resumeAskDialog == dialog) resumeAskDialog = null;
+        });
+        dialog.show();
+    }
+
+    /** Dismiss the Activity-owned prompt without consuming the pending choice. */
+    private void dismissResumeAskDialog() {
+        android.app.AlertDialog dialog = resumeAskDialog;
+        resumeAskDialog = null;
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+    }
+
+    @Override protected void onDestroy() {
+        dismissResumeAskDialog();
+        super.onDestroy();
     }
 
     /** Volume normalisation engine: DynamicsProcessing compressor +
