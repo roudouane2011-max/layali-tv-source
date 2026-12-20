@@ -502,8 +502,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // Tapping opens the unified search screen (grouped movies/series/live).
         search.setFocusable(false);
         search.setCursorVisible(false);
-        // Search icon in the background's purple family, lighter shade
-        // (soft lavender BRAND_SOFT; measured contrast 8.7:1 vs purple bg).
+        // Search icon in the muted gold family, lighter shade
+        // (muted gold BRAND_SOFT; contrast checked against cinematic black).
         android.graphics.drawable.Drawable searchIcon =
                 getDrawable(R.drawable.ic_nav_search).mutate();
         searchIcon.setTint(Theme.BRAND_SOFT);
@@ -614,7 +614,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         discoveryBox.setVisibility(liveMode ? View.GONE : View.VISIBLE);
 
         heroCarousel = new HeroCarousel(this, tv);
-        fixedHero = tv && !liveMode;
+        fixedHero = !liveMode; // shared Hero state, independent TV/phone chrome and touch layout
         // Instant match slide from prefs (0 delay on reopen); channels
         // resolve when the catalogue lands, fixtures refresh behind it.
         if (!liveMode) {
@@ -660,7 +660,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         cwBox.setOrientation(LinearLayout.VERTICAL);
         cwBox.setGravity(Gravity.START); // WRAP title hugs the start edge (RTL-safe)
         cwBox.setPadding(dp(tv ? 48 : 14), 0, dp(tv ? 48 : 14), 0);
-        if (fixedHero) cwBox.setBackground(null); // rows float over the scene, no purple panel
+        if (fixedHero) cwBox.setBackground(null); // rows float over the scene, no panel
         cwBox.setVisibility(View.GONE);
         TextView cwTitle = Theme.text(this, getString(R.string.home_continue), 18, Theme.TEXT, true);
         // Start padding = card side padding (7dp): title text aligns
@@ -782,7 +782,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     if (rv.getChildAdapterPosition(child) == 0)
                         headerTop = child.getTop();
                 }
-                int heroH = HeroCarousel.preferredHeight(HomeActivity.this, true);
+                int heroH = HeroCarousel.preferredHeight(HomeActivity.this, tv);
                 boolean over = headerTop < -dp(8); // fade before rows reach Hero foreground
                 if (over != sceneOnly) {
                     sceneOnly = over;
@@ -797,7 +797,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // TV: no side padding so the header Hero is truly full-bleed;
         // channel cards regain the 48dp safe margin by decoration.
         grid.setPadding(tv ? 0 : dp(14), tv ? 0 : dp(14), tv ? 0 : dp(14), dp(22));
-        // Owner v1.59 B: NO black/purple background under the rows —
+        // Owner v1.59 B: NO background panel under the rows —
         // the fixed Hero backdrop is the only background, rows scroll
         // over the scene. Text readability comes from shadows only.
         if (tv) {
@@ -877,9 +877,16 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         LinearLayout.LayoutParams sdmlp = new LinearLayout.LayoutParams(MATCH, WRAP);
         sdmlp.topMargin = dp(4);
         selDetail.addView(selDetailMeta, sdmlp);
-        FrameLayout.LayoutParams sdlp = new FrameLayout.LayoutParams(dp(680), WRAP,
+        int detailWidth = tv ? dp(680) : Math.max(dp(240),
+                getResources().getDisplayMetrics().widthPixels - dp(36));
+        FrameLayout.LayoutParams sdlp = new FrameLayout.LayoutParams(detailWidth, WRAP,
                 Gravity.TOP | Gravity.START);
-        sdlp.setMargins(dp(48), dp(80), dp(48), 0);
+        sdlp.setMargins(dp(tv ? 48 : 18), dp(tv ? 80 : 72), dp(tv ? 48 : 18), 0);
+        if (!tv) {
+            selDetail.setPadding(dp(18), dp(12), dp(18), dp(10));
+            selDetailTitle.setTextSize(22);
+            selDetailMeta.setTextSize(12);
+        }
         root.addView(selDetail, sdlp);
 
         alerts = new AlertBar(this);
@@ -2511,7 +2518,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 TmdbClient.init(HomeActivity.this);
                 if (tvHero && TmdbClient.configured() && !candidates.isEmpty()) {
                     if (!snapshotShowing) {
-                        // Honest purple featured fallback while enrichment
+                        // Honest black featured fallback while enrichment
                         // populates; each backdrop-proven title joins live.
                         heroItems = new ArrayList<>();
                         if (heroCarousel != null) {
@@ -2521,7 +2528,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                             if (discoveryBox != null) discoveryBox.setPadding(0, 0, 0, 0);
                         }
                     }
-                    // Snapshot showing: NEVER reset to empty purple; the
+                    // Snapshot showing: NEVER reset to empty black; the
                     // pipeline refreshes behind it and swaps by policy.
                     startHeroPipeline(candidates);
                 } else if (tvHero && snapshotShowing) {
@@ -2647,7 +2654,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     /**
      * Proven set vs snapshot, by HeroSnapshotPolicy: keep the snapshot
      * scene until >=3 proven / shown item gone / same set (silent
-     * resolve). Never flicker back to empty purple.
+     * resolve). Never flicker back to empty black.
      */
     private void applyProven(List<Channel> proven, boolean pipelineDone) {
         if (heroCarousel == null) return;
@@ -2709,7 +2716,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     discoveryBox.setPadding(0,
                             dp(TopBarPolicy.TOPBAR_HEIGHT_DP + 8), 0, 0);
                 break;
-            default: // KEEP: snapshot (or honest purple) stays
+            default: // KEEP: snapshot (or honest black) stays
                 if (!snapshotShowing && proven.isEmpty() && pipelineDone
                         && matchFixture == null) {
                     heroCarousel.setVisibility(View.GONE);

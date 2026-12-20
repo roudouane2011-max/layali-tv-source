@@ -3,8 +3,8 @@ package dev.layali.tv;
 import android.content.Context;
 import dev.layali.tv.guard.Guard;
 import dev.layali.tv.guard.Level;
-import android.graphics.Outline;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.text.SpannableString;
@@ -12,7 +12,6 @@ import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -20,12 +19,12 @@ import android.widget.TextView;
 
 /**
  * Cinematic Home hero (owner-approved mockup nmwdhj-hero-lsynmy-y-layali,
- * «روعه طبقه» 2026-12-16). Full-bleed provider artwork behind a purple
+ * «روعه طبقه» 2026-12-16). Full-bleed provider artwork over a black
  * shade, gold-outlined badge, big title, meta line, description, gold
- * Watch button + round favourite/details actions, scene only
+ * Watch button + wide favourite/details actions, scene only
  * (floating poster deleted on owner order). No backdrop: poster enlarged
- * and blurred over the purple gradient — never a broken screen.
- * Home only: every other page keeps the single plain purple.
+ * and blurred over the black field — never a broken screen.
+ * Home only: other pages retain their own screen layouts.
  */
 public final class CinematicHeroView extends FrameLayout {
     private final ImageView backdrop;
@@ -58,34 +57,21 @@ public final class CinematicHeroView extends FrameLayout {
     // Reference match artwork (v1.62): loaded crests over the stadium
     // scene, drawn initial shields underneath as the load fallback.
     private final ImageView crest1, crest2, leagueLogo;
-    private final GradientDrawable baseBg;
+    private final ColorDrawable baseBg;
     private LinearLayout.LayoutParams infoLp;
     private LinearLayout.LayoutParams titleLp, metaLp, chipsLabelLp, chipsLp, actionsLp;
     private int matchGen;
 
-    private static final int PLUM = 0xFF08090D;
-    private static final int PLUM_SOFT = 0xFF1A1712;
+    private static final int BLACK = 0xFF050505;
 
     public CinematicHeroView(Context context, boolean isTv) {
         super(context);
         tv = isTv;
         setFocusable(false);
-        // Purple gradient base: the honest fallback when no artwork loads.
-        GradientDrawable base = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{PLUM_SOFT, 0xFF12100D, PLUM});
-        if (!isTv) {
-            // Phone keeps the rounded compact card; TV Hero is full-bleed
-            // edge to edge behind the top bar — no rounded card, no frame.
-            base.setCornerRadius(Theme.dp(context, 18));
-            setClipToOutline(true);
-            setOutlineProvider(new ViewOutlineProvider() {
-                @Override public void getOutline(View v, Outline o) {
-                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(),
-                            Theme.dp(v.getContext(), 18));
-                }
-            });
-        }
+        // One solid black fallback; featured artwork is the only Hero backdrop.
+        ColorDrawable base = new ColorDrawable(BLACK);
+        // TV and phone Home both use a full-bleed cinematic scene.
+        // Rounded cards belong to content tiles, never to the Hero backdrop.
         baseBg = base;
         setBackground(base);
 
@@ -93,7 +79,7 @@ public final class CinematicHeroView extends FrameLayout {
         backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
         backdrop.setAlpha(1f); // no Ken Burns / static zoom (low-memory TV)
         // No RenderEffect blur: on the owner's IRIS TV GPU it rendered the
-        // backdrop invisible (v1.44/v1.45 field proof — plain purple hero).
+        // backdrop invisible (v1.44/v1.45 field proof — plain black hero).
         // The low-resolution decode upscaled by CENTER_CROP is naturally
         // soft, costs nothing per frame, and always shows the artwork.
         backdrop.setContentDescription(null);
@@ -177,7 +163,7 @@ public final class CinematicHeroView extends FrameLayout {
         titleLp.topMargin = Theme.dp(context, 14);
         content.addView(title, titleLp);
 
-        meta = Theme.text(context, "", isTv ? 13 : 13, 0xFFF3E9FB, true);
+        meta = Theme.text(context, "", isTv ? 13 : 13, Theme.TEXT, true);
         meta.setIncludeFontPadding(true);
         meta.setMaxLines(1);
         meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -186,7 +172,7 @@ public final class CinematicHeroView extends FrameLayout {
         metaLp.topMargin = Theme.dp(context, 6);
         content.addView(meta, metaLp);
 
-        desc = Theme.text(context, "", 13, 0xFFEFE6F7, false);
+        desc = Theme.text(context, "", 13, Theme.TEXT, false);
         desc.setIncludeFontPadding(true); // Cairo descenders never clipped
         desc.setMaxLines(tv ? 3 : 2);
         desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -239,16 +225,17 @@ public final class CinematicHeroView extends FrameLayout {
         });
         actions.addView(watchButton);
 
-        favButton = roundButton(context, "+");
-        infoButton = roundButton(context, "i");
-        favButton.setMinWidth(Theme.dp(context, 46));
-        favButton.setPadding(Theme.dp(context, 14), 0, Theme.dp(context, 14), 0);
+        favButton = wideActionButton(context, "+");
+        infoButton = wideActionButton(context, "i");
+        favButton.setMinWidth(Theme.dp(context, 64));
+        favButton.setPadding(Theme.dp(context, 18), 0, Theme.dp(context, 18), 0);
         LinearLayout.LayoutParams favLp = new LinearLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT, Theme.dp(context, 46));
         favLp.setMarginStart(Theme.dp(context, 12));
         actions.addView(favButton, favLp);
         infoLp = new LinearLayout.LayoutParams(
                 Theme.dp(context, 46), Theme.dp(context, 46));
+        infoLp.width = Theme.dp(context, 64);
         infoLp.setMarginStart(Theme.dp(context, 10));
         actions.addView(infoButton, infoLp);
     }
@@ -281,6 +268,30 @@ public final class CinematicHeroView extends FrameLayout {
         return g;
     }
 
+    /** Wide floating action glyphs; focus uses a small 3D lift, not a ring. */
+    private TextView wideActionButton(Context c, String glyph) {
+        TextView t = Theme.text(c, glyph, 21, Theme.TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setFocusable(true);
+        t.setBackground(roundBg(c, false, false));
+        t.setElevation(0f);
+        t.setOnFocusChangeListener((v, focused) -> {
+            v.setBackground(roundBg(v.getContext(), focused, Boolean.TRUE.equals(v.getTag())));
+            ((TextView) v).setTextColor(focused ? Theme.ON_ACCENT : Theme.TEXT);
+            v.setElevation(focused ? Theme.dp(v.getContext(), 18) : 0f);
+            v.animate().cancel();
+            v.animate().scaleX(focused ? 1.10f : 1f)
+                    .scaleY(focused ? 1.10f : 1f)
+                    .translationY(focused ? -Theme.dp(v.getContext(), 4) : 0f)
+                    .translationZ(focused ? Theme.dp(v.getContext(), 20) : 0f)
+                    .setDuration(Theme.FOCUS_MS)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
+                    .start();
+        });
+        return t;
+    }
+
     private TextView roundButton(Context c, String glyph) {
         TextView t = Theme.text(c, glyph, 20, Theme.TEXT, true);
         t.setGravity(Gravity.CENTER);
@@ -299,14 +310,14 @@ public final class CinematicHeroView extends FrameLayout {
 
     private GradientDrawable roundBg(Context c, boolean focused, boolean added) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0x59000000);
-        g.setCornerRadius(Theme.dp(c, 12));
-        g.setStroke(Theme.dp(c, focused ? 3 : 1.5f),
-                focused || added ? Theme.GOLD : 0x66D6A52C);
+        g.setColor(focused ? Theme.GOLD : 0x59000000);
+        g.setCornerRadius(Theme.dp(c, 16));
+        g.setStroke(Theme.dp(c, focused || added ? 1 : 0),
+                focused || added ? Theme.GOLD : 0x00000000);
         return g;
     }
 
-    /** Purple shade: strong at reading-start, bottom fade into the page. */
+    /** Black shade: strong at reading-start, bottom fade into the page. */
     private LayerDrawable buildShade(Context c) {
         boolean rtl = UiAdaptive.isRtl(c);
         if (matchMode) {
@@ -319,7 +330,7 @@ public final class CinematicHeroView extends FrameLayout {
                     new StopShade(StopShade.SIDE, rtl)});
         }
         // Minimal readability shade only (owner v1.59: the scene is the
-        // background, no black/purple wash). No top layer: the top-bar
+        // background, no artificial wash). No top layer: the top-bar
         // scrim is scroll-driven and owns that zone alone.
         GradientDrawable side = new GradientDrawable(
                 rtl ? GradientDrawable.Orientation.RIGHT_LEFT
@@ -356,7 +367,7 @@ public final class CinematicHeroView extends FrameLayout {
         super.onLayout(changed, left, top, right, bottom);
         int w = right - left, h = bottom - top;
         if (w <= 0 || h <= 0) return;
-        // Root cause of the plain-purple hero (v1.44/v1.45): onMeasure only
+        // Root cause of the plain-black hero (v1.44/v1.45): onMeasure only
         // measures content, so FrameLayout never sized backdrop/shade —
         // they stayed 0x0 and the artwork never drew. Lay them out here.
         backdrop.layout(0, 0, w, h);

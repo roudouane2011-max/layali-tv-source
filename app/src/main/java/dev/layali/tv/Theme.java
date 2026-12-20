@@ -12,12 +12,12 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-/** Design tokens + small view factories ("Layali Night": deep indigo + gold). Everything is built in code: no layout XML. */
+/** Design tokens + small view factories (cinematic black + gold). Everything is built in code: no layout XML. */
 public final class Theme {
     /** The ONE unified solid page background color across the whole app. No gradients, no layers, no changes during navigation. */
-    public static final int BG = 0xFF08090D;
-    /** Simple glass (owner 2026-12-15): ONE purple background on every page,
-     *  no coloured cards/discs — surfaces are a barely-there lavender tint
+    public static final int BG = 0xFF050505;
+    /** Subtle gold-tinted surfaces over one solid black background,
+     *  no coloured cards/discs — surfaces are a barely-there warm gold tint
      *  so glyphs and text float over the single background. */
     public static final int SURFACE = 0x12D6A52C;
     /** Slightly stronger glass tint for rows/fields, still translucent. */
@@ -47,14 +47,14 @@ public final class Theme {
     /** Danger / delete colour. */
     public static final int DANGER = 0xFFF87171;
     /** Elevated card surface (cinema hero panels). */
-    public static final int BG_ELEVATED = 0xFF171717;
-    /** Cinematic neon/purple accent. */
-    public static final int NEON = 0xFFE8C766;
+    public static final int BG_ELEVATED = 0xFF111111;
+    /** Cinematic gold accent. */
+    public static final int NEON = 0xFFD6A52C;
     /** Hairline divider. */
     public static final int DIVIDER = 0xFF2A2519;
     /** Semi-transparent dark overlay for glass panels. */
     public static final int GLASS = 0xF2121110;
-    /** Purple brand accents. */
+    /** Gold brand accents. */
     public static final int BRAND = 0xFFD6A52C;
     public static final int BRAND_DEEP = 0xFF8A6A1F;
     public static final int BRAND_SOFT = 0xFFD8CDB4;
@@ -64,18 +64,18 @@ public final class Theme {
     private Theme() {}
 
     public static Typeface regular(Context c) {
-        if (fRegular == null) fRegular = load(c, "fonts/cairo_regular.ttf", Typeface.DEFAULT);
+        if (fRegular == null) fRegular = load(c, "fonts/almarai_regular.ttf", Typeface.DEFAULT);
         return fRegular;
     }
 
     public static Typeface bold(Context c) {
-        if (fBold == null) fBold = load(c, "fonts/cairo_bold.ttf", Typeface.DEFAULT_BOLD);
+        if (fBold == null) fBold = load(c, "fonts/almarai_bold.ttf", Typeface.DEFAULT_BOLD);
         return fBold;
     }
 
     /** Subtitle typeface per the "subfont" setting: 0=Cairo Bold, 1=Almarai Bold, 2=system. */
     public static Typeface subtitleTypeface(Context c) {
-        int mode = Store.settingInt("subfont", 0);
+        int mode = Store.settingInt("subfont", 1);
         if (mode == 1) {
             if (fAlmaraiBold == null) fAlmaraiBold = load(c, "fonts/almarai_bold.ttf", bold(c));
             return fAlmaraiBold;
@@ -98,59 +98,9 @@ public final class Theme {
 
     // ---------------------------------------------------------------- Solid background (single colour)
 
-    /**
-     * Purple-only field from the owner identity image (2026-12-15): crescent
-     * and all text removed, gradient + subtle ornament only, full-screen
-     * edge-to-edge as the ONE background of every screen incl. the nav rail.
-     * Drawn center-crop "cover", never stretched. A fresh
-     * drawable per root (shared bounds would clash); bitmap decoded once.
-     */
+    /** Solid cinematic black background. Artwork belongs to the Hero only. */
     public static android.graphics.drawable.Drawable unifiedBackground(Context c) {
-        android.graphics.Bitmap bmp = backgroundBitmap(c);
-        if (bmp == null) return new ColorDrawable(BG);
-        return new CoverDrawable(bmp);
-    }
-
-    private static android.graphics.Bitmap bgBitmapCached;
-    private static boolean bgBitmapTried;
-
-    private static synchronized android.graphics.Bitmap backgroundBitmap(Context c) {
-        if (!bgBitmapTried) {
-            bgBitmapTried = true;
-            try {
-                android.graphics.BitmapFactory.Options o =
-                        new android.graphics.BitmapFactory.Options();
-                o.inSampleSize = 2; // 960x540 identity field, cover-drawn
-                o.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565;
-                bgBitmapCached = android.graphics.BitmapFactory.decodeResource(
-                        c.getResources(), R.drawable.app_bg, o);
-            } catch (Exception ignored) { bgBitmapCached = null; }
-        }
-        return bgBitmapCached;
-    }
-
-    /** Center-crop cover drawable: uniform scale, centred, no distortion. */
-    static final class CoverDrawable extends android.graphics.drawable.Drawable {
-        private final android.graphics.Bitmap bmp;
-        private final android.graphics.Paint paint =
-                new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
-        CoverDrawable(android.graphics.Bitmap bmp) { this.bmp = bmp; }
-        @Override public void draw(android.graphics.Canvas cv) {
-            android.graphics.Rect b = getBounds();
-            if (b.width() <= 0 || b.height() <= 0) return;
-            float scale = Math.max(b.width() / (float) bmp.getWidth(),
-                    b.height() / (float) bmp.getHeight());
-            float dw = bmp.getWidth() * scale, dh = bmp.getHeight() * scale;
-            float left = b.left + (b.width() - dw) / 2f;
-            float top = b.top + (b.height() - dh) / 2f;
-            cv.drawBitmap(bmp, null,
-                    new android.graphics.RectF(left, top, left + dw, top + dh), paint);
-        }
-        @Override public void setAlpha(int a) { paint.setAlpha(a); }
-        @Override public void setColorFilter(android.graphics.ColorFilter cf) {
-            paint.setColorFilter(cf);
-        }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
+        return new ColorDrawable(BG);
     }
 
     /** Apply the unified identity background to a screen root. */
@@ -218,7 +168,7 @@ public final class Theme {
         return g;
     }
 
-    /** Chip/button: floating symbol+text on the single purple background.
+    /** Chip/button: floating symbol+text on the single black background.
      *  NO background fill, frame or glow anywhere (owner rule 2026-12-15):
      *  gold = current/primary, white bold + scale = focused. */
     public static TextView pill(Context c, String label, boolean primary) {
