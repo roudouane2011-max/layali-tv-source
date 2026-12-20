@@ -118,6 +118,125 @@ public final class SbClient {
         return r.ok;
     }
 
+
+    // ---- account key (end-to-end sync, docs/SYNC-E2E.md) ----
+    // Insert-only creation + epoch-conditional rotation. There is NO
+    // upsert path: a transient failure or a two-device race can never
+    // overwrite an existing wrapped DEK.
+
+    public static final int KEY_FOUND = 1;
+    public static final int KEY_ABSENT = 2;
+    public static final int KEY_ERROR = 3;
+
+    public static final class AccountKey {
+        public int state = KEY_ERROR;
+        public String wrapped = "";
+        public long epoch = 0;
+        public int httpCode = 0;
+    }
+
+    /** Fetch distinguishes ABSENT (200, empty array) from ERROR
+     *  (network/HTTP/malformed/table missing). Callers must treat
+     *  ERROR as "unknown", never as "first device". */
+    public AccountKey getAccountKey(SbSession s) {
+        if (s == null) return new AccountKey();
+        Resp r = call("GET",
+            "/rest/v1/layali_account_keys?select=wrapped_dek,epoch",
+            null, s.accessToken);
+        return parseAccountKey(r.body, r.code, r.ok);
+    }
+
+    static AccountKey parseAccountKey(String body, int code, boolean ok) {
+        AccountKey k = new AccountKey();
+        k.httpCode = code;
+        if (!ok || body == null) { k.state = KEY_ERROR; return k; }
+        String t = body.trim();
+        if ("[]".equals(t)) { k.state = KEY_ABSENT; return k; }
+        String w = firstWrappedDek(t);
+        if (w == null || w.isEmpty()) { k.state = KEY_ERROR; return k; }
+        k.state = KEY_FOUND;
+        k.wrapped = w;
+        k.epoch = parseEpoch(t);
+        return k;
+    }
+
+    static String firstWrappedDek(String json) {
+        if (json == null) return null;
+        int key = json.indexOf("\"wrapped_dek\"");
+        if (key < 0) return null;
+        int colon = json.indexOf(':', key);
+        if (colon < 0) return null;
+        int q1 = json.indexOf('"', colon);
+        if (q1 < 0) return null;
+        StringBuilder b = new StringBuilder();
+        for (int i = q1 + 1; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (c == '\\' && i + 1 < json.length()) {
+                b.append(json.charAt(++i));
+                continue;
+            }
+            if (c == '"') return b.length() == 0 ? null : b.toString();
+            b.append(c);
+        }
+        return null;
+    }
+
+    static long parseEpoch(String json) {
+        if (json == null) return 0;
+        int key = json.indexOf("\"epoch\"");
+        if (key < 0) return 0;
+        int colon = json.indexOf(':', key);
+        if (colon < 0) return 0;
+        long v = 0;
+        boolean any = false;
+        for (int i = colon + 1; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (c >= '0' && c <= '9') { v = v * 10 + (c - '0'); any = true; }
+            else if (any) break;
+            else if (c != ' ' && c != '\t') break;
+        }
+        return any ? v : 0;
+    }
+
+    /** Insert-only create. 201 = created; 409 = a row already exists
+     *  (race loser or already activated) and nothing was overwritten. */
+    public Resp insertAccountKey(SbSession s, String wrapped) {
+        if (s == null || wrapped == null || wrapped.isEmpty()) {
+            Resp r = new Resp(); r.code = 0; return r;
+        }
+        String body = "[{\"wrapped_dek\":\"" + SbJson.esc(wrapped) + "\"}]";
+        return call("POST", "/rest/v1/layali_account_keys",
+            body, s.accessToken, "return=representation");
+    }
+
+    public static boolean insertCreated(int httpCode) {
+        return httpCode == 201;
+    }
+
+    public static boolean insertConflict(int httpCode) {
+        return httpCode == 409;
+    }
+
+    /** Epoch-conditional rotation (device revoked): updates only the
+     *  row still at expectedEpoch. Empty representation = lost race. */
+    public Resp rotateAccountKey(SbSession s, String wrapped, long expectedEpoch) {
+        if (s == null || wrapped == null || wrapped.isEmpty()
+                || expectedEpoch <= 0) {
+            Resp r = new Resp(); r.code = 0; return r;
+        }
+        String body = "{\"wrapped_dek\":\"" + SbJson.esc(wrapped)
+            + "\",\"epoch\":" + (expectedEpoch + 1) + "}";
+        return call("PATCH",
+            "/rest/v1/layali_account_keys?epoch=eq." + expectedEpoch,
+            body, s.accessToken, "return=representation");
+    }
+
+    public static boolean rotateApplied(int httpCode, String body) {
+        return httpCode >= 200 && httpCode < 300 && body != null
+            && !"[]".equals(body.trim())
+            && firstWrappedDek(body) != null;
+    }
+
     // ---- pairing sessions ----
 
     /**
@@ -154,7 +273,10 @@ public final class SbClient {
     }
 
     /**
-     * Phone (signed in): confirm a code. RPC checks hash, server-time
+     * Phone (signed in): confirm a code. The payload carries the
+     * session only — never the E2E data key: a 6-digit code is
+     * offline-breakable from a leaked row, so a new device joins E2E
+     * with the 24-character recovery code instead (v1.105). RPC checks hash, server-time
      * expiry, per-user attempts and single-use in SQL, stores the
      * phone's session payload encrypted under the pairing code.
      * Distinct outcome — never a bare boolean.

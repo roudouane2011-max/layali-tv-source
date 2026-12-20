@@ -80,3 +80,6 @@ A11yLabel
 FocusMemory
 MediaKeysPolicy
 SkeletonPolicy
+SyncKeyEnvelope
+SyncKeyPolicy
+SyncCipher

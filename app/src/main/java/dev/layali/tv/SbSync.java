@@ -256,6 +256,7 @@ public final class SbSync {
     public static void signOut() {
         SbSession s = session();
         SbCrypto.forget();
+        SyncKeys.forget(s == null ? "" : s.userId);
         saveSession(null);
         Store.putAccountPref("sb_last_sync_at", "");
         Store.putAccountPref("sb_last_result", "");
@@ -428,6 +429,9 @@ public final class SbSync {
         long gen = accountGen;
         String uid = s.userId;
         SbClient client = SbClient.fromConfig();
+        // E2E (off by default): load local key / refresh locked hint.
+        // Never creates a key in the background (v1.105).
+        SyncKeys.prepare(client, s);
         String raw = client.pullRecordsRaw(s);
         if (raw == null && accountStill(gen, uid)) {
             // One forced-refresh retry (stale token), then honest failure.
@@ -528,6 +532,14 @@ public final class SbSync {
             Guard.log(Level.WARN, "sb", "sync aborted before push: account changed");
             return false;
         }
+        if (!pushAllowedNow(uid, remote)) {
+            // Locked device / rollback device facing l2 records, or
+            // E2E enabled without the key: pull-only. Pushing l1 (or a
+            // subset) over unreadable l2 would destroy account data.
+            Guard.log(Level.WARN, "sb", "sync pull-only: e2e guard");
+            recordResult("sb_sync_locked");
+            return true;
+        }
         boolean ok = client.pushRecords(s, SbMerge.toPush(merged, remote));
         if (ok) {
             lastPushMs = pushWatermarkMs;
@@ -613,7 +625,13 @@ public final class SbSync {
         try { sourcesPlain = Store.sourcesPlainJson(); }
         catch (Exception e) { return null; }
         if (sourcesPlain == null || sourcesPlain.isEmpty()) return null;
-        String cipher = SbCrypto.encrypt(accountId, sourcesPlain);
+        // Write l2 only when the user activated E2E AND this device
+        // holds the key. Enabled-but-locked builds an l1 snapshot for
+        // merge/apply only; the push guard blocks pushing it.
+        boolean wantE2e = SyncKeys.enabled(accountId);
+        SyncCipher syncCipher = SyncCipher.forAccount(accountId,
+                wantE2e && SyncCipher.e2eActive(accountId));
+        String cipher = syncCipher.encrypt(sourcesPlain);
         if (cipher == null || cipher.isEmpty()) return null;
         for (Store.ProfileInfo p : Store.profiles()) {
             if (p.uuid == null || p.uuid.isEmpty()) continue;
@@ -632,7 +650,7 @@ public final class SbSync {
                 payload.put("sources_enc_blob", cipher);
                 try { historyPlain = historyPlainJson(p.uuid); }
                 catch (Exception e) { return null; }
-                String historyCipher = SbCrypto.encrypt(accountId, historyPlain);
+                String historyCipher = syncCipher.encrypt(historyPlain);
                 if (historyCipher == null || historyCipher.isEmpty()) return null;
                 // Watch history contains stream URLs (which may carry credentials),
                 // so it is encrypted with the same account-scoped AES-GCM envelope.
@@ -660,7 +678,10 @@ public final class SbSync {
                 + "@" + Store.settingAt("applang")
                 + "|" + Store.exportProfileTombs()
                 + "|" + SbCrypto.sha256Hex(historyPlain)
-                + "|" + settingsJson().toString();
+                + "|" + settingsJson().toString()
+                // Migration: mode/key change alone re-pushes every
+                // record in the new format (l1->l2 and rotation).
+                + "|" + syncCipher.migrationTag();
             String hash = SbCrypto.sha256Hex(hashInput);
             String hashKey = "sb_hash_" + p.uuid;
             String updKey = "sb_updated_" + p.uuid;
@@ -762,7 +783,8 @@ public final class SbSync {
         String encrypted = payload.optString("history_enc_blob", "");
         if (encrypted.isEmpty()) return; // older clients did not publish watch history
         try {
-            String plain = SbCrypto.decrypt(accountId, encrypted);
+            String plain = SyncCipher.forAccount(accountId,
+                    SyncKeys.enabled(accountId)).decrypt(encrypted);
             if (plain == null) {
                 Guard.log(Level.WARN, "sb", "watch history decrypt failed; local history preserved");
                 return;
@@ -836,8 +858,9 @@ public final class SbSync {
                                           SbMerge.Record r) {
         try {
             JSONObject p = new JSONObject(r.payload);
-            String plain = SbCrypto.decrypt(accountId,
-                p.optString("sources_enc_blob", ""));
+            String plain = SyncCipher.forAccount(accountId,
+                    SyncKeys.enabled(accountId))
+                .decrypt(p.optString("sources_enc_blob", ""));
             if (plain == null) return -1;
             return Store.mergeRemoteSourcesDetailed(plain)[0];
         } catch (Exception e) {
@@ -845,6 +868,124 @@ public final class SbSync {
         }
     }
 
+
+
+    // ---- end-to-end sync keys (v1.105; off by default) ----
+
+    public interface CodeCallback { void onCode(String code); }
+
+    public static int e2eState() {
+        SbSession s = session();
+        return s == null ? SyncKeyPolicy.MODE_L1
+                : SyncKeys.stateFast(s.userId);
+    }
+
+    public static boolean e2eEnabled() {
+        SbSession s = session();
+        return s != null && SyncKeys.enabled(s.userId);
+    }
+
+    public static String e2eNote() { return SyncKeys.lastNote(); }
+
+    public static String e2eRecoveryCode() {
+        SbSession s = session();
+        return s == null ? "" : SyncKeys.recoveryCode(s.userId);
+    }
+
+    /** Begin activation/rotation: returns the code to DISPLAY. The
+     *  caller must show it and get explicit confirmation before
+     *  e2eCommit; cancelling writes nothing anywhere. */
+    public static String e2eBegin(boolean rotation) {
+        SbSession s = session();
+        return s == null ? null : SyncKeys.beginActivation(s.userId, rotation);
+    }
+
+    public static void e2eCancelPending() { SyncKeys.cancelPending(); }
+
+    public static void e2eCommit(final boolean rotation, final Callback cb) {
+        new Thread(() -> {
+            SbSession s = freshSession(false);
+            if (s == null) { post(cb, false, "e2e_failed"); return; }
+            long gen = accountGen;
+            boolean ok = rotation
+                    ? SyncKeys.commitRotation(SbClient.fromConfig(), s)
+                    : SyncKeys.commitActivation(SbClient.fromConfig(), s);
+            if (ok && accountStill(gen, s.userId)) {
+                boolean synced = syncNowInternal();
+                post(cb, true, synced ? "sb_synced" : "e2e_on_pending");
+            } else {
+                post(cb, false, "e2e_" + SyncKeys.lastNote());
+            }
+        }).start();
+    }
+
+    public static void e2eUnlock(final String code, final Callback cb) {
+        new Thread(() -> {
+            SbSession s = freshSession(false);
+            if (s == null) { post(cb, false, "e2e_failed"); return; }
+            long gen = accountGen;
+            boolean ok = SyncKeys.unlock(SbClient.fromConfig(), s, code);
+            if (ok && accountStill(gen, s.userId)) {
+                boolean synced = syncNowInternal();
+                post(cb, true, synced ? "sb_synced" : "e2e_on_pending");
+            } else {
+                post(cb, false, "e2e_" + SyncKeys.lastNote());
+            }
+        }).start();
+    }
+
+    public static void e2eDisable() {
+        SbSession s = session();
+        if (s != null) SyncKeys.disable(s.userId);
+    }
+
+    public static void e2eReencrypt() {
+        SyncKeys.reencryptNow();
+        syncInBackground();
+    }
+
+    /** Any remote record sealed l2 (sources or history blob)? */
+    static boolean remoteHasL2(List<SbMerge.Record> remote) {
+        if (remote == null) return false;
+        for (SbMerge.Record r : remote) {
+            if (r == null || r.payload == null) continue;
+            try {
+                JSONObject p = new JSONObject(r.payload);
+                if (SbCrypto.isEndToEnd(p.optString("sources_enc_blob", ""))
+                        || SbCrypto.isEndToEnd(
+                                p.optString("history_enc_blob", ""))) {
+                    return true;
+                }
+            } catch (Exception ignored) { Guard.ignored("sync", ignored); }
+        }
+        return false;
+    }
+
+    /** Can this device actually open the remote l2 blobs (right key)? */
+    static boolean remoteL2Readable(String uid, List<SbMerge.Record> remote) {
+        SyncCipher c = SyncCipher.forAccount(uid, SyncKeys.enabled(uid));
+        if (!c.canReadE2e()) return false;
+        if (remote == null) return true;
+        for (SbMerge.Record r : remote) {
+            if (r == null || r.payload == null) continue;
+            try {
+                JSONObject p = new JSONObject(r.payload);
+                String src = p.optString("sources_enc_blob", "");
+                if (SbCrypto.isEndToEnd(src) && c.decrypt(src) == null) {
+                    return false;
+                }
+            } catch (Exception ignored) { Guard.ignored("sync", ignored); }
+        }
+        return true;
+    }
+
+    static boolean pushAllowedNow(String uid, List<SbMerge.Record> remote) {
+        boolean enabled = SyncKeys.enabled(uid);
+        SyncCipher c = SyncCipher.forAccount(uid, enabled);
+        if (enabled && !c.canReadE2e()) return false; // locked: pull-only
+        return SyncKeyPolicy.pushAllowed(remoteHasL2(remote),
+                c.encryptsEndToEnd(), remoteL2Readable(uid, remote));
+    }
 
     // ---- device registry (prepared schema; honest when absent) ----
 

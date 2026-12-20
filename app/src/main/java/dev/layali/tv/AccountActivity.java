@@ -305,6 +305,9 @@ public class AccountActivity extends LayaliActivity {
                 in ? syncValue() : getString(R.string.acct_sync_off),
                 v -> { if (in) doSync(); else SbSync.signInBrowser(this); }));
 
+        right.addView(row(R.drawable.ic_nav_account, getString(R.string.acct_e2e),
+                in ? e2eValue() : getString(R.string.acct_e2e_guest),
+                v -> { if (in) showE2e(); else toast(getString(R.string.acct_e2e_guest)); }));
         right.addView(sectionTitle(getString(R.string.acct_security)));
         right.addView(row(R.drawable.ic_nav_settings, getString(R.string.acct_kids_pin),
                 kidsPinValue(),
@@ -686,6 +689,168 @@ public class AccountActivity extends LayaliActivity {
         code.requestFocus();
     }
 
+
+    // ---- end-to-end sync (v1.105; off by default, user-activated) ----
+
+    private String e2eValue() {
+        switch (SbSync.e2eState()) {
+            case SyncKeyPolicy.MODE_L2:
+                return getString(R.string.acct_e2e_on);
+            case SyncKeyPolicy.NEEDS_UNLOCK:
+                return getString(R.string.acct_e2e_locked);
+            case SyncKeyPolicy.NEEDS_ACTIVATION:
+                return getString(R.string.acct_e2e_new);
+            default:
+                return getString(R.string.acct_e2e_plain);
+        }
+    }
+
+    private void showE2e() {
+        int st = SbSync.e2eState();
+        if (st == SyncKeyPolicy.MODE_L2) showE2eOn();
+        else if (st == SyncKeyPolicy.NEEDS_UNLOCK) showE2eUnlock();
+        else showE2eEnable();
+    }
+
+    private LinearLayout e2ePanel(Dialog d, String title, String body) {
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(30), dp(26), dp(30), dp(26));
+        Theme.applyBackground(panel);
+        panel.addView(Theme.text(this, title, 22, Theme.GOLD, true));
+        TextView sub = Theme.text(this, body, 15, Theme.MUTED, false);
+        sub.setPadding(0, dp(12), 0, dp(16));
+        panel.addView(sub);
+        return panel;
+    }
+
+    private TextView e2ePill(LinearLayout panel, String label, boolean primary) {
+        TextView b = Theme.pill(this, label, primary);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        lp.topMargin = dp(10);
+        panel.addView(b, lp);
+        return b;
+    }
+
+    private void showE2eEnable() {
+        final Dialog d = new Dialog(this);
+        LinearLayout panel = e2ePanel(d, getString(R.string.e2e_title),
+                getString(R.string.e2e_enable_body));
+        TextView go = e2ePill(panel, getString(R.string.e2e_enable), true);
+        TextView cancel = e2ePill(panel, getString(R.string.acct_cancel), false);
+        go.setOnClickListener(v -> { d.dismiss(); showE2eCode(false); });
+        cancel.setOnClickListener(v -> d.dismiss());
+        showDialog(d, panel);
+        go.requestFocus();
+    }
+
+    /** Mandatory code display BEFORE any l2 write: activation/rotation
+     *  commits only from the explicit "I saved the code" button. */
+    private void showE2eCode(final boolean rotation) {
+        final String code = SbSync.e2eBegin(rotation);
+        if (code == null) { toast(getString(R.string.e2e_activate_failed)); return; }
+        final Dialog d = new Dialog(this);
+        LinearLayout panel = e2ePanel(d, getString(R.string.e2e_code_title),
+                getString(rotation ? R.string.e2e_rotate_body
+                        : R.string.e2e_code_body));
+        TextView codeView = Theme.text(this, code, 24, Theme.GOLD, true);
+        codeView.setGravity(Gravity.CENTER);
+        codeView.setTextDirection(View.TEXT_DIRECTION_LTR);
+        codeView.setPadding(0, dp(8), 0, dp(8));
+        panel.addView(codeView);
+        TextView copy = e2ePill(panel, getString(R.string.e2e_copy), false);
+        TextView saved = e2ePill(panel, getString(rotation
+                ? R.string.e2e_rotate_saved : R.string.e2e_code_saved), true);
+        TextView cancel = e2ePill(panel, getString(R.string.acct_cancel), false);
+        copy.setOnClickListener(v -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                    getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(
+                    android.content.ClipData.newPlainText("layali", code));
+            toast(getString(R.string.e2e_copied));
+        });
+        saved.setOnClickListener(v -> SbSync.e2eCommit(rotation, (ok, msg) -> {
+            if (ok) {
+                d.dismiss();
+                toast(SbMessages.describe(this, msg));
+                recreate();
+            } else if ("e2e_already_exists".equals(msg)
+                    || "e2e_race_lost".equals(msg)) {
+                d.dismiss();
+                toast(getString(R.string.e2e_exists));
+                recreate();
+            } else {
+                toast(getString(R.string.e2e_activate_failed));
+            }
+        }));
+        cancel.setOnClickListener(v -> {
+            SbSync.e2eCancelPending();
+            d.dismiss();
+        });
+        d.setOnCancelListener(x -> SbSync.e2eCancelPending());
+        showDialog(d, panel);
+        saved.requestFocus();
+    }
+
+    private void showE2eUnlock() {
+        final Dialog d = new Dialog(this);
+        LinearLayout panel = e2ePanel(d, getString(R.string.e2e_unlock_title),
+                getString(R.string.e2e_unlock_body));
+        final EditText code = Theme.field(this,
+                getString(R.string.e2e_unlock_hint),
+                android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        code.setTextDirection(View.TEXT_DIRECTION_LTR);
+        panel.addView(code, new LinearLayout.LayoutParams(MATCH, WRAP));
+        TextView ok = e2ePill(panel, getString(R.string.e2e_unlock_ok), true);
+        TextView cancel = e2ePill(panel, getString(R.string.acct_cancel), false);
+        ok.setOnClickListener(v -> SbSync.e2eUnlock(
+                code.getText().toString(), (good, msg) -> {
+                    if (good) {
+                        d.dismiss();
+                        toast(getString(R.string.e2e_unlocked));
+                        recreate();
+                    } else {
+                        toast(getString("e2e_wrong_code".equals(msg)
+                                || "e2e_bad_code".equals(msg)
+                                ? R.string.e2e_bad_code
+                                : R.string.e2e_activate_failed));
+                    }
+                }));
+        cancel.setOnClickListener(v -> d.dismiss());
+        showDialog(d, panel);
+        code.requestFocus();
+    }
+
+    private void showE2eOn() {
+        final Dialog d = new Dialog(this);
+        LinearLayout panel = e2ePanel(d, getString(R.string.e2e_title),
+                getString(R.string.e2e_on_body));
+        TextView show = e2ePill(panel, getString(R.string.e2e_show_code), false);
+        TextView reenc = e2ePill(panel, getString(R.string.e2e_reencrypt), false);
+        TextView off = e2ePill(panel, getString(R.string.e2e_disable), false);
+        TextView cancel = e2ePill(panel, getString(R.string.acct_cancel), true);
+        show.setOnClickListener(v -> {
+            String code = SbSync.e2eRecoveryCode();
+            toast(code.isEmpty() ? getString(R.string.e2e_code_missing) : code);
+        });
+        reenc.setOnClickListener(v -> {
+            SbSync.e2eReencrypt();
+            toast(getString(R.string.e2e_reencrypt_queued));
+            d.dismiss();
+        });
+        off.setOnClickListener(v -> {
+            SbSync.e2eDisable();
+            toast(getString(R.string.e2e_disabled));
+            d.dismiss();
+            recreate();
+        });
+        cancel.setOnClickListener(v -> d.dismiss());
+        showDialog(d, panel);
+        cancel.requestFocus();
+    }
+
     private void showSignOutConfirm() {
         if (!SbSync.signedIn()) { toast(getString(R.string.acct_guest_no_account)); return; }
         final Dialog d = new Dialog(this);
@@ -773,7 +938,14 @@ public class AccountActivity extends LayaliActivity {
                             SbSync.revokeDevice(dev.id, (ok, msg) -> {
                                 toast(ok ? getString(R.string.acct_device_revoked)
                                         : getString(R.string.acct_not_activated));
-                                if (ok) { d.dismiss(); showDevices(); }
+                                if (ok) {
+                                    d.dismiss();
+                                    // Revoked device may hold the old
+                                    // DEK: rotate behind a mandatory
+                                    // new recovery-code display.
+                                    if (SbSync.e2eEnabled()) showE2eCode(true);
+                                    else showDevices();
+                                }
                             });
                         });
                 list.addView(r);

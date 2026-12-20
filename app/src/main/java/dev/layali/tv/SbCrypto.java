@@ -120,6 +120,63 @@ public final class SbCrypto {
         return s != null && s.startsWith(PREFIX);
     }
 
+
+    // ---- E2E records (v1.105) ----------------------------------------
+    // "l2:" = sealed under the user's own data key (DEK), with GCM AAD
+    // bound to the account id. "l1:" stays readable forever. A failed
+    // l2 write returns null; callers must abort, never downgrade to l1.
+
+    public static final String E2E_PREFIX = "l2:";
+
+    public static byte[] l2Aad(String accountId) {
+        return ("layali-l2:" + (accountId == null ? "" : accountId))
+            .getBytes(StandardCharsets.UTF_8);
+    }
+
+    public static String encryptWithKey(byte[] key, String plain, String accountId) {
+        if (key == null || key.length != 32 || plain == null
+                || accountId == null || accountId.isEmpty()) return null;
+        try {
+            byte[] iv = new byte[IV_BYTES];
+            new SecureRandom().nextBytes(iv);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"),
+                new GCMParameterSpec(128, iv));
+            c.updateAAD(l2Aad(accountId));
+            byte[] ct = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+            byte[] blob = new byte[iv.length + ct.length];
+            System.arraycopy(iv, 0, blob, 0, iv.length);
+            System.arraycopy(ct, 0, blob, iv.length, ct.length);
+            return E2E_PREFIX + b64encode(blob);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static String decryptWithKey(byte[] key, String stored, String accountId) {
+        if (key == null || key.length != 32 || stored == null
+                || !stored.startsWith(E2E_PREFIX)
+                || accountId == null || accountId.isEmpty()) {
+            return null;
+        }
+        try {
+            byte[] blob = b64decode(stored.substring(E2E_PREFIX.length()));
+            if (blob == null || blob.length <= IV_BYTES) return null;
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"),
+                new GCMParameterSpec(128, blob, 0, IV_BYTES));
+            c.updateAAD(l2Aad(accountId));
+            byte[] pt = c.doFinal(blob, IV_BYTES, blob.length - IV_BYTES);
+            return new String(pt, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static boolean isEndToEnd(String s) {
+        return s != null && s.startsWith(E2E_PREFIX);
+    }
+
     /** SHA-256 hex (pairing-code hashing, PKCE challenge input). */
     public static String sha256Hex(String s) {
         try {

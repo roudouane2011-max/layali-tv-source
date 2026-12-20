@@ -47,10 +47,11 @@ android {
 
     buildTypes {
         release {
-            // R8/shrink stays OFF until the stage-4 experimental build
-            // is proven on the owner's TV+phone (arena merge plan).
-            minifyEnabled false
-            shrinkResources false
+            // R8/shrink ON BY DEFAULT since v1.105 (owner order
+            // 2026-12-20). Manual pipelines: TV_R8=0 is the rollback.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
     }

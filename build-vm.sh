@@ -156,9 +156,9 @@ JARS=""
 for j in "$LIBS"/*.jar "$OUT"/aars/*/classes.jar; do
   [ -f "$j" ] && JARS="$JARS $j"
 done
-# R8 shrink OPT-IN ONLY (TV_R8=1) until stage-4 device proof. TV_R8=0
-# builds the old unshrunk APK with d8.
-if [ "${TV_R8:-0}" = "1" ]; then
+# R8 shrink ON BY DEFAULT since v1.105 (owner order 2026-12-20).
+# Rollback: TV_R8=0 builds the unshrunk APK with d8. -printusage kept.
+if [ "${TV_R8:-1}" = "1" ]; then
   # build-tools ships no r8 launcher; R8 lives inside lib/d8.jar.
   if [ -n "${TV_R8_BIN:-}" ]; then R8CMD=("$TV_R8_BIN")
   elif [ -f "$D8BT/r8" ]; then R8CMD=("$D8BT/r8")

@@ -47,3 +47,4 @@ A11yLabelTest
 MediaKeysPolicyTest
 SkeletonPolicyTest
 ApiLevelTest
+SyncKeyTest

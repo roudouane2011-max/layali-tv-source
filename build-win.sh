@@ -150,10 +150,10 @@ done
 WJARS=""
 for j in $JARS; do WJARS="$WJARS $(cygpath -w "$j")"; done
 D8BT="${TV_D8_BT:-/c/Users/admin/AppData/Local/Android/Sdk/build-tools/35.0.0}"
-# R8 shrink is OPT-IN ONLY (TV_R8=1) until the stage-4 experimental
-# build is proven on the owner's TV+phone (arena merge plan). Default
-# shipping build is the proven unshrunk d8 pipeline.
-if [ "${TV_R8:-0}" = "1" ]; then
+# R8 shrink is ON BY DEFAULT since v1.105 (owner order 2026-12-20,
+# after the stage-4 experimental TV proof). Rollback: TV_R8=0 builds
+# the unshrunk d8 APK. The -printusage report is kept in out/.
+if [ "${TV_R8:-1}" = "1" ]; then
   R8BIN="${TV_R8_BIN:-$D8BT/r8.bat}"
   if [ ! -f "$R8BIN" ]; then
     echo "R8 FAIL: $R8BIN not found (needs build-tools 31+)."
@@ -172,7 +172,7 @@ if [ "${TV_R8:-0}" = "1" ]; then
     "$(cygpath -w "$OUT/classes.jar")" $WJARS
   phase r8_end
 else
-  echo "R8: off (default; TV_R8=1 to experiment) -> d8, unshrunk APK"
+  echo "R8: off (TV_R8=0 rollback) -> d8, unshrunk APK"
   "$D8BT/d8.bat" --min-api 24 --lib "$(cygpath -w "$AJAR")" --output "$(cygpath -w "$OUT/dex")" \
     "$(cygpath -w "$OUT/classes.jar")" $WJARS
 fi
