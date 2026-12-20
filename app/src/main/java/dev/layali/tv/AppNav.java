@@ -1285,5 +1285,8 @@ public final class AppNav {
             i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         }
         a.startActivity(i);
+        // Cross-fade sections: no hard black cut between tabs.
+        a.overridePendingTransition(android.R.anim.fade_in,
+                android.R.anim.fade_out);
     }
 }

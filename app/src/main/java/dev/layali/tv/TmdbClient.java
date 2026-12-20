@@ -240,7 +240,7 @@ public final class TmdbClient {
         if (results != null) {
             for (int i = 0; i < Math.min(results.length(), 10); i++) {
                 JSONObject r = results.optJSONObject(i);
-                if (r == null) continue;
+                if (r == null || r.optBoolean("adult", false)) continue;
                 String candTitle = series ? r.optString("name") : r.optString("title");
                 String candOrig = series ? r.optString("original_name")
                         : r.optString("original_title");

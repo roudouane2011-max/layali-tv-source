@@ -26,7 +26,7 @@ public class MobileTest {
         check("guide phone name col", guide.contains("? 190 : 120"));
         check("player panels clamped", player.contains("widthPixels - dp(32)"));
         check("touch targets phone", theme.contains("setMinimumHeight(dp(c, 48))"));
-        check("version 1.95/96", read("app/src/main/AndroidManifest.xml").contains("1.95"));
+        check("version 1.96/97", read("app/src/main/AndroidManifest.xml").contains("1.96"));
         System.out.println("MobileTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

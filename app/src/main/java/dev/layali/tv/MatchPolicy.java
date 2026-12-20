@@ -451,7 +451,8 @@ public final class MatchPolicy {
                 .replaceAll(" (4k|uhd|fhd|hd|sd|hevc|h265|1080p|720p) ", " ")
                 .trim().replaceAll("\\s+", " ");
         String[] tails = {"4k", "uhd", "fhd", "hd", "sd", "hevc", "h265",
-                "1080p", "720p", "raw", "backup", "arabic", "ar", "fr", "en"};
+                "1080p", "720p", "raw", "backup", "arabic", "english",
+                "francais", "ar", "fr", "en"};
         boolean changed = true;
         while (changed) {
             changed = false;
@@ -498,6 +499,11 @@ public final class MatchPolicy {
      * quality, healthy first, cap 4. Adult/health filtering is the
      * caller's job (catalogue knowledge lives there).
      */
+    /** 0 = beIN (MENA rights holder), 1 = any other broadcaster. */
+    public static int broadcasterTier(String name) {
+        return channelIdentity(name).startsWith("bein") ? 0 : 1;
+    }
+
     public static List<Channel> pickChannels(List<Channel> catalogue,
                                              String league, int cap) {
         List<String> patterns = candidatePatterns(league);
@@ -510,7 +516,13 @@ public final class MatchPolicy {
         }
         Collections.sort(matched, new Comparator<Channel>() {
             @Override public int compare(Channel a, Channel b) {
-                int d = Integer.compare(matchScore(b.name, patterns),
+                // Algeria/MENA display: beIN tier always before
+                // other broadcasters (field defect: Sky exact
+                // outranked beIN prefix, beIN chip came last).
+                int d = Integer.compare(broadcasterTier(a.name),
+                        broadcasterTier(b.name));
+                if (d != 0) return d;
+                d = Integer.compare(matchScore(b.name, patterns),
                         matchScore(a.name, patterns));
                 if (d != 0) return d;
                 return Integer.compare(qualityRank(b.name), qualityRank(a.name));

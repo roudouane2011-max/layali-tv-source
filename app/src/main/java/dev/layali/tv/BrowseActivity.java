@@ -141,9 +141,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         }
         // Instant loading state: VOD fetch can take ~30s on this provider;
         // never a silent empty page (movies study P0).
-        if (shown.isEmpty() && (xtreamMode || Catalog.get().state() != Catalog.State.READY)) {
-            showLoading();
-        }
+        if (shown.isEmpty()) showLoading(); // never a silent black page
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -636,6 +634,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 if (miniHero != null && browseScroll != null)
                     miniHero.setTextAlpha(
                             browseScroll.getScrollY() < dp(40) ? 1f : 0f);
+                scheduleScrollSnap();
             });
             root.addView(browseScroll, new FrameLayout.LayoutParams(MATCH, MATCH));
             browseScroll.addView(col, new ScrollView.LayoutParams(MATCH, WRAP));
@@ -708,6 +707,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         hs.setHorizontalScrollBarEnabled(false);
         Theme.clipToBounds(hs);
         if (tv) hs.setPadding(dp(48), dp(8), dp(48), dp(6)); // bottom room for scaled chip
+        if (fullHero) hs.setBackgroundColor(Theme.BG); // opaque content zone over Hero
         chipRow = new LinearLayout(this);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         hs.addView(chipRow);
@@ -721,6 +721,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         sortRow.setOrientation(LinearLayout.HORIZONTAL);
         sortRow.setGravity(Gravity.CENTER_VERTICAL);
         if (tv) sortRow.setPadding(dp(48), 0, dp(48), 0);
+        if (fullHero) sortRow.setBackgroundColor(Theme.BG);
         TextView sortLabel = Theme.text(this, getString(R.string.sort_label) + ":", 12, Theme.MUTED, false);
         sortRow.addView(sortLabel);
         sortPills = new TextView[3];
@@ -775,6 +776,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         // can never peek in; padding is the focused poster's
         // scale/shadow headroom. Other modes keep free overflow.
         grid.setClipChildren(fullHero); grid.setClipToPadding(false);
+        if (fullHero) grid.setBackgroundColor(Theme.BG);
         grid.setPadding(dp(tv ? 48 : 14), dp(14), dp(tv ? 48 : 14), dp(22));
         if (fullHero) {
             // Exactly ONE visible poster row (owner 2026-12-17):
@@ -820,6 +822,23 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
              cur = cur.getParent() instanceof View ? (View) cur.getParent() : null)
             if (cur == ancestor) return true;
         return false;
+    }
+
+    private final Runnable scrollSnap = () -> {
+        if (!fullHero || browseScroll == null) return;
+        int y = browseScroll.getScrollY();
+        int contentTop = Math.round(getResources().getDisplayMetrics()
+                .heightPixels * TopBarPolicy.MINI_HERO_SHARE);
+        // Snap to Hero or to content: never rest mid-scroll with
+        // sliced posters / second row peeking (field defect).
+        if (y > dp(40) && y < contentTop - dp(40))
+            browseScroll.smoothScrollTo(0,
+                    y < contentTop / 2 ? 0 : contentTop);
+    };
+
+    private void scheduleScrollSnap() {
+        h.removeCallbacks(scrollSnap);
+        h.postDelayed(scrollSnap, 220);
     }
 
     /** Up from chips/sort (above the grid) restores the full Hero. */
@@ -1327,8 +1346,10 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         String heading = meta.found && !meta.title.isEmpty()
                 ? meta.title : TmdbPolicy.cleanTitle(c.name);
         boolean realBackdrop = meta.found && !meta.backdrop.isEmpty();
+        // Unvetted provider artwork never fills the Hero screen
+        // (field defect: swimwear backdrop); TMDB-vetted art only.
         String art = realBackdrop ? meta.backdrop
-                : meta.found && !meta.poster.isEmpty() ? meta.poster : c.logo;
+                : meta.found && !meta.poster.isEmpty() ? meta.poster : "";
         miniHero.bind(c.key(), heading, ml.toString(),
                 meta.found ? HeroPolicy.truncateWords(meta.overview, 150) : "", art,
                 realBackdrop);

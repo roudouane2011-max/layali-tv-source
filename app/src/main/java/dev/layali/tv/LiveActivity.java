@@ -91,6 +91,9 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
         setContentView(build());
+        // First frame is never a silent black page while the async
+        // filter runs (field defect: seconds of black on entry).
+        if (shown.isEmpty()) stateView.showLoading(getString(R.string.state_loading));
         String presetQuery = getIntent().getStringExtra("query");
         if (presetQuery != null && !presetQuery.isEmpty() && search != null) search.setText(presetQuery);
         if (Catalog.get().state() != Catalog.State.READY && !hasLocalLive()) {
@@ -867,6 +870,15 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     /** 3D focus indicator: scale + rise + shadow, no yellow square/ring. */
+    private android.graphics.drawable.Drawable focusUnderline() {
+        android.graphics.drawable.GradientDrawable g =
+                new android.graphics.drawable.GradientDrawable();
+        // Soft gold tint only: no frame around the card (owner rule).
+        g.setColor(0x33D6A52C);
+        g.setCornerRadius(dp(14));
+        return g;
+    }
+
     private void installCardFocus(View card, TextView name, TextView num, TextView qual, Runnable onFocus) {
         card.setFocusable(true);
         card.setClickable(true);
@@ -877,6 +889,8 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             name.setTextColor(has ? Theme.GOLD : Theme.TEXT);
             num.setTextColor(has ? Theme.GOLD : Theme.MUTED);
             qual.setTextColor(has ? Theme.GOLD : Theme.MUTED);
+            // Focus underline (not a frame): readable at TV distance.
+            v.setBackground(has ? focusUnderline() : null);
             // No bringToFront: it reorders the grid's children.
             // Elevation + translationZ (below) carry the 3D lift.
             v.setElevation(has ? dp(28) : 0f);
@@ -1044,7 +1058,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             num.setGravity(Gravity.CENTER);
             num.setIncludeFontPadding(false);
             nameRow.addView(num, new LinearLayout.LayoutParams(WRAP, WRAP));
-            TextView name = Theme.text(LiveActivity.this, "", 11, Theme.TEXT, true);
+            TextView name = Theme.text(LiveActivity.this, "", 12, Theme.TEXT, true);
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
             name.setIncludeFontPadding(false);
@@ -1102,7 +1116,14 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             if (!f) { holder.itemView.setScaleX(1f); holder.itemView.setScaleY(1f);
                 holder.itemView.setTranslationY(0f); holder.itemView.setTranslationZ(0f); }
             final Channel c = shown.get(pos);
-            holder.name.setText((Store.isFav(c) ? "\u2605 " : "") + c.name);
+            // Quality lives in its own badge; repeating it in the
+            // name clipped the real title (FHD beIN.. field defect).
+            String disp = c.name.replaceAll(
+                    "(?i)\\b(4K|UHD|FHD|HD|SD|HEVC|1080P|720P|ENGLISH|ARABIC|FRANCAIS)\\b", "")
+                    .replaceAll("\\([^)]*\\)", "")
+                    .replaceAll("\\s+", " ").trim();
+            holder.name.setText((Store.isFav(c) ? "\u2605 " : "")
+                    + (disp.isEmpty() ? c.name : disp));
             int hs = Catalog.get().healthStateFor(c.url);
             String qb = Theme.qualityBadge(c.name);
             boolean disc = disconnectedLabels.contains(c.sourceName);

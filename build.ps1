@@ -12,7 +12,7 @@ if ($Test) {
 }
 
 $letter = $null
-foreach ($c in 'Z','Y','X','W','V','U','T') { if (-not (Test-Path ($c + ':\'))) { $letter = $c; break } }
+foreach ($c in 'Z','Y','X','W','V','U','T','S','R','Q','P','O','N','M','L','K','J','I','H','G','F','E') { if (-not (Test-Path ($c + ':\'))) { $letter = $c; break } }
 if (-not $letter) { throw 'No free drive letter available for subst' }
 
 subst ($letter + ':') $root

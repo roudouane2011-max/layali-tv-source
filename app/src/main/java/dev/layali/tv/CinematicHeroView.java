@@ -471,7 +471,18 @@ public final class CinematicHeroView extends FrameLayout {
         content.animate().cancel();
         // v1.93: rows covering the text zone must fade Hero text even
         // when backdrop is unproven; collision is worse than gradient.
-        content.animate().alpha(desiredSceneOnly ? 0f : 1f).setDuration(220).start();
+        // v1.96 field defect: match artwork (stadium/crests/league)
+        // stayed opaque over the channel grid; it is foreground too.
+        float fg = desiredSceneOnly ? 0f : 1f;
+        content.animate().alpha(fg).setDuration(220).start();
+        stadium.animate().alpha(fg).setDuration(220).start();
+        crest1.animate().alpha(fg).setDuration(220).start();
+        crest2.animate().alpha(fg).setDuration(220).start();
+        leagueLogo.animate().alpha(fg).setDuration(220).start();
+        matchBackdrop.animate().alpha(desiredSceneOnly ? 0.12f : 1f)
+                .setDuration(220).start();
+        backdrop.animate().alpha(desiredSceneOnly ? 0.35f : 1f)
+                .setDuration(220).start();
     }
 
     /** Hard visibility reset on return to Home (v1.64 black screen). */
@@ -486,7 +497,9 @@ public final class CinematicHeroView extends FrameLayout {
         backdrop.setVisibility(View.VISIBLE);
         backdrop.setAlpha(1f);
         stadium.setVisibility(matchMode ? View.VISIBLE : View.GONE);
-        stadium.setAlpha(1f); // drawn trophy/crests never faded
+        stadium.setAlpha(1f);
+        crest1.setAlpha(1f); crest2.setAlpha(1f); leagueLogo.setAlpha(1f);
+        matchBackdrop.setAlpha(1f);
         matchBackdrop.setVisibility(matchMode
                 && matchBackdrop.getDrawable() != null
                 ? View.VISIBLE : View.GONE);
