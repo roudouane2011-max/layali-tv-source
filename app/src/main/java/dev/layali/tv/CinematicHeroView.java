@@ -63,8 +63,8 @@ public final class CinematicHeroView extends FrameLayout {
     private LinearLayout.LayoutParams titleLp, metaLp, chipsLabelLp, chipsLp, actionsLp;
     private int matchGen;
 
-    private static final int PLUM = 0xFF08090D;
-    private static final int PLUM_SOFT = 0xFF1A1712;
+    private static final int PLUM = 0xFF050505;
+    private static final int PLUM_SOFT = 0xFF111111;
 
     public CinematicHeroView(Context context, boolean isTv) {
         super(context);
@@ -177,7 +177,7 @@ public final class CinematicHeroView extends FrameLayout {
         titleLp.topMargin = Theme.dp(context, 14);
         content.addView(title, titleLp);
 
-        meta = Theme.text(context, "", isTv ? 13 : 13, 0xFFF3E9FB, true);
+        meta = Theme.text(context, "", isTv ? 13 : 13, Theme.TEXT, true);
         meta.setIncludeFontPadding(true);
         meta.setMaxLines(1);
         meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -186,7 +186,7 @@ public final class CinematicHeroView extends FrameLayout {
         metaLp.topMargin = Theme.dp(context, 6);
         content.addView(meta, metaLp);
 
-        desc = Theme.text(context, "", 13, 0xFFEFE6F7, false);
+        desc = Theme.text(context, "", 13, Theme.TEXT, false);
         desc.setIncludeFontPadding(true); // Cairo descenders never clipped
         desc.setMaxLines(tv ? 3 : 2);
         desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -239,16 +239,17 @@ public final class CinematicHeroView extends FrameLayout {
         });
         actions.addView(watchButton);
 
-        favButton = roundButton(context, "+");
-        infoButton = roundButton(context, "i");
-        favButton.setMinWidth(Theme.dp(context, 46));
-        favButton.setPadding(Theme.dp(context, 14), 0, Theme.dp(context, 14), 0);
+        favButton = wideActionButton(context, "+");
+        infoButton = wideActionButton(context, "i");
+        favButton.setMinWidth(Theme.dp(context, 64));
+        favButton.setPadding(Theme.dp(context, 18), 0, Theme.dp(context, 18), 0);
         LinearLayout.LayoutParams favLp = new LinearLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT, Theme.dp(context, 46));
         favLp.setMarginStart(Theme.dp(context, 12));
         actions.addView(favButton, favLp);
         infoLp = new LinearLayout.LayoutParams(
                 Theme.dp(context, 46), Theme.dp(context, 46));
+        infoLp.width = Theme.dp(context, 64);
         infoLp.setMarginStart(Theme.dp(context, 10));
         actions.addView(infoButton, infoLp);
     }
@@ -281,6 +282,30 @@ public final class CinematicHeroView extends FrameLayout {
         return g;
     }
 
+    /** Wide floating action glyphs; focus uses a small 3D lift, not a ring. */
+    private TextView wideActionButton(Context c, String glyph) {
+        TextView t = Theme.text(c, glyph, 21, Theme.TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setFocusable(true);
+        t.setBackground(roundBg(c, false, false));
+        t.setElevation(0f);
+        t.setOnFocusChangeListener((v, focused) -> {
+            v.setBackground(roundBg(v.getContext(), focused, Boolean.TRUE.equals(v.getTag())));
+            ((TextView) v).setTextColor(focused ? Theme.ON_ACCENT : Theme.TEXT);
+            v.setElevation(focused ? Theme.dp(v.getContext(), 18) : 0f);
+            v.animate().cancel();
+            v.animate().scaleX(focused ? 1.10f : 1f)
+                    .scaleY(focused ? 1.10f : 1f)
+                    .translationY(focused ? -Theme.dp(v.getContext(), 4) : 0f)
+                    .translationZ(focused ? Theme.dp(v.getContext(), 20) : 0f)
+                    .setDuration(Theme.FOCUS_MS)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
+                    .start();
+        });
+        return t;
+    }
+
     private TextView roundButton(Context c, String glyph) {
         TextView t = Theme.text(c, glyph, 20, Theme.TEXT, true);
         t.setGravity(Gravity.CENTER);
@@ -299,10 +324,10 @@ public final class CinematicHeroView extends FrameLayout {
 
     private GradientDrawable roundBg(Context c, boolean focused, boolean added) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0x59000000);
-        g.setCornerRadius(Theme.dp(c, 12));
-        g.setStroke(Theme.dp(c, focused ? 3 : 1.5f),
-                focused || added ? Theme.GOLD : 0x66D6A52C);
+        g.setColor(focused ? Theme.GOLD : 0x59000000);
+        g.setCornerRadius(Theme.dp(c, 16));
+        g.setStroke(Theme.dp(c, focused || added ? 1 : 0),
+                focused || added ? Theme.GOLD : 0x00000000);
         return g;
     }
 
