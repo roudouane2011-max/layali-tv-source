@@ -17,7 +17,7 @@ public final class Theme {
     /** The ONE unified solid page background color across the whole app. No gradients, no layers, no changes during navigation. */
     public static final int BG = 0xFF050505;
     /** Subtle gold-tinted surfaces over one solid black background,
-     *  no coloured cards/discs — surfaces are a barely-there lavender tint
+     *  no coloured cards/discs — surfaces are a barely-there warm gold tint
      *  so glyphs and text float over the single background. */
     public static final int SURFACE = 0x12D6A52C;
     /** Slightly stronger glass tint for rows/fields, still translucent. */
