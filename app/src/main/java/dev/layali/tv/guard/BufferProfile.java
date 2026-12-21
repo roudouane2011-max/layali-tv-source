@@ -13,7 +13,10 @@ public final class BufferProfile {
     }
 
     public static final BufferProfile[] LADDER = {
-            new BufferProfile(12000, 40000, 2000, 4000, 24),
+            // Level 0 is the zap profile (v1.110): picture after
+            // 0.8 s of media instead of 2 s; the watchdog still
+            // climbs to levels 1-2 when the line keeps stalling.
+            new BufferProfile(12000, 40000, 800, 2500, 24),
             new BufferProfile(20000, 60000, 3000, 8000, 40),
             new BufferProfile(30000, 90000, 5000, 12000, 64),
     };

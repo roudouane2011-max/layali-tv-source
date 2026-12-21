@@ -1,6 +1,6 @@
 package dev.layali.tv;
 
-/** v1.109 performance phase fixtures: paged window, repeated
+/** v1.110 performance phase fixtures: paged window, repeated
  *  full-content rebuild guard, sync calming, source health
  *  classification and the additive catalogue migration plan. */
 public class PerfTest {

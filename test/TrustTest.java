@@ -77,11 +77,11 @@ public class TrustTest {
                 String vprops = new String(java.nio.file.Files.readAllBytes(
                         new java.io.File(rootF, "version.properties").toPath()), "UTF-8");
                 check("audit001 versionCode unified",
-                        vprops.contains("versionCode=110")
+                        vprops.contains("versionCode=111")
                         && gradle.contains("version.properties")
                         && !manifest.contains("android:versionCode"));
                 check("audit001 versionName unified",
-                        vprops.contains("versionName=1.109")
+                        vprops.contains("versionName=1.110")
                         && !manifest.contains("android:versionName"));
                 check("audit002 statement closed twice",
                         db.split("ins\\.close\\(\\)", -1).length - 1 >= 2);

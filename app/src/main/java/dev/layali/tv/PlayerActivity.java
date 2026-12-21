@@ -1109,12 +1109,20 @@ public class PlayerActivity extends LayaliActivity {
         if (resumeAskPending) showResumeAsk();
         else restartCurrent();
         lastEpgText = "";
-        updateEpgInfo();
-        if ("live".equals(contentModeStr) && Catalog.get().epgMode() != 0 && Store.settingInt("epgauto", 0) == 0) {
-            Catalog.get().ensureEpgFor(this, c, new Runnable() {
-                @Override public void run() { updateEpgInfo(); }
-            });
-        }
+        // EPG is deferred past first picture (v1.110): its network
+        // fetch must not compete with the stream on every zap.
+        // Generation-guarded: a fast zapper never paints stale EPG.
+        final int epgGen = playGen;
+        final Channel epgChannel = c;
+        postDelayed(() -> {
+            if (epgGen != playGen || isFinishing()) return;
+            updateEpgInfo();
+            if ("live".equals(contentModeStr) && Catalog.get().epgMode() != 0
+                    && Store.settingInt("epgauto", 0) == 0) {
+                Catalog.get().ensureEpgFor(this, epgChannel,
+                        () -> { if (epgGen == playGen) updateEpgInfo(); });
+            }
+        }, 4000);
     }
 
     private void beginGuard() {
@@ -1187,7 +1195,7 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     private void zapEpisode(int delta) {
-        saveHistoryCurrent(true);
+        saveHistoryAsync();
         int target = findEpisode(pos, delta);
         if (target < 0 || target == pos) return;
         pos = target;
@@ -1718,8 +1726,33 @@ public class PlayerActivity extends LayaliActivity {
         return false;
     }
 
+    /** Zap must not pay a synchronous history commit (JSON parse +
+     *  commit() on disk, v1.110): capture the leaving channel's
+     *  entry here, write it off the main thread. Leaving the
+     *  player (onPause) still saves synchronously. */
+    private void saveHistoryAsync() {
+        if (player == null || list == null || pos < 0 || pos >= list.size()) return;
+        try {
+            Channel c = list.get(pos);
+            Store.HistoryEntry e = new Store.HistoryEntry();
+            e.key = c.key(); e.name = c.name; e.group = c.group;
+            e.logo = c.logo; e.url = c.url;
+            long dur = player.getDuration();
+            e.durationMs = dur > 0 && dur != C.TIME_UNSET ? dur : 0;
+            e.positionMs = seekable() ? player.getCurrentPosition() : 0;
+            if (!"live".equals(contentModeStr)
+                    && !PerfPolicy.hasProgress(e.positionMs, e.durationMs)) {
+                Store.HistoryEntry stored = Store.historyFor(e.key);
+                if (stored != null && PerfPolicy.hasProgress(
+                        stored.positionMs, stored.durationMs)) return;
+            }
+            e.at = System.currentTimeMillis();
+            new Thread(() -> Store.saveHistory(e, true)).start();
+        } catch (Throwable ignored) { /* history never breaks zap */ }
+    }
+
     private void zap(int delta) {
-        saveHistoryCurrent(true);
+        saveHistoryAsync();
         int n = list.size();
         pos = ((pos + delta) % n + n) % n;
         resumePosMs = -1;
@@ -1761,7 +1794,7 @@ public class PlayerActivity extends LayaliActivity {
         }
         if (hudOn) hud.setText(pg.hud());
         if (infoBar.getVisibility() == View.VISIBLE) updateProgress();
-        updateEpgInfo();
+        if (tickCount % 15 == 0) updateEpgInfo();
         applyAbrCap();
         if (!seekDragging && seekBar != null && !"live".equals(contentModeStr)) {
             long dur = player.getDuration();
@@ -2275,10 +2308,17 @@ public class PlayerActivity extends LayaliActivity {
 
     /** Switch to the next-best untried alternative of the same unified content. */
     private boolean switchToAlternative() {
+        return switchToAlternative(false);
+    }
+
+    private boolean switchToAlternative(boolean differentSourceOnly) {
         if (list == null || pos < 0 || pos >= list.size()) return false;
         if (!flap.allow(SystemClock.elapsedRealtime())) return false;
         for (Channel alt : Catalog.get().alternativesFor(list.get(pos))) {
             if (alt.url == null || alt.url.isEmpty()) continue;
+            if (differentSourceOnly && alt.sourceName != null
+                    && alt.sourceName.equals(list.get(pos).sourceName))
+                continue; // same account: same connection limit
             if (alt.url.equals(currentPlayKey()) || triedUrls.contains(alt.url)) continue;
             forcedUrl = alt.url;
             uaFallback = false;
@@ -2304,7 +2344,18 @@ public class PlayerActivity extends LayaliActivity {
                     }
                 }, 4500);
             }
-            rebuildPlayer();
+            // Reuse the player (v1.110): a full release+rebuild on
+            // every failover was pure zap latency. startWithUrl
+            // builds its own HTTP factory (UA/headers) per item,
+            // so reuse is safe even after a UA fallback.
+            if (player != null) {
+                playGen++;
+                spinner.setVisibility(View.VISIBLE);
+                beginGuard();
+                restartCurrent();
+            } else {
+                rebuildPlayer();
+            }
             return true;
         }
         return false;
@@ -2640,18 +2691,14 @@ public class PlayerActivity extends LayaliActivity {
             return;
         }
         if (kind == StreamErrors.Kind.LIMIT) {
+            // 456/429/458/509 = connection limit (v1.110): retrying
+            // the same account blindly only re-hits the limit and
+            // keeps the slot busy. Fail over ONLY to a copy from a
+            // different source; otherwise stop with the honest
+            // limit message. Manual retry stays the viewer's choice.
             Guard.count("player.error.limit");
-            if (switchToAlternative()) return;
-            if (retries == 0 && flap.allow(SystemClock.elapsedRealtime())) {
-                retries++;
-                status.setText(getString(R.string.err_limit));
-                status.setVisibility(View.VISIBLE);
-                spinner.setVisibility(View.VISIBLE);
-                cancelDelayed(retryTask);
-                postDelayed(retryTask, 15_000L);
-            } else {
-                showStreamError(getString(R.string.err_limit), detail);
-            }
+            if (switchToAlternative(true)) return;
+            showStreamError(getString(R.string.err_limit), detail);
             return;
         }
         // Transient: ladder 1/2/4/8/15s inside the flap budget.

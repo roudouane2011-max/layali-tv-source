@@ -69,7 +69,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     // preview in black/gold identity above the one visible row.
     private LinearLayout previewBox;
     private ChannelArt previewArt;
-    private TextView previewName, previewMeta, previewEpg;
+    private TextView previewName, previewMeta, previewEpg, previewEpgNext;
     private View previewProgFill, previewProgTrack;
     private LinearLayout previewProgRow;
     private final java.util.concurrent.ExecutorService bg =
@@ -276,8 +276,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             col.addView(hs, hslp);
         }
 
-        if (tv) mainCol.addView(buildPreviewStrip(),
-                new LinearLayout.LayoutParams(MATCH, dp(150)));
+        // Model 1 «live preview» on TV and phone alike: categories +
+        // channel list + large now/next preview (owner 2026-12-21).
+        mainCol.addView(buildPreviewStrip(tv),
+                new LinearLayout.LayoutParams(MATCH, dp(tv ? 176 : 118)));
 
         countText = Theme.text(this, "", 12, Theme.MUTED, false);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, WRAP);
@@ -302,7 +304,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             if (availPx <= 0) return;
             int availDp = Math.round(availPx
                     / getResources().getDisplayMetrics().density);
-            int plate = FocusDirectionPolicy.livePlateHeightDp(availDp);
+            int plate = Math.min(96, FocusDirectionPolicy.livePlateHeightDp(availDp));
             if (Math.abs(plate - adapter.plateDp) >= 2) {
                 adapter.plateDp = plate;
                 notifyGridPreservingFocus();
@@ -318,36 +320,47 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         return AppNav.wrap(this, root, AppNav.TAB_LIVE);
     }
 
-    /** Model 1 preview strip: black surface, gold underline, LIVE
-     *  badge, channel art, name, category/quality, EPG now/next. */
-    private View buildPreviewStrip() {
+    /** Model 1 «live preview» (owner approved 2026-12-21): large
+     *  channel art at the RTL start, name + LIVE badge beside it,
+     *  category/quality in gold, EPG now on one line and next on
+     *  its own line, progress under them. Black #050505 surface,
+     *  gold #D6A52C only for meta/focused/selected, no yellow
+     *  frame/fill, no card background, floating art. */
+    private View buildPreviewStrip(boolean tv) {
         previewBox = new LinearLayout(this);
         previewBox.setOrientation(LinearLayout.HORIZONTAL);
         previewBox.setGravity(Gravity.CENTER_VERTICAL);
-        previewBox.setPadding(dp(14), dp(8), dp(14), dp(8));
-        previewBox.setBackground(null); // no yellow bg, no Hero line
-        LinearLayout.LayoutParams blp =
-                new LinearLayout.LayoutParams(MATCH, dp(104));
-        blp.topMargin = dp(10);
-        previewBox.setLayoutParams(blp);
+        previewBox.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
+        previewBox.setPadding(dp(6), dp(6), dp(6), dp(6));
+        previewBox.setBackground(null); // no yellow bg, no card fill
         previewBox.setVisibility(View.INVISIBLE);
 
         previewArt = new ChannelArt(this, 10, 320, 180);
         previewArt.setLogoContain(true);
-        previewBox.addView(previewArt,
-                new LinearLayout.LayoutParams(dp(220), dp(124)));
+        previewBox.addView(previewArt, new LinearLayout.LayoutParams(
+                dp(tv ? 288 : 150), dp(tv ? 162 : 106)));
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams tlp =
                 new LinearLayout.LayoutParams(0, MATCH, 1f);
-        tlp.setMarginStart(dp(16));
+        tlp.setMarginStart(dp(tv ? 20 : 12));
         previewBox.addView(texts, tlp);
 
         LinearLayout nameRow = new LinearLayout(this);
         nameRow.setOrientation(LinearLayout.HORIZONTAL);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
+        nameRow.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
+        previewName = Theme.text(this, "", tv ? 30 : 19, Theme.TEXT, true);
+        previewName.setSingleLine(true);
+        previewName.setEllipsize(TextUtils.TruncateAt.END);
+        previewName.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        // Weight, not WRAP: a single-line ellipsizing name measures
+        // at full width and pushed the LIVE badge off-screen
+        // (field shot v1.110 first compile).
+        nameRow.addView(previewName, new LinearLayout.LayoutParams(
+                0, WRAP, 1f));
         TextView live = Theme.text(this, "\u25CF LIVE", 11, 0xFFFFFFFF, true);
         live.setGravity(Gravity.CENTER);
         live.setIncludeFontPadding(false);
@@ -356,29 +369,29 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         liveBg.setColor(0xFFE53935);
         liveBg.setCornerRadius(dp(999));
         live.setBackground(liveBg);
-        nameRow.addView(live);
-        previewName = Theme.text(this, "", 24, Theme.TEXT, true);
-        previewName.setSingleLine(true);
-        previewName.setEllipsize(TextUtils.TruncateAt.END);
-        previewName.setIncludeFontPadding(true);
-        previewName.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams nlp =
-                new LinearLayout.LayoutParams(0, WRAP, 1f);
-        nlp.setMarginStart(dp(12));
-        nameRow.addView(previewName, nlp);
+        LinearLayout.LayoutParams llp =
+                new LinearLayout.LayoutParams(WRAP, WRAP);
+        llp.setMarginStart(dp(12));
+        nameRow.addView(live, llp);
         texts.addView(nameRow);
 
-        previewMeta = Theme.text(this, "", 11, Theme.GOLD, true);
+        previewMeta = Theme.text(this, "", tv ? 14 : 12, Theme.GOLD, true);
         previewMeta.setGravity(Gravity.START);
         previewMeta.setSingleLine(true);
         previewMeta.setEllipsize(TextUtils.TruncateAt.END);
         texts.addView(previewMeta);
 
-        previewEpg = Theme.text(this, "", 12, Theme.MUTED, false);
+        previewEpg = Theme.text(this, "", tv ? 16 : 13, Theme.TEXT, false);
         previewEpg.setGravity(Gravity.START);
         previewEpg.setSingleLine(true);
         previewEpg.setEllipsize(TextUtils.TruncateAt.END);
         texts.addView(previewEpg);
+
+        previewEpgNext = Theme.text(this, "", tv ? 14 : 12, Theme.MUTED, false);
+        previewEpgNext.setGravity(Gravity.START);
+        previewEpgNext.setSingleLine(true);
+        previewEpgNext.setEllipsize(TextUtils.TruncateAt.END);
+        texts.addView(previewEpgNext);
 
         previewProgRow = new LinearLayout(this);
         previewProgRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -399,7 +412,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 new LinearLayout.LayoutParams(0, dp(3), 1f));
         LinearLayout.LayoutParams plp =
                 new LinearLayout.LayoutParams(MATCH, dp(4));
-        plp.topMargin = dp(6);
+        plp.topMargin = dp(8);
         texts.addView(previewProgRow, plp);
         return previewBox;
     }
@@ -433,12 +446,14 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         long nowMs = System.currentTimeMillis();
         EpgProgramme cur = Catalog.currentProgramme(epgList, nowMs);
         if (cur != null && cur.title != null && !cur.title.trim().isEmpty()) {
-            String line = getString(R.string.epg_now) + ": " + cur.title.trim();
+            previewEpg.setText(getString(R.string.epg_now) + ": "
+                    + cur.title.trim());
             EpgProgramme nxt = Catalog.nextProgramme(epgList, nowMs);
-            if (nxt != null && nxt.title != null && !nxt.title.trim().isEmpty())
-                line += "   " + getString(R.string.epg_next) + " "
-                        + epgTime(nxt.startMs) + " " + nxt.title.trim();
-            previewEpg.setText(line);
+            previewEpgNext.setText(nxt != null && nxt.title != null
+                    && !nxt.title.trim().isEmpty()
+                    ? getString(R.string.epg_next) + " "
+                            + epgTime(nxt.startMs) + " " + nxt.title.trim()
+                    : "");
             if (cur.endMs > cur.startMs) {
                 float frac = (float) Math.max(0, Math.min(
                         cur.endMs - cur.startMs, nowMs - cur.startMs))
@@ -451,6 +466,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             } else previewProgRow.setVisibility(View.GONE);
         } else {
             previewEpg.setText(R.string.epg_none);
+            previewEpgNext.setText("");
             previewProgRow.setVisibility(View.GONE);
         }
     }
@@ -744,7 +760,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         ci.tv.setSingleLine(true);
         ci.tv.setEllipsize(TextUtils.TruncateAt.END);
         if (tv) ci.tv.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        ci.tv.setPadding(dp(16), dp(tv ? 11 : 7), dp(16), dp(tv ? 11 : 7));
+        ci.tv.setPadding(dp(16), dp(tv ? 8 : 7), dp(16), dp(tv ? 8 : 7));
         ci.tv.setOnClickListener(v -> {
             int pos = focusedGridPos();
             if (pos >= 0) lastPosByCategory.put(categoryKey(), pos);
