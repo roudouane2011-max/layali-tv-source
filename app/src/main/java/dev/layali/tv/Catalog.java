@@ -89,6 +89,10 @@ public final class Catalog {
     private volatile List<Channel> all = Collections.emptyList();
     private volatile boolean catalogueComplete;
     public boolean isCatalogueComplete() { return catalogueComplete; }
+    /** Monotonic catalogue generation: bumped on every publish so
+     *  browse screens can skip identical filter passes (v1.109). */
+    private volatile long generation;
+    public long generation() { return generation; }
     private volatile List<String> groups = Collections.emptyList();
     private volatile List<Channel> playlist = Collections.emptyList();
     /** Unified-key -> alternative records (one per originating source record), best first. */
@@ -243,8 +247,17 @@ public final class Catalog {
                         hasSnapshot = true;
                         healthSnapshot = Store.healthAll();
                         alternatives = Collections.emptyMap(); // lazy via alternativesFor() DB fallback
-                        Guard.log(Level.INFO, "catalog", "from db: " + reps.size() + " representatives (~" + TrustPolicy.residentEstMb(reps.size()) + "MB est, cap " + residentCap() + ")");
+                        Guard.log(Level.INFO, "catalog", "from db: " + reps.size() + " representatives (~" + TrustPolicy.residentEstMb(reps.size()) + "MB est, cap " + residentCap() + ", scanRows " + d.lastScanRows + ", scanMs " + d.lastScanMs + ", kindIndexed " + d.lastScanKindIndexed + ")");
                         publishChannels(reps, "");
+                        // v1.109: classify legacy rows in the
+                        // background (resumable batches) so the next
+                        // cold open can page by kind through the
+                        // index. Never blocks first content.
+                        io.execute(() -> {
+                            int n = d.backfillKind(200);
+                            if (n > 0) Guard.log(Level.INFO, "catalog",
+                                    "kind backfill classified " + n + " rows");
+                        });
                     }
                 }
             } catch (Throwable t) {
@@ -1355,6 +1368,70 @@ public final class Catalog {
         } catch (Throwable t) { return -1; }
     }
 
+    /** One paged read of representatives by kind from SQLite;
+     *  empty until the kind backfill completes (caller falls back
+     *  to the resident list). */
+    public java.util.List<Channel> dbPageByKind(int kind, int limit) {
+        try {
+            CatalogDb d = db();
+            if (d == null) return Collections.emptyList();
+            return d.loadPageByKind(kind, 0, limit, null);
+        } catch (Throwable t) {
+            return Collections.emptyList();
+        }
+    }
+
+    /** Catalogue DB scan/meta measurements for diagnostics. */
+    public long[] dbScanStats() {
+        try {
+            CatalogDb d = db();
+            if (d == null) return new long[]{-1, -1, 0, -1};
+            return new long[]{d.lastScanRows, d.lastScanMs,
+                    d.lastScanKindIndexed ? 1 : 0, d.sourceMetaCount()};
+        } catch (Throwable t) {
+            return new long[]{-1, -1, 0, -1};
+        }
+    }
+
+    /**
+     * Source health classes {healthy,degraded,dead,unknown} for
+     * diagnostics (v1.109): measured playback verdict per source
+     * (same inputs as the stream-health screen) combined with the
+     * catalogue connection state via PerfPolicy.classifySource.
+     * Read-only and off the UI path; never blocks the interface.
+     */
+    public int[] sourceHealthCounts() {
+        int[] out = new int[4];
+        try {
+            Map<String, long[]> health = Store.healthAll();
+            for (Source src : Store.loadSources()) {
+                if (!src.enabled) continue;
+                Store.SourceStatus ss = Store.sourceStatus(sourceKey(src));
+                int st = ss == null ? 0 : ss.state;
+                boolean dead = st == 2 || st == 3;
+                long ok = 0, fail = 0, stalls = 0, ttffSum = 0, ttffN = 0;
+                String label = sourceLabel(src);
+                // healthAll is keyed by stream URL; aggregate the
+                // resident rows of this source only (bounded).
+                for (Channel c : all) {
+                    if (!label.equals(c.sourceName)) continue;
+                    long[] h = health.get(c.url);
+                    if (h == null || h.length < 4) continue;
+                    ok += h[0]; fail += h[1]; stalls += h[2];
+                    if (h[3] > 0) { ttffSum += h[3]; ttffN++; }
+                }
+                int[] stats = sourceStatsFor(src);
+                int items = stats == null ? -1
+                        : stats[0] + stats[1] + stats[2];
+                HealthPolicy.Verdict v = HealthPolicy.verdict(dead,
+                        ok, fail, stalls,
+                        ttffN == 0 ? 0 : ttffSum / ttffN, items);
+                out[PerfPolicy.classifySource(st, v)]++;
+            }
+        } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
+        return out;
+    }
+
     /** Resident counts {live,movies,series} from the published list. */
     public int[] residentCounts() {
         int live = 0, movies = 0, series = 0;
@@ -1509,6 +1586,7 @@ public final class Catalog {
         });
         all = list;
         groups = g;
+        generation++;
         if (list.isEmpty()) publish(State.ERROR, "empty");
         else {
             publish(State.READY, okMsg);

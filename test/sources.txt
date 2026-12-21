@@ -84,3 +84,5 @@ SyncKeyEnvelope
 SyncKeyPolicy
 SyncCipher
 design/DesignTokens
+
+PerfPolicy

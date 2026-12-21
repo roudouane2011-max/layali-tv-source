@@ -1047,14 +1047,19 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     /**
      * Account auto-sync (Supabase): background, after first frame, never
-     * blocks browsing; re-checked on resume/reconnect with a 30s throttle.
+     * blocks browsing; re-checked on resume/reconnect with the
+     * documented 5-minute minimum gap (PerfPolicy).
      * A failed attempt does not consume the trigger: the dirty flag
      * survives and the next resume retries.
      */
     private void maybeAutoSync() {
         if (isFinishing() || !SbSync.signedIn()) return;
         long now = System.currentTimeMillis();
-        if (now - lastAutoSyncAttemptMs < 30_000L) return;
+        // v1.109: documented 5-minute minimum gap for automatic
+        // rounds (was 30s on every catalogue READY/resume); a
+        // waiting local change still syncs immediately.
+        if (now - lastAutoSyncAttemptMs < PerfPolicy.AUTO_SYNC_MIN_GAP_MS
+                && !SbSync.hasUnpushedChange()) return;
         lastAutoSyncAttemptMs = now;
         SbSync.syncNow((ok, msg) -> {
             if (ok && SbSync.lastSyncChanged()) {

@@ -15,7 +15,11 @@ import java.util.ArrayList;
  */
 public final class CatalogDb extends SQLiteOpenHelper {
     private static final String DB = "layali.db";
-    private static final int VERSION = 1;
+    // v1.109: version 2 is an ADDITIVE migration only (kind column,
+    // per-source meta table, kind index). The old onUpgrade dropped
+    // the channels table; that would have destroyed the whole local
+    // catalogue (272,615 rows measured on the owner's TV) on update.
+    private static final int VERSION = 2;
 
     public CatalogDb(Context c) {
         super(c.getApplicationContext(), DB, null, VERSION);
@@ -25,16 +29,218 @@ public final class CatalogDb extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE channels ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "name TEXT, url TEXT, group_name TEXT, logo TEXT, epg_id TEXT,"
-                + "source_name TEXT, ua TEXT, referrer TEXT, cookie TEXT, unified_key TEXT)");
+                + "source_name TEXT, ua TEXT, referrer TEXT, cookie TEXT, unified_key TEXT,"
+                + " kind INTEGER DEFAULT -1)");
         db.execSQL("CREATE INDEX idx_channels_key ON channels(unified_key)");
         db.execSQL("CREATE INDEX idx_channels_key_id ON channels(unified_key, id)");
         db.execSQL("CREATE INDEX idx_channels_source ON channels(source_name)");
+        db.execSQL("CREATE INDEX idx_channels_kind_id ON channels(kind, id)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS source_meta ("
+                + "source_name TEXT PRIMARY KEY, rows INTEGER,"
+                + " updated_at INTEGER)");
     }
 
+    /** Additive-only upgrade: never drops or rewrites catalogue rows.
+     *  Sources/favourites/history/settings live outside this DB and
+     *  are untouched. If a step fails, SQLiteOpenHelper rolls the
+     *  upgrade transaction back and the previous database stays
+     *  intact; ensureSchema() below also retries best-effort on each
+     *  open, and readers fall back to the legacy scan until the kind
+     *  backfill completes, so a failed migration degrades to the old
+     *  behaviour instead of losing data. Downgrade (rollback build)
+     *  keeps the data: the old code simply ignores the new
+     *  column/table. */
     @Override public void onUpgrade(SQLiteDatabase db, int oldV, int newV) {
-        db.execSQL("DROP TABLE IF EXISTS channels");
-        onCreate(db);
+        migrateAdditive(db);
     }
+
+    @Override public void onDowngrade(SQLiteDatabase db, int oldV, int newV) {
+        // Rollback safety: keep every row; older builds ignore the
+        // additive column/table instead of dropping the catalogue.
+    }
+
+    private volatile boolean schemaReady;
+    private volatile boolean kindColumnReady;
+
+    private static boolean hasColumn(SQLiteDatabase db, String table,
+                                     String column) {
+        Cursor c = db.rawQuery("PRAGMA table_info(" + table + ")", null);
+        try {
+            while (c.moveToNext()) {
+                if (column.equals(c.getString(1))) return true;
+            }
+            return false;
+        } finally {
+            c.close();
+        }
+    }
+
+    private static boolean hasTable(SQLiteDatabase db, String table) {
+        Cursor c = db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                new String[]{table});
+        try {
+            return c.moveToFirst();
+        } finally {
+            c.close();
+        }
+    }
+
+    private static boolean hasIndex(SQLiteDatabase db, String index) {
+        Cursor c = db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type='index' AND name=?",
+                new String[]{index});
+        try {
+            return c.moveToFirst();
+        } finally {
+            c.close();
+        }
+    }
+
+    /** Runs the PerfPolicy migration plan; each step is idempotent. */
+    private void migrateAdditive(SQLiteDatabase db) {
+        int plan = PerfPolicy.migrationPlan(
+                hasColumn(db, "channels", "kind"),
+                hasTable(db, "source_meta"),
+                hasIndex(db, "idx_channels_kind_id"));
+        if ((plan & PerfPolicy.MIGRATE_ADD_KIND) != 0) {
+            db.execSQL("ALTER TABLE channels ADD COLUMN kind INTEGER DEFAULT -1");
+        }
+        if ((plan & PerfPolicy.MIGRATE_ADD_META) != 0) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS source_meta ("
+                    + "source_name TEXT PRIMARY KEY, rows INTEGER,"
+                    + " updated_at INTEGER)");
+        }
+        if ((plan & PerfPolicy.MIGRATE_ADD_KIND_INDEX) != 0) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_channels_kind_id"
+                    + " ON channels(kind, id)");
+        }
+        kindColumnReady = hasColumn(db, "channels", "kind");
+    }
+
+    /** Best-effort schema ensure on a writable handle (same pattern
+     *  as ensureIndex): a read-only open never attempts DDL, and a
+     *  failure keeps the legacy read path alive. */
+    private void ensureSchema(SQLiteDatabase db) {
+        if (schemaReady || db.isReadOnly()) return;
+        try {
+            migrateAdditive(db);
+            schemaReady = true;
+        } catch (Throwable ignored) {
+            // intentional: legacy scan remains available, data intact
+        }
+    }
+
+    /** True when the kind column exists and every row is classified,
+     *  so kind-filtered paging cannot hide unclassified rows. */
+    public boolean kindReady() {
+        try {
+            SQLiteDatabase db = getReadableDatabase();
+            if (!kindColumnReady && !hasColumn(db, "channels", "kind"))
+                return false;
+            kindColumnReady = true;
+            Cursor c = db.rawQuery(
+                    "SELECT COUNT(*) FROM channels WHERE kind IS NULL OR kind<0",
+                    null);
+            try {
+                long unclassified = c.moveToFirst() ? c.getLong(0) : -1;
+                return PerfPolicy.kindIndexUsable(unclassified);
+            } finally {
+                c.close();
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * Resumable kind backfill in keyset batches (one transaction per
+     * batch). Runs in the background after first publish, never on
+     * the cold-open critical path; an interrupted run simply resumes
+     * from the rows still marked -1. Returns rows classified.
+     */
+    public int backfillKind(int maxBatches) {
+        int done = 0;
+        try {
+            SQLiteDatabase db = getWritableDatabase();
+            ensureSchema(db);
+            if (!kindColumnReady) return 0;
+            for (int batch = 0; batch < maxBatches; batch++) {
+                java.util.List<long[]> ids = new ArrayList<>();
+                java.util.List<Channel> rows = new ArrayList<>();
+                Cursor c = db.rawQuery(
+                        "SELECT id,name,url,group_name FROM channels"
+                                + " WHERE kind IS NULL OR kind<0"
+                                + " ORDER BY id ASC LIMIT 4000", null);
+                try {
+                    while (c.moveToNext()) {
+                        ids.add(new long[]{c.getLong(0)});
+                        rows.add(new Channel(c.getString(1), c.getString(2),
+                                c.getString(3), ""));
+                    }
+                } finally {
+                    c.close();
+                }
+                if (rows.isEmpty()) break;
+                db.beginTransaction();
+                android.database.sqlite.SQLiteStatement upd = null;
+                try {
+                    upd = db.compileStatement(
+                            "UPDATE channels SET kind=? WHERE id=?");
+                    for (int i = 0; i < rows.size(); i++) {
+                        upd.bindLong(1, rows.get(i).kind());
+                        upd.bindLong(2, ids.get(i)[0]);
+                        upd.executeUpdateDelete();
+                        upd.clearBindings();
+                    }
+                    db.setTransactionSuccessful();
+                    done += rows.size();
+                } finally {
+                    if (upd != null) upd.close();
+                    db.endTransaction();
+                }
+            }
+        } catch (Throwable ignored) {
+            // intentional: backfill resumes next launch, legacy scan serves
+        }
+        return done;
+    }
+
+    /** Per-source meta stamp (rows + time) recorded on every
+     *  incremental replace; diagnostics reads the count. */
+    private void recordSourceMeta(SQLiteDatabase db, String sourceName,
+                                  int rows) {
+        try {
+            ContentValues v = new ContentValues();
+            v.put("source_name", sourceName == null ? "" : sourceName);
+            v.put("rows", rows);
+            v.put("updated_at", System.currentTimeMillis());
+            db.insertWithOnConflict("source_meta", null, v,
+                    SQLiteDatabase.CONFLICT_REPLACE);
+        } catch (Throwable ignored) {
+            // intentional: meta is diagnostic, never blocks persistence
+        }
+    }
+
+    public int sourceMetaCount() {
+        try {
+            SQLiteDatabase db = getReadableDatabase();
+            if (!hasTable(db, "source_meta")) return -1;
+            Cursor c = db.rawQuery("SELECT COUNT(*) FROM source_meta", null);
+            try {
+                return c.moveToFirst() ? c.getInt(0) : 0;
+            } finally {
+                c.close();
+            }
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** Last representative scan measurements for diagnostics. */
+    public volatile long lastScanRows;
+    public volatile long lastScanMs;
+    public volatile boolean lastScanKindIndexed;
 
     private volatile boolean indexReady;
 
@@ -115,66 +321,106 @@ public final class CatalogDb extends SQLiteOpenHelper {
      * while the rest loads in the background (lazy catalogue).
      */
     public java.util.List<Channel> loadRepresentatives(int limit, RepProgress progress) {
-        // AUDIT-004: ONE sequential PK scan. Live representatives fill the
-        // resident cap first (v1.61: a VOD-heavy source must not evict
-        // Live); non-live representatives are deferred in the same scan
-        // and appended only into the remaining room. Previously the whole
-        // table was scanned twice (live pass, then VOD pass).
+        // v1.109: when the kind backfill is complete, scan live rows
+        // first through idx_channels_kind_id, then only as many
+        // non-live rows as the resident cap still has room for —
+        // instead of walking all ~272k rows and constructing a
+        // Channel for every duplicate/alternative on every cold
+        // open. Until backfill completes the legacy single scan
+        // serves (same result, no row can be hidden), with the same
+        // duplicate-skip optimisation. Scan rows/time are recorded
+        // for diagnostics so the gain is measured, not claimed.
+        long scanStart = System.currentTimeMillis();
+        long scanned = 0;
         java.util.List<Channel> live = new ArrayList<>();
         java.util.List<Channel> deferred = new ArrayList<>();
         java.util.List<String> deferredKeys = new ArrayList<>();
         java.util.HashMap<String, Integer> seenLive = new java.util.HashMap<>();
         java.util.HashMap<String, Integer> seenDeferred = new java.util.HashMap<>();
         SQLiteDatabase db = getReadableDatabase();
-        long lastId = 0;
+        boolean kindIndexed = kindReady();
+        lastScanKindIndexed = kindIndexed;
         boolean partialSent = false;
-        while (true) {
-            Cursor c = db.rawQuery(
-                    "SELECT id,unified_key,name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
-                            + " FROM channels WHERE id>? ORDER BY id ASC LIMIT 4000",
-                    new String[]{String.valueOf(lastId)});
-            int rows = 0;
-            try {
-                while (c.moveToNext()) {
-                    rows++;
-                    lastId = c.getLong(0);
-                    String key = c.getString(1);
-                    if (key == null) key = "";
-                    Channel ch = new Channel(c.getString(2), c.getString(3),
-                            intern(c.getString(4)), c.getString(5),
-                            intern(c.getString(8)), intern(c.getString(9)),
-                            intern(c.getString(10)), intern(c.getString(6)),
-                            intern(c.getString(7)));
-                    boolean isLive = ch.kind() == Channel.KIND_LIVE;
-                    java.util.List<Channel> bucket = isLive ? live : deferred;
-                    java.util.HashMap<String, Integer> seen = isLive ? seenLive : seenDeferred;
-                    // Deferred room shrinks as live grows; never retain
-                    // more non-live reps than could still be appended.
-                    int room = isLive ? limit : Math.max(0, limit - live.size());
-                    Integer pos = seen.get(key);
-                    if (pos == null) {
-                        if (bucket.size() < room) {
+        // Pass 0 = live, pass 1 = non-live. Legacy mode runs one
+        // combined pass (kindFilter = -2) with in-Java classification.
+        for (int pass = 0; pass < (kindIndexed ? 2 : 1); pass++) {
+            boolean livePass = pass == 0;
+            if (livePass && live.size() >= limit) break;
+            if (!livePass && live.size() >= limit) break;
+            long lastId = 0;
+            while (true) {
+                String where;
+                String[] args;
+                if (!kindIndexed) {
+                    where = "id>?";
+                    args = new String[]{String.valueOf(lastId)};
+                } else if (livePass) {
+                    where = "kind=0 AND id>?";
+                    args = new String[]{String.valueOf(lastId)};
+                } else {
+                    where = "kind>0 AND id>?";
+                    args = new String[]{String.valueOf(lastId)};
+                }
+                Cursor c = db.rawQuery(
+                        "SELECT id,unified_key,name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
+                                + " FROM channels WHERE " + where
+                                + " ORDER BY id ASC LIMIT 4000", args);
+                int rows = 0;
+                try {
+                    while (c.moveToNext()) {
+                        rows++;
+                        scanned++;
+                        lastId = c.getLong(0);
+                        String key = c.getString(1);
+                        if (key == null) key = "";
+                        String group = c.getString(4);
+                        boolean isLive;
+                        java.util.List<Channel> bucket;
+                        java.util.HashMap<String, Integer> seen;
+                        if (kindIndexed) {
+                            isLive = livePass;
+                        } else {
+                            // Classify without constructing first:
+                            // kind() needs name/url/group only.
+                            isLive = new Channel(c.getString(2),
+                                    c.getString(3), group, "")
+                                    .kind() == Channel.KIND_LIVE;
+                        }
+                        bucket = isLive ? live : deferred;
+                        seen = isLive ? seenLive : seenDeferred;
+                        int room = isLive ? limit
+                                : Math.max(0, limit - live.size());
+                        Integer pos = seen.get(key);
+                        if (pos != null) {
+                            // Duplicate/alternative: construct only
+                            // when its group outranks the current
+                            // representative (Qur'an/nature/beIN win).
+                            if (CategoryOrderPolicy.rank(group)
+                                    >= CategoryOrderPolicy.rank(
+                                            bucket.get(pos).group)) {
+                                continue;
+                            }
+                            bucket.set(pos, rowChannel(c));
+                        } else if (bucket.size() < room) {
                             seen.put(key, bucket.size());
-                            bucket.add(ch);
+                            bucket.add(rowChannel(c));
                             if (!isLive) deferredKeys.add(key);
                         }
-                    } else if (CategoryOrderPolicy.rank(ch.group)
-                            < CategoryOrderPolicy.rank(bucket.get(pos).group)) {
-                        // v1.64: Qur'an/nature/beIN group wins the
-                        // representative over a free country group.
-                        bucket.set(pos, ch);
                     }
+                } finally {
+                    c.close();
                 }
-            } finally {
-                c.close();
+                if (rows == 0) break;
+                if (progress != null && !partialSent && live.size() >= 3000) {
+                    partialSent = true;
+                    progress.onPartial(new ArrayList<>(live));
+                }
+                if (live.size() >= limit) break;
+                // Non-live pass: stop as soon as the cap is full —
+                // the remaining VOD rows stay in SQLite for paging.
+                if (kindIndexed && !livePass
+                        && live.size() + deferred.size() >= limit) break;
             }
-            if (rows == 0) break;
-            if (progress != null && !partialSent && live.size() >= 3000) {
-                partialSent = true;
-                progress.onPartial(new ArrayList<>(live));
-            }
-            // Live alone filled the cap: deferred can never be appended.
-            if (live.size() >= limit) break;
         }
         java.util.List<Channel> out = live;
         if (out.size() < limit) {
@@ -192,6 +438,62 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 }
             }
         }
+        lastScanRows = scanned;
+        lastScanMs = System.currentTimeMillis() - scanStart;
+        return out;
+    }
+
+    private static Channel rowChannel(Cursor c) {
+        return new Channel(c.getString(2), c.getString(3),
+                intern(c.getString(4)), c.getString(5),
+                intern(c.getString(8)), intern(c.getString(9)),
+                intern(c.getString(10)), intern(c.getString(6)),
+                intern(c.getString(7)));
+    }
+
+    /**
+     * One keyset page of representatives of one kind straight from
+     * SQLite (paged reading): rows after {@code afterId}, deduped by
+     * unified key inside the page. Returns an empty list when the
+     * kind backfill is incomplete — callers then use the resident
+     * list, never a partial kind query that would hide rows.
+     * {@code nextAfterId[0]} receives the last scanned row id.
+     */
+    public java.util.List<Channel> loadPageByKind(int kind, long afterId,
+                                                  int limit,
+                                                  long[] nextAfterId) {
+        java.util.List<Channel> out = new ArrayList<>();
+        if (nextAfterId != null && nextAfterId.length > 0)
+            nextAfterId[0] = afterId;
+        if (!kindReady()) return out;
+        SQLiteDatabase db = getReadableDatabase();
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        long lastId = afterId;
+        while (out.size() < limit) {
+            Cursor c = db.rawQuery(
+                    "SELECT id,unified_key,name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
+                            + " FROM channels WHERE kind=? AND id>?"
+                            + " ORDER BY id ASC LIMIT 4000",
+                    new String[]{String.valueOf(kind),
+                            String.valueOf(lastId)});
+            int rows = 0;
+            try {
+                while (c.moveToNext()) {
+                    rows++;
+                    lastId = c.getLong(0);
+                    String key = c.getString(1);
+                    if (key == null) key = "";
+                    if (!seen.add(key)) continue;
+                    out.add(rowChannel(c));
+                    if (out.size() >= limit) break;
+                }
+            } finally {
+                c.close();
+            }
+            if (rows == 0) break;
+        }
+        if (nextAfterId != null && nextAfterId.length > 0)
+            nextAfterId[0] = lastId;
         return out;
     }
 
@@ -259,6 +561,11 @@ public final class CatalogDb extends SQLiteOpenHelper {
     public int deleteSource(String sourceName) {
         SQLiteDatabase db = getWritableDatabase();
         ensureIndex(db);
+        ensureSchema(db);
+        try {
+            db.delete("source_meta", "source_name=?",
+                    new String[]{sourceName == null ? "" : sourceName});
+        } catch (Throwable ignored) { /* intentional: meta is diagnostic */ }
         return db.delete("channels", "source_name=?",
                 new String[]{sourceName == null ? "" : sourceName});
     }
@@ -288,14 +595,15 @@ public final class CatalogDb extends SQLiteOpenHelper {
             return;
         SQLiteDatabase db = getWritableDatabase();
         ensureIndex(db);
+        ensureSchema(db);
         db.beginTransaction();
         android.database.sqlite.SQLiteStatement ins = null;
         try {
             db.delete("channels", "source_name=?",
                     new String[]{sourceName == null ? "" : sourceName});
             ins = db.compileStatement(
-                    "INSERT INTO channels(name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie,unified_key)"
-                            + " VALUES(?,?,?,?,?,?,?,?,?,?)");
+                    "INSERT INTO channels(name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie,unified_key,kind)"
+                            + " VALUES(?,?,?,?,?,?,?,?,?,?,?)");
             for (Channel c : rows) {
                 ins.bindString(1, c.name == null ? "" : c.name);
                 ins.bindString(2, c.url == null ? "" : c.url);
@@ -307,6 +615,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 ins.bindString(8, c.referrer == null ? "" : c.referrer);
                 ins.bindString(9, c.cookie == null ? "" : c.cookie);
                 ins.bindString(10, Catalog.unifiedKey(c));
+                ins.bindLong(11, c.kind());
                 ins.executeInsert();
                 ins.clearBindings();
             }
@@ -316,6 +625,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
             if (ins != null) ins.close();
             db.endTransaction();
         }
+        recordSourceMeta(db, sourceName, rows.size());
     }
 
     /** Streaming per-source replace: dedupe by unified key (rep + up to 3
@@ -327,6 +637,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
             return -2;
         SQLiteDatabase db = getWritableDatabase();
         ensureIndex(db);
+        ensureSchema(db);
         java.util.HashMap<String, Integer> counts = new java.util.HashMap<>();
         int rows = 0;
         db.beginTransaction();
@@ -335,8 +646,8 @@ public final class CatalogDb extends SQLiteOpenHelper {
             db.delete("channels", "source_name=?",
                     new String[]{sourceName == null ? "" : sourceName});
             ins = db.compileStatement(
-                    "INSERT INTO channels(name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie,unified_key)"
-                            + " VALUES(?,?,?,?,?,?,?,?,?,?)");
+                    "INSERT INTO channels(name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie,unified_key,kind)"
+                            + " VALUES(?,?,?,?,?,?,?,?,?,?,?)");
             for (int pass = 0; pass < 2; pass++) {
             for (Channel c : list) {
                 if ((c.kind() == Channel.KIND_LIVE) != (pass == 0)) continue;
@@ -355,6 +666,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 ins.bindString(8, c.referrer == null ? "" : c.referrer);
                 ins.bindString(9, c.cookie == null ? "" : c.cookie);
                 ins.bindString(10, k);
+                ins.bindLong(11, c.kind());
                 ins.executeInsert();
                 ins.clearBindings();
                 rows++;
@@ -366,6 +678,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
             if (ins != null) ins.close();
             db.endTransaction();
         }
+        recordSourceMeta(db, sourceName, rows);
         return rows;
     }
 }

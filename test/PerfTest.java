@@ -1,0 +1,203 @@
+package dev.layali.tv;
+
+/** v1.109 performance phase fixtures: paged window, repeated
+ *  full-content rebuild guard, sync calming, source health
+ *  classification and the additive catalogue migration plan. */
+public class PerfTest {
+    private static int pass, fail;
+
+    private static void check(String name, boolean ok) {
+        if (ok) { pass++; } else { fail++; System.out.println("FAIL " + name); }
+    }
+
+    public static void main(String[] args) {
+        // ---- paging window ----
+        check("empty result window 0", PerfPolicy.initialWindow(0) == 0);
+        check("small result window = total",
+                PerfPolicy.initialWindow(31) == 31);
+        check("38k movies first window is one page",
+                PerfPolicy.initialWindow(37991) == PerfPolicy.PAGE_SIZE);
+        check("grow adds one page step",
+                PerfPolicy.nextWindow(72, 37991) == 72 + PerfPolicy.PAGE_GROW);
+        check("grow clamps at total",
+                PerfPolicy.nextWindow(37900, 37991) == 37991);
+        check("grow at total stays", PerfPolicy.nextWindow(100, 100) == 100);
+        check("no grow far from edge",
+                !PerfPolicy.shouldGrow(0, 288, 37991));
+        check("grow inside prefetch zone",
+                PerfPolicy.shouldGrow(288 - PerfPolicy.PAGE_PREFETCH, 288, 37991));
+        check("no grow when window covers all",
+                !PerfPolicy.shouldGrow(99, 100, 100));
+        check("window covering focus restore grows in pages",
+                PerfPolicy.windowCovering(72, 37991, 500) > 500
+                        && PerfPolicy.windowCovering(72, 37991, 500)
+                                <= 72 + 3 * PerfPolicy.PAGE_GROW);
+        check("window covering clamps at total",
+                PerfPolicy.windowCovering(72, 100, 99) == 100);
+        // Walking the whole 38k catalogue by pages reaches the end
+        // in bounded steps and never exceeds it.
+        int w = PerfPolicy.initialWindow(37991);
+        int steps = 0;
+        while (w < 37991 && steps < 1000) { w = PerfPolicy.nextWindow(w, 37991); steps++; }
+        check("paging reaches full catalogue", w == 37991 && steps < 200);
+
+        // ---- repeated rebuild guard ----
+        String k1 = PerfPolicy.filterKey("movies", "", null, 0, true, false,
+                7, 3L, 12345, 39969, 0L);
+        String k2 = PerfPolicy.filterKey("movies", "", null, 0, true, false,
+                7, 3L, 12345, 39969, 0L);
+        check("identical pass is skipped",
+                PerfPolicy.sameFilter(k1, k2, true));
+        check("not skipped before first full pass",
+                !PerfPolicy.sameFilter(k1, k2, false));
+        check("catalogue generation change re-runs",
+                !PerfPolicy.sameFilter(k1, PerfPolicy.filterKey("movies", "",
+                        null, 0, true, false, 7, 4L, 12345, 39969, 0L), true));
+        check("group change re-runs",
+                !PerfPolicy.sameFilter(k1, PerfPolicy.filterKey("movies", "",
+                        "Action", 0, true, false, 7, 3L, 12345, 39969, 0L), true));
+        check("query change re-runs",
+                !PerfPolicy.sameFilter(k1, PerfPolicy.filterKey("movies", "rambo",
+                        null, 0, true, false, 7, 3L, 12345, 39969, 0L), true));
+        check("sort change re-runs",
+                !PerfPolicy.sameFilter(k1, PerfPolicy.filterKey("movies", "",
+                        null, 1, true, false, 7, 3L, 12345, 39969, 0L), true));
+        check("source identity change re-runs",
+                !PerfPolicy.sameFilter(k1, PerfPolicy.filterKey("movies", "",
+                        null, 0, true, false, 7, 3L, 999, 39969, 0L), true));
+        check("favourites change re-runs",
+                !PerfPolicy.sameFilter(k1, PerfPolicy.filterKey("movies", "",
+                        null, 0, true, false, 7, 3L, 12345, 39969, 5L), true));
+
+        // ---- title dedupe key (same rules as before the move) ----
+        check("quality variants share a key",
+                PerfPolicy.titleKey("Rambo 4K").equals(
+                        PerfPolicy.titleKey("Rambo HD")));
+        check("punctuation ignored",
+                PerfPolicy.titleKey("Spider-Man: No Way Home").equals(
+                        PerfPolicy.titleKey("Spider Man No Way Home")));
+        check("different titles differ",
+                !PerfPolicy.titleKey("Rambo").equals(
+                        PerfPolicy.titleKey("Rocky")));
+        check("null title key empty", PerfPolicy.titleKey(null).isEmpty());
+
+        // ---- sync calming ----
+        long t = 1_800_000_000_000L;
+        check("nothing unpushed = no round",
+                PerfPolicy.scheduledSyncDelayMs(t, t, 0, t) == -1L);
+        check("debounce honoured",
+                PerfPolicy.scheduledSyncDelayMs(t, 0, 0, t)
+                        == PerfPolicy.SYNC_DEBOUNCE_MS);
+        check("min gap honoured after a round",
+                PerfPolicy.scheduledSyncDelayMs(t, 0, t, t)
+                        == PerfPolicy.SYNC_MIN_GAP_MS);
+        check("change inside gap fires at gap edge, never dropped",
+                PerfPolicy.scheduledSyncDelayMs(t + 30_000L, 0, t, t + 30_000L)
+                        == 30_000L);
+        check("old change fires immediately",
+                PerfPolicy.scheduledSyncDelayMs(t, 0, 0, t + 10 * 60_000L) == 0L);
+        check("auto pull blocked inside 5min gap",
+                !PerfPolicy.autoSyncAllowed(t, false, t + 60_000L));
+        check("auto pull allowed after gap",
+                PerfPolicy.autoSyncAllowed(t, false,
+                        t + PerfPolicy.AUTO_SYNC_MIN_GAP_MS));
+        check("local change always allowed",
+                PerfPolicy.autoSyncAllowed(t, true, t + 1_000L));
+        check("first auto pull allowed",
+                PerfPolicy.autoSyncAllowed(0, false, t));
+
+        // ---- source health classification ----
+        check("connected + works = healthy",
+                PerfPolicy.classifySource(1, HealthPolicy.Verdict.WORKS)
+                        == PerfPolicy.HEALTHY);
+        check("disconnected catalogue + works = degraded not dead",
+                PerfPolicy.classifySource(2, HealthPolicy.Verdict.WORKS)
+                        == PerfPolicy.DEGRADED);
+        check("slow playback = degraded",
+                PerfPolicy.classifySource(1, HealthPolicy.Verdict.SLOW)
+                        == PerfPolicy.DEGRADED);
+        check("dead playback = dead",
+                PerfPolicy.classifySource(1, HealthPolicy.Verdict.DEAD)
+                        == PerfPolicy.DEAD);
+        check("unmeasured + unknown state = unknown",
+                PerfPolicy.classifySource(0, HealthPolicy.Verdict.UNKNOWN)
+                        == PerfPolicy.UNKNOWN);
+        check("unmeasured + connected = healthy (catalogue state)",
+                PerfPolicy.classifySource(1, HealthPolicy.Verdict.UNKNOWN)
+                        == PerfPolicy.HEALTHY);
+        check("unmeasured + degraded = degraded",
+                PerfPolicy.classifySource(4, HealthPolicy.Verdict.UNKNOWN)
+                        == PerfPolicy.DEGRADED);
+        check("unmeasured + expired = dead",
+                PerfPolicy.classifySource(3, HealthPolicy.Verdict.UNKNOWN)
+                        == PerfPolicy.DEAD);
+
+        // ---- additive migration plan ----
+        check("fresh db needs all steps",
+                PerfPolicy.migrationPlan(false, false, false)
+                        == (PerfPolicy.MIGRATE_ADD_KIND
+                                | PerfPolicy.MIGRATE_ADD_META
+                                | PerfPolicy.MIGRATE_ADD_KIND_INDEX));
+        check("migrated db needs nothing",
+                PerfPolicy.migrationPlan(true, true, true) == 0);
+        check("partial migration resumes remaining steps",
+                PerfPolicy.migrationPlan(true, false, false)
+                        == (PerfPolicy.MIGRATE_ADD_META
+                                | PerfPolicy.MIGRATE_ADD_KIND_INDEX));
+        check("kind index usable only when backfill complete",
+                PerfPolicy.kindIndexUsable(0)
+                        && !PerfPolicy.kindIndexUsable(1));
+
+        // ---- field defect: browse lists invisible (2026-12-21) ----
+        check("snap never hides focused content",
+                PerfPolicy.snapTarget(300, 1080, 40, true) == 1080);
+        check("snap leaves content rest position",
+                PerfPolicy.snapTarget(1080, 1080, 40, true) == -1);
+        check("snap returns hero when focus on top bar",
+                PerfPolicy.snapTarget(300, 1080, 40, false) == 0);
+        check("snap settles content past halfway",
+                PerfPolicy.snapTarget(700, 1080, 40, false) == 1080);
+        check("snap leaves hero rest position",
+                PerfPolicy.snapTarget(0, 1080, 40, false) == -1);
+
+        // ---- field defect: continue watching lost (2026-12-21) ----
+        check("real progress recognised",
+                PerfPolicy.hasProgress(30 * 60_000L, 90 * 60_000L));
+        check("zero write cannot erase progress",
+                !PerfPolicy.historyWriteAllowed(30 * 60_000L, 90 * 60_000L, 0, 0));
+        check("reset-position write cannot erase progress",
+                !PerfPolicy.historyWriteAllowed(30 * 60_000L, 90 * 60_000L, 0, 90 * 60_000L));
+        check("newer progress replaces",
+                PerfPolicy.historyWriteAllowed(30 * 60_000L, 90 * 60_000L,
+                        45 * 60_000L, 90 * 60_000L));
+        check("first write allowed",
+                PerfPolicy.historyWriteAllowed(0, 0, 5 * 60_000L, 90 * 60_000L));
+        // Merge: newer zero-progress entry must not kill progress.
+        WatchHistoryMerge.Entry good = new WatchHistoryMerge.Entry();
+        good.key = "k"; good.name = "Film"; good.url = "u";
+        good.positionMs = 30 * 60_000L; good.durationMs = 90 * 60_000L;
+        good.at = 1000L;
+        WatchHistoryMerge.Entry poison = new WatchHistoryMerge.Entry();
+        poison.key = "k"; poison.name = "Film"; poison.url = "u";
+        poison.positionMs = 0; poison.durationMs = 0; poison.at = 2000L;
+        WatchHistoryMerge.Result merged = WatchHistoryMerge.merge(
+                java.util.Collections.singletonList(good),
+                java.util.Collections.singletonList(poison), null, null);
+        check("merge keeps progress over newer zero entry",
+                merged.entries.size() == 1
+                        && merged.entries.get(0).positionMs == 30 * 60_000L);
+        WatchHistoryMerge.Entry newer = new WatchHistoryMerge.Entry();
+        newer.key = "k"; newer.name = "Film"; newer.url = "u";
+        newer.positionMs = 45 * 60_000L; newer.durationMs = 90 * 60_000L;
+        newer.at = 3000L;
+        merged = WatchHistoryMerge.merge(
+                java.util.Collections.singletonList(good),
+                java.util.Collections.singletonList(newer), null, null);
+        check("merge takes newer real progress",
+                merged.entries.size() == 1
+                        && merged.entries.get(0).positionMs == 45 * 60_000L);
+
+        System.out.println("PerfTest " + pass + "/" + (pass + fail));
+        if (fail > 0) System.exit(1);
+    }
+}

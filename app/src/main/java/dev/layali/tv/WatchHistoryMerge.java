@@ -84,11 +84,22 @@ public final class WatchHistoryMerge {
             if (empty(combined.group)) combined.group = other.group;
             if (empty(combined.logo)) combined.logo = other.logo;
             if (empty(combined.url)) combined.url = other.url;
+            if (!PerfPolicy.hasProgress(combined.positionMs, combined.durationMs)
+                    && PerfPolicy.hasProgress(other.positionMs, other.durationMs)) {
+                combined.positionMs = other.positionMs;
+                combined.durationMs = other.durationMs;
+            }
             target.put(candidate.key, combined);
         }
     }
 
     private static Entry prefer(Entry a, Entry b) {
+        // Field defect 2026-12-21: a newer zero-progress entry
+        // (stream stopped / not seekable / position reset) must not
+        // erase resumable progress on this or any synced device.
+        boolean aProg = PerfPolicy.hasProgress(a.positionMs, a.durationMs);
+        boolean bProg = PerfPolicy.hasProgress(b.positionMs, b.durationMs);
+        if (aProg != bProg) return aProg ? a : b;
         if (a.at != b.at) return a.at > b.at ? a : b;
         if (a.positionMs != b.positionMs) return a.positionMs > b.positionMs ? a : b;
         if (a.durationMs != b.durationMs) return a.durationMs > b.durationMs ? a : b;

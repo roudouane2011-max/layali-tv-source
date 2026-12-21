@@ -212,6 +212,14 @@ public final class Store {
     // ---- favourites / last played (per current profile) ----
     public static boolean isFav(Channel c) { return favs.contains(c.key()); }
 
+    /** Cheap favourites change stamp for browse filter keys
+     *  (v1.109): size + key hash; any toggle changes it. */
+    public static synchronized long favouritesStamp() {
+        long h = favs.size();
+        for (String k : favs) h = h * 31L + k.hashCode();
+        return h;
+    }
+
     public static boolean toggleFav(Channel c) {
         String k = c.key();
         boolean now;
@@ -750,7 +758,10 @@ public final class Store {
                 o.put("at", e.at);
                 a.put(o);
             }
-            sp.edit().putString(historyKeyFor(profileId), a.toString()).apply();
+            // commit(), not apply(): watch progress must survive
+            // process death right after stopping a film (field
+            // defect 2026-12-21). The payload is tiny (<=100 rows).
+            sp.edit().putString(historyKeyFor(profileId), a.toString()).commit();
             if (markDirty) markSyncDirty();
         } catch (Exception e) {
             Guard.log(Level.ERROR, "store", "saveHistory failed: " + e.getClass().getSimpleName());
@@ -769,7 +780,19 @@ public final class Store {
         synchronized (Store.class) {
             if (e == null || e.key == null || e.key.isEmpty()) return;
             List<HistoryEntry> l = historyList();
-            for (int i = l.size() - 1; i >= 0; i--) if (e.key.equals(l.get(i).key)) l.remove(i);
+            for (int i = l.size() - 1; i >= 0; i--) {
+                if (e.key.equals(l.get(i).key)) {
+                    HistoryEntry stored = l.remove(i);
+                    // Never let a zero/invalid write (stopped stream,
+                    // error, not-yet-seekable, reset position) erase
+                    // resumable progress (field defect 2026-12-21).
+                    if (!PerfPolicy.historyWriteAllowed(stored.positionMs,
+                            stored.durationMs, e.positionMs, e.durationMs)) {
+                        e.positionMs = stored.positionMs;
+                        e.durationMs = stored.durationMs;
+                    }
+                }
+            }
             l.add(0, e);
 
             Map<String, Long> tombs = readLongMap(histTombKey(currentProfile));

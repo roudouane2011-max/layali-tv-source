@@ -61,6 +61,8 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     private boolean favOnly;
     private boolean focusedOnce;
     private List<Channel> shown = new ArrayList<>();
+    // v1.109 paged reading: adapter binds a growing window only.
+    private int window;
     private java.util.Set<String> disconnectedLabels = java.util.Collections.emptySet();
     private View accountHub;
     // Live model 1 preview strip (owner approved): focused channel
@@ -812,6 +814,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 if (gen != filterGen || isFinishing()) return;
                 disconnectedLabels = disc;
                 shown = out;
+                window = PerfPolicy.windowCovering(
+                        Math.min(window, out.size()), out.size(),
+                        Math.max(0, rememberedPos()));
+                if (window <= 0) window = PerfPolicy.initialWindow(out.size());
                 notifyGridPreservingFocus();
                 countText.setText(getString(R.string.count_channels, out.size()));
                 if (!out.isEmpty()) {
@@ -1002,7 +1008,16 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
      * generation-guarded, so leaving the grid / switching category
      * makes them no-ops instead of focus theft.
      */
-    private void focusGridPos(int target) { focusGridPos(target, 0); }
+    private void focusGridPos(int target) {
+        int need = PerfPolicy.windowCovering(window, shown.size(), target);
+        if (need > window) {
+            int old = window;
+            window = need;
+            if (adapter != null)
+                adapter.notifyItemRangeInserted(old, window - old);
+        }
+        focusGridPos(target, 0);
+    }
 
     private void focusGridPos(final int target, final int attempt) {
         if (grid == null || adapter == null || target < 0
@@ -1027,7 +1042,9 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
 
     private final class LiveAdapter extends RecyclerView.Adapter<VH> {
         int plateDp = 104; // refined from measured grid height on TV
-        @Override public int getItemCount() { return shown.size(); }
+        @Override public int getItemCount() {
+            return Math.min(window, shown.size());
+        }
 
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
             LinearLayout card = new LinearLayout(LiveActivity.this);
@@ -1108,6 +1125,14 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         }
 
         @Override public void onBindViewHolder(final VH holder, int pos) {
+            if (PerfPolicy.shouldGrow(pos, window, shown.size())) {
+                grid.post(() -> {
+                    int old = window;
+                    window = PerfPolicy.nextWindow(window, shown.size());
+                    if (adapter != null && window > old)
+                        adapter.notifyItemRangeInserted(old, window - old);
+                });
+            }
             // Recycled holder: reapply focus visuals (no focus event fires).
             boolean f = holder.itemView.isFocused();
             holder.name.setTextColor(f ? Theme.GOLD : Theme.TEXT);

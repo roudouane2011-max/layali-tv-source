@@ -54,6 +54,14 @@ public final class SbSync {
     private static volatile long accountGen = 0;
     private static volatile long lastChangeMs = 0;
     private static volatile long lastPushMs = 0;
+    /** Start of the last scheduled round (v1.109 minimum-gap gate). */
+    private static volatile long lastRoundStartMs = 0;
+    /** Scheduled rounds this session, for diagnostics. */
+    private static volatile int sessionRounds = 0;
+    public static int sessionRounds() { return sessionRounds; }
+    public static boolean hasUnpushedChange() {
+        return lastChangeMs > lastPushMs || Store.syncDirty();
+    }
     private static final ScheduledExecutorService exec =
             Executors.newSingleThreadScheduledExecutor();
     private static volatile int lastAppliedSources = -1;
@@ -273,7 +281,12 @@ public final class SbSync {
     }
 
     private static void schedule() {
-        scheduleDelayed(SbMerge.DEBOUNCE_MS);
+        // v1.109 calming: debounce AND minimum gap since the last
+        // scheduled round (PerfPolicy). A change inside the gap
+        // stays pending and fires at the gap edge — never dropped.
+        long delay = PerfPolicy.scheduledSyncDelayMs(lastChangeMs,
+                lastPushMs, lastRoundStartMs, System.currentTimeMillis());
+        if (delay >= 0) scheduleDelayed(delay);
     }
 
     /**
@@ -320,14 +333,17 @@ public final class SbSync {
         if (!signedIn() || !SbConfig.configured()) return;
         if (lastChangeMs <= lastPushMs) return; // already pushed: stop
         long now = System.currentTimeMillis();
-        if (!SbMerge.shouldPush(lastChangeMs, lastPushMs, now)) {
-            // Only the debounce is outstanding (a newer edit landed
-            // after this task was queued): wait out the remainder,
-            // once — never re-arm blindly.
-            long wait = lastChangeMs + SbMerge.DEBOUNCE_MS - now;
-            scheduleDelayed(Math.max(1L, wait));
+        long wait = PerfPolicy.scheduledSyncDelayMs(lastChangeMs,
+                lastPushMs, lastRoundStartMs, now);
+        if (wait > 0) {
+            // Debounce or minimum gap still outstanding (a newer
+            // edit landed after this task was queued): wait out the
+            // remainder once — never re-arm blindly, never drop.
+            scheduleDelayed(wait);
             return;
         }
+        lastRoundStartMs = now;
+        sessionRounds++;
         boolean ok;
         try { ok = syncNowInternal(); }
         catch (Throwable t) { ok = false; }
@@ -353,6 +369,11 @@ public final class SbSync {
 
     public static void syncInBackground() {
         if (!signedIn() || !SbConfig.configured()) return;
+        // v1.109: automatic rounds respect the documented 5-minute
+        // minimum gap unless a local change is waiting. Manual
+        // syncNow (user action) is exempt.
+        if (!PerfPolicy.autoSyncAllowed(lastSyncAt(),
+                hasUnpushedChange(), System.currentTimeMillis())) return;
         syncNow(null); // coalesced; never piles rounds onto exec
     }
 

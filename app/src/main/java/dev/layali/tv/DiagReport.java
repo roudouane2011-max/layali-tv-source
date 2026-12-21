@@ -193,6 +193,22 @@ public final class DiagReport {
                     .append(" | disconnected ").append(stc[2])
                     .append(" | expired ").append(stc[3])
                     .append(" | unknown ").append(stc[4]).append('\n');
+            int[] hc = Catalog.get().sourceHealthCounts();
+            sb.append("sourceHealth healthy ").append(hc[0])
+                    .append(" | degraded ").append(hc[1])
+                    .append(" | dead ").append(hc[2])
+                    .append(" | unknown ").append(hc[3])
+                    .append(" | syncRoundsSession ")
+                    .append(SbSync.sessionRounds())
+                    .append(" | syncUnpushed ")
+                    .append(SbSync.hasUnpushedChange())
+                    .append('\n');
+            long[] scan = Catalog.get().dbScanStats();
+            sb.append("catalogueScan rows ").append(scan[0])
+                    .append(" | scanMs ").append(scan[1])
+                    .append(" | kindIndexed ").append(scan[2] == 1)
+                    .append(" | sourceMeta ").append(scan[3])
+                    .append('\n');
             sb.append("catalogueDb rows ").append(Catalog.get().dbRowCount())
                     .append(" | residentLive ").append(res[0])
                     .append(" | residentMovies ").append(res[1])

@@ -70,6 +70,13 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     private final ArrayList<String> chipGroups = new ArrayList<>();
     private String curGroup;
     private List<Channel> shown = new ArrayList<>();
+    // v1.109 paged reading: the adapter binds only a window of the
+    // filtered result (72, growing by 216 near the edge) instead of
+    // all ~38k posters; the full list stays as plain references for
+    // count/search/playlist, never as bound views.
+    private int window;
+    private String lastFilterKey;
+    private boolean chipsBuiltForKey;
     private java.util.Set<String> disconnectedLabels = java.util.Collections.emptySet();
     /** Placeholder grid shown while the first page loads (U1). */
     private SkeletonGrid skeleton;
@@ -215,6 +222,9 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         // cumulative in field test). Disk caches remain for fast reload.
         filterGen++;
         shown = new ArrayList<>();
+        window = 0;
+        lastFilterKey = null;
+        chipsBuiltForKey = false;
         xtBatch = null;
         if (adapter != null) adapter.notifyDataSetChanged();
         // Xtream vod/series lists stay resident: clearing them forced a full
@@ -261,6 +271,9 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             }
         }
         final int offset = off;
+        if (focusPos >= 0) {
+            window = PerfPolicy.windowCovering(window, shown.size(), focusPos);
+        }
         adapter.notifyDataSetChanged();
         final int gen = focusGen;
         grid.post(() -> {
@@ -280,6 +293,26 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                     && lm.findFirstVisibleItemPosition() != first)
                 lm.scrollToPositionWithOffset(first, offset);
         });
+    }
+
+    /** Grow the adapter window by one page (scroll/focus prefetch). */
+    private void maybeGrowWindow(int lastVisiblePos) {
+        if (!PerfPolicy.shouldGrow(lastVisiblePos, window, shown.size()))
+            return;
+        int old = window;
+        window = PerfPolicy.nextWindow(window, shown.size());
+        if (adapter != null && window > old)
+            adapter.notifyItemRangeInserted(old, window - old);
+    }
+
+    /** Grow the window until it covers pos (focus restore/jump). */
+    private void growWindowTo(int pos) {
+        int need = PerfPolicy.windowCovering(window, shown.size(), pos);
+        if (need <= window) return;
+        int old = window;
+        window = need;
+        if (adapter != null)
+            adapter.notifyItemRangeInserted(old, window - old);
     }
 
     private int focusedGridPos() {
@@ -343,6 +376,8 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     private void focusGridPosition(final int target, final int attempt) {
         if (isFinishing() || grid == null || target < 0
                 || target >= shown.size()) return;
+        growWindowTo(target);
+        scrollContentIntoView();
         pendingGridPos = target;
         final int gen = ++focusGen;
         if (fullHero && lm != null) {
@@ -368,6 +403,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private void focusSortPill() {
+        scrollContentIntoView();
         cancelPendingFocus();
         if (sortPills != null && sortMode >= 0 && sortMode < sortPills.length
                 && sortPills[sortMode] != null)
@@ -376,6 +412,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
 
     private void focusChip(int idx) {
         if (idx < 0 || idx >= chipViews.size()) return;
+        scrollContentIntoView();
         cancelPendingFocus();
         final int gen = focusGen;
         final TextView chip = chipViews.get(idx);
@@ -502,6 +539,14 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 return true;
             }
         }
+        // DOWN from anywhere else in content (the account hub /
+        // search landing below the Hero fold) enters the category
+        // chips and scrolls the lists into view (2026-12-21).
+        if (fullHero && dir == BrowseFocusPolicy.DOWN
+                && !chipViews.isEmpty()) {
+            focusSelectedChip();
+            return true;
+        }
         return false;
     }
 
@@ -563,20 +608,31 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         }
         if (src == null || src.isEmpty()) {
-            // Playlist fallback (Xtream empty): first 72 in-mode only.
+            // Playlist fallback (Xtream empty): first page only.
+            // v1.109: one keyset page straight from SQLite when the
+            // kind backfill is complete; otherwise the resident list.
             try {
-                ArrayList<Channel> page = new ArrayList<>();
-                for (Channel c : Catalog.get().all()) {
-                    if (!inMode(mode, c)) continue;
-                    page.add(c);
-                    if (page.size() >= 72) break;
+                int kind = "series".equals(mode) ? Channel.KIND_SERIES
+                        : Channel.KIND_MOVIE;
+                java.util.List<Channel> dbPage =
+                        Catalog.get().dbPageByKind(kind, 72);
+                if (!dbPage.isEmpty()) {
+                    src = dbPage;
+                } else {
+                    ArrayList<Channel> page = new ArrayList<>();
+                    for (Channel c : Catalog.get().all()) {
+                        if (!inMode(mode, c)) continue;
+                        page.add(c);
+                        if (page.size() >= 72) break;
+                    }
+                    if (!page.isEmpty()) src = page;
                 }
-                if (!page.isEmpty()) src = page;
             } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         }
         if (src == null || src.isEmpty()) return;
         instantShown = true;
         shown = new ArrayList<>(src.subList(0, Math.min(72, src.size())));
+        window = PerfPolicy.initialWindow(shown.size());
         notifyGridPreservingFocus();
         updateSectionHero(shown);
         hideLoading();
@@ -893,16 +949,39 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         return false;
     }
 
+    /** True while focus sits in chips/sort/grid below the Hero fold. */
+    private boolean focusInBrowseContent() {
+        View f = getCurrentFocus();
+        if (f == null) return false;
+        return (grid != null && isDescendantOf(f, grid))
+                || (chipRow != null && isDescendantOf(f, chipRow))
+                || (sortRowView != null && isDescendantOf(f, sortRowView));
+    }
+
+    /** Scroll the content (bar/chips/sort/poster row) into view.
+     *  Field defect 2026-12-21: focus entered the grid below the
+     *  100%-hero fold while the ScrollView stayed at the Hero, so
+     *  lists never appeared although switching changed the title. */
+    private void scrollContentIntoView() {
+        if (!fullHero || browseScroll == null) return;
+        int contentTop = Math.round(getResources().getDisplayMetrics()
+                .heightPixels * TopBarPolicy.MINI_HERO_SHARE);
+        if (browseScroll.getScrollY() < contentTop - dp(40))
+            browseScroll.smoothScrollTo(0, contentTop);
+    }
+
     private final Runnable scrollSnap = () -> {
         if (!fullHero || browseScroll == null) return;
         int y = browseScroll.getScrollY();
         int contentTop = Math.round(getResources().getDisplayMetrics()
                 .heightPixels * TopBarPolicy.MINI_HERO_SHARE);
         // Snap to Hero or to content: never rest mid-scroll with
-        // sliced posters / second row peeking (field defect).
-        if (y > dp(40) && y < contentTop - dp(40))
-            browseScroll.smoothScrollTo(0,
-                    y < contentTop / 2 ? 0 : contentTop);
+        // sliced posters / second row peeking, and NEVER snap
+        // focused content back under the Hero (2026-12-21).
+        int target = PerfPolicy.snapTarget(y, contentTop, dp(40),
+                focusInBrowseContent());
+        if (target >= 0 && target != y)
+            browseScroll.smoothScrollTo(0, target);
     };
 
     private void scheduleScrollSnap() {
@@ -1074,11 +1153,35 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
      *  was 1.1-1.7s on UI thread). Generation token drops stale results. */
     private void scheduleFilter(final boolean rebuildChips) {
         if (filterRunning && rebuildChips) return;
+        // v1.109 repeated-rebuild guard: catalogue READY fires per
+        // source publish, and each one used to rescan/rededupe/copy
+        // the same ~38k movies (perf_2.txt fullContent at pressAge
+        // 5s/19s/22s/24s in one session). Same change key + full
+        // content already shown = identical output: skip the pass.
+        // Chips are part of the key contract: a chips rebuild is
+        // only skipped when chips were already built for this key.
+        final String q0 = search == null ? "" : search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        final List<Channel> srcPeek = (xtreamMode && xtBatch != null)
+                ? xtBatch : Catalog.get().all();
+        final String key0 = PerfPolicy.filterKey(mode, q0, curGroup,
+                sortMode, Store.hideUnavailable(),
+                Catalog.adultFilterEnabled(),
+                Catalog.get().disconnectedLabels().keySet().hashCode(),
+                Catalog.get().generation(),
+                System.identityHashCode(srcPeek), srcPeek.size(),
+                "fav".equals(mode) ? Store.favouritesStamp() : 0L);
+        if (PerfPolicy.sameFilter(lastFilterKey, key0, fullShown)
+                && (!rebuildChips || chipsBuiltForKey)) {
+            perfLog(mode + " fullContentSkipped items=" + shown.size()
+                    + " window=" + window);
+            return;
+        }
         filterRunning = true;
         final int gen = ++filterGen;
-        final String q = search == null ? "" : search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        final String q = q0;
         final String group = curGroup;
         final int sort = sortMode;
+        final long scanStartMs = android.os.SystemClock.elapsedRealtime();
         bg.execute(() -> {
             if (xtreamMode && !xtBuilt) { buildXtreamChannels(); xtBuilt = true; }
             if (xtreamMode && xtBatch != null && !fullShown && !instantShown) {
@@ -1087,6 +1190,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 h.post(() -> {
                     if (!fullShown && !isFinishing()) {
                         shown = page;
+                        window = PerfPolicy.initialWindow(shown.size());
                         notifyGridPreservingFocus();
                         hideLoading();
                         long pressAge = AppNav.lastPressMs == 0 ? -1
@@ -1168,6 +1272,14 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 disconnectedLabels = disc;
                 shown = out;
                 fullShown = true;
+                lastFilterKey = key0;
+                if (rebuildChips) chipsBuiltForKey = true;
+                // Paged window: keep the viewer's place when the
+                // result set is the same size class, else first page.
+                window = PerfPolicy.windowCovering(
+                        Math.min(window, out.size()), out.size(),
+                        Math.max(0, restorePos));
+                if (window <= 0) window = PerfPolicy.initialWindow(out.size());
                 notifyGridPreservingFocus();
                 int countRes = "movies".equals(mode) ? R.string.count_movies
                         : "series".equals(mode) ? R.string.count_series : R.string.count_channels;
@@ -1175,7 +1287,8 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 long pressAge = AppNav.lastPressMs == 0 ? -1
                         : android.os.SystemClock.elapsedRealtime() - AppNav.lastPressMs;
                 perfLog( mode + " fullContent pressAgeMs=" + pressAge
-                        + " items=" + out.size());
+                        + " scanMs=" + (android.os.SystemClock.elapsedRealtime() - scanStartMs)
+                        + " items=" + out.size() + " window=" + window);
                 if (rebuildChips) {
                     // Preserve focused chip + strip scroll across the
                     // rebuild (unless a category choice is landing
@@ -1271,25 +1384,11 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
 
     /** Same film in several qualities = one poster (best quality kept).
      *  Key: title stripped of quality/year tokens. Movies/series only. */
-    private static final java.util.regex.Pattern DEDUPE_QUALITY =
-            java.util.regex.Pattern.compile("\\b(4k|uhd|fhd|hd|sd|1080p?|720p?|480p?|2160p?)\\b");
-    private static final java.util.regex.Pattern DEDUPE_NONWORD =
-            java.util.regex.Pattern.compile("[^\\p{L}\\p{N}]+");
-
     private ArrayList<Channel> dedupeByTitle(ArrayList<Channel> in) {
         if (!"movies".equals(mode) && !"series".equals(mode)) return in;
         java.util.LinkedHashMap<String, Channel> best = new java.util.LinkedHashMap<>();
         for (Channel c : in) {
-            String lower = c.name == null ? "" : c.name.toLowerCase(java.util.Locale.ROOT);
-            String key;
-            if (lower.contains("4k") || lower.contains("uhd") || lower.contains("fhd")
-                    || lower.contains("hd") || lower.contains("1080") || lower.contains("720")
-                    || lower.contains("480") || lower.contains("2160")) {
-                key = DEDUPE_NONWORD.matcher(
-                        DEDUPE_QUALITY.matcher(lower).replaceAll(" ")).replaceAll(" ").trim();
-            } else {
-                key = DEDUPE_NONWORD.matcher(lower).replaceAll(" ").trim();
-            }
+            String key = PerfPolicy.titleKey(c.name);
             if (key.isEmpty()) { best.put("x" + best.size(), c); continue; }
             Channel cur = best.get(key);
             if (cur == null || qualityRank(c.name) > qualityRank(cur.name)) best.put(key, c);
@@ -1520,7 +1619,9 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     private final class PosterAdapter extends RecyclerView.Adapter<VH> {
         private final boolean vodMode = "movies".equals(mode) || "series".equals(mode);
 
-        @Override public int getItemCount() { return shown.size(); }
+        @Override public int getItemCount() {
+            return Math.min(window, shown.size());
+        }
 
         @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
             LinearLayout card = new LinearLayout(BrowseActivity.this);
@@ -1581,6 +1682,10 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         }
 
         @Override public void onBindViewHolder(final VH holder, int pos) {
+            // Paged reading: binding near the window edge grows it
+            // by one page, off the bind path.
+            if (PerfPolicy.shouldGrow(pos, window, shown.size()))
+                grid.post(() -> maybeGrowWindow(pos));
             // Recycled holders must not keep a previous poster's lift.
             if (!holder.itemView.isFocused()) {
                 holder.itemView.animate().cancel();

@@ -1211,8 +1211,17 @@ public class PlayerActivity extends LayaliActivity {
             e.logo = c.logo;
             e.url = c.url;
             long dur = player.getDuration();
-            e.durationMs = dur > 0 ? dur : 0;
+            e.durationMs = dur > 0 && dur != C.TIME_UNSET ? dur : 0;
             e.positionMs = seekable() ? player.getCurrentPosition() : 0;
+            // Stopped/error/ended/not-yet-seekable writes carry no
+            // progress; Store also guards, but do not emit a
+            // poisoned entry that sync could spread (2026-12-21).
+            if (!"live".equals(contentModeStr)
+                    && !PerfPolicy.hasProgress(e.positionMs, e.durationMs)) {
+                Store.HistoryEntry stored = Store.historyFor(e.key);
+                if (stored != null && PerfPolicy.hasProgress(
+                        stored.positionMs, stored.durationMs)) return;
+            }
             e.at = System.currentTimeMillis();
             Store.saveHistory(e, syncHistoryNow);
         } catch (Throwable ignored) {
