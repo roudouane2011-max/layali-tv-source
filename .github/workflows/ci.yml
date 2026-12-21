@@ -42,6 +42,8 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
+      - name: gradlew executable bit (lost from Windows tree)
+        run: chmod +x gradlew
       - name: Assemble debug + JUnit policy tests
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest
       # v1.107 Gradle-equivalence: release APK, unsigned here (the
