@@ -39,6 +39,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
       - name: Assemble debug + JUnit policy tests
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest
@@ -75,6 +77,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 build-tools;35.0.0'
       - name: Install platform 34 + build-tools 34/35
         run: |
           yes | sdkmanager --licenses > /dev/null || true
