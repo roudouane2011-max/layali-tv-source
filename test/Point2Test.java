@@ -15,6 +15,11 @@ public class Point2Test {
             == StreamErrors.Kind.PERMANENT_AUTH);
         check("403 auth", StreamErrors.classify(403, "")
             == StreamErrors.Kind.PERMANENT_AUTH);
+        check("decoder init detected",
+            StreamErrors.isDecoderInitFailed("ERROR_CODE_DECODER_INIT_FAILED"));
+        check("decoder stage1", StreamErrors.decoderRecoveryStage(false, false) == 1);
+        check("decoder stage2", StreamErrors.decoderRecoveryStage(true, false) == 2);
+        check("decoder stage0", StreamErrors.decoderRecoveryStage(true, true) == 0);
         check("456 limit", StreamErrors.classify(456, "") == StreamErrors.Kind.LIMIT);
         check("404 gone", StreamErrors.classify(404, "")
             == StreamErrors.Kind.PERMANENT_GONE);

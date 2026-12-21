@@ -34,6 +34,7 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
@@ -129,6 +130,10 @@ public class PlayerActivity extends LayaliActivity {
     // HLS playlist fails progressive sniffing; retry ONCE with an
     // explicit HLS mime hint before declaring the container unknown.
     private boolean hlsHintTried;
+    // Decoder-init staged recovery (v1.111): release-retry, then
+    // 1080p cap, then honest codec message. Reset per item.
+    private boolean decoderReleaseRetried, decoderLowerRetried;
+    private boolean decoderCap1080;
     private String mimeHintOverride;
     private String lastStreamKind = "";
     private AlertBar alerts;
@@ -848,10 +853,24 @@ public class PlayerActivity extends LayaliActivity {
                 : quality == 3 ? 1_500_000
                 : Store.settingInt("abr", 0) == 1 ? Integer.MAX_VALUE : 900_000);
         pb.setExceedVideoConstraintsIfNecessary(true);
+        // HEVC/4K (v1.111): prefer HEVC then AVC/AV1 where the device
+        // decoder supports them (track selector only picks supported
+        // tracks), allow up to 3840x2160@60 unless decoder recovery
+        // capped this item at 1080p. Hardware limit stays honest:
+        // no track is forced beyond decoder capability.
+        pb.setPreferredVideoMimeTypes("video/hevc", "video/avc", "video/x-vnd.on2.vp9", "video/av01");
+        if (decoderCap1080) pb.setMaxVideoSize(1920, 1080);
+        else pb.setMaxVideoSize(3840, 2160);
+        pb.setMaxVideoFrameRate(60);
         trackSelector = new DefaultTrackSelector(this, pb.build());
         // One shared meter feeds the track selector's ABR estimates and our own readings.
         bandwidthMeter = new DefaultBandwidthMeter.Builder(this).setInitialBitrateEstimate(1_500_000L).build();
-        player = new ExoPlayer.Builder(this)
+        // Decoder fallback (v1.111): if the first (hardware) decoder
+        // fails to initialise, Media3 tries the next decoder incl.
+        // software instead of dying with DECODER_INIT_FAILED.
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
+                .setEnableDecoderFallback(true);
+        player = new ExoPlayer.Builder(this, renderers)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(http))
                 .setTrackSelector(trackSelector)
                 .setBandwidthMeter(bandwidthMeter)
@@ -1098,6 +1117,9 @@ public class PlayerActivity extends LayaliActivity {
         flashInfo();
         uaFallback = false;
         hlsHintTried = false;
+        decoderReleaseRetried = false;
+        decoderLowerRetried = false;
+        decoderCap1080 = false;
         mimeHintOverride = null;
         if (!UA_DEFAULT.equals(currentUa)) {
             currentUa = UA_DEFAULT;
@@ -2680,6 +2702,44 @@ public class PlayerActivity extends LayaliActivity {
                     "container unknown on extensionless stream: retrying once with HLS mime hint");
             rebuildPlayer();
             return;
+        }
+        if (StreamErrors.isDecoderInitFailed(detail)) {
+            int stage = StreamErrors.decoderRecoveryStage(
+                    decoderReleaseRetried, decoderLowerRetried);
+            Guard.count("player.error.decoderInit.stage" + stage);
+            Guard.log(Level.WARN, "player",
+                    "decoder init failed, recovery stage " + stage + ": " + detail);
+            if (stage == 1) {
+                // Previous decoder may still hold the hardware during
+                // a zap: release fully, brief pause, rebuild once.
+                decoderReleaseRetried = true;
+                status.setText(R.string.err_transient);
+                status.setVisibility(View.VISIBLE);
+                spinner.setVisibility(View.VISIBLE);
+                releasePlayer();
+                final int gen = playGen;
+                postDelayed(new Runnable() {
+                    @Override public void run() {
+                        if (gen != playGen) return;
+                        createPlayer();
+                        beginGuard();
+                        restartCurrent();
+                    }
+                }, 700);
+                return;
+            }
+            if (stage == 2) {
+                // Real limit may be resolution/profile: cap 1080p
+                // (lower HLS variant / supported size) and rebuild.
+                decoderLowerRetried = true;
+                decoderCap1080 = true;
+                status.setText(R.string.err_transient);
+                status.setVisibility(View.VISIBLE);
+                spinner.setVisibility(View.VISIBLE);
+                rebuildPlayer();
+                return;
+            }
+            // Exhausted: fall through to permanent honest message.
         }
         if (StreamErrors.isPermanent(kind)) {
             // Zero retries of the same URL: it cannot heal (the one

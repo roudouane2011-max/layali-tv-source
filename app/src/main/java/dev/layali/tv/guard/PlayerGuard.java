@@ -49,7 +49,53 @@ public final class PlayerGuard implements AnalyticsListener {
     private long stallTotalMs;
     private String lastFmt = "", decoder = "-", lastAudioFmt = "", audioDecoder = "-";
 
+    private static boolean capsLogged;
+
+    /** Hardware codec ceiling by name (v1.111): HEVC/AVC decoder,
+     *  max size, hardware or software — so a 4K/HEVC verdict in
+     *  diagnostics names the device limit instead of guessing. */
+    static void logCodecCaps() {
+        if (capsLogged) return;
+        capsLogged = true;
+        try {
+            android.media.MediaCodecList list =
+                    new android.media.MediaCodecList(
+                            android.media.MediaCodecList.REGULAR_CODECS);
+            for (String mime : new String[]{"video/hevc", "video/avc"}) {
+                String best = "none";
+                int bestPx = 0;
+                for (android.media.MediaCodecInfo info : list.getCodecInfos()) {
+                    if (info.isEncoder()) continue;
+                    boolean supports = false;
+                    for (String m : info.getSupportedTypes())
+                        if (mime.equalsIgnoreCase(m)) supports = true;
+                    if (!supports) continue;
+                    try {
+                        android.media.MediaCodecInfo.VideoCapabilities vc =
+                                info.getCapabilitiesForType(mime).getVideoCapabilities();
+                        if (vc == null) continue;
+                        int px = vc.getSupportedWidths().getUpper()
+                                * vc.getSupportedHeights().getUpper();
+                        boolean hw = !info.getName().toLowerCase(Locale.ROOT)
+                                .startsWith("c2.android")
+                                && !info.getName().toLowerCase(Locale.ROOT)
+                                .startsWith("omx.google");
+                        if (px > bestPx) {
+                            bestPx = px;
+                            best = info.getName() + " max "
+                                    + vc.getSupportedWidths().getUpper() + "x"
+                                    + vc.getSupportedHeights().getUpper()
+                                    + (hw ? " hw" : " sw");
+                        }
+                    } catch (Throwable ignored) { }
+                }
+                Guard.log(Level.INFO, "player", "codec cap " + mime + ": " + best);
+            }
+        } catch (Throwable ignored) { }
+    }
+
     public PlayerGuard(Context ctx, ExoPlayer player, Callback cb) {
+        logCodecCaps();
         this.ctx = ctx.getApplicationContext();
         this.player = player;
         this.cb = cb;
@@ -136,7 +182,9 @@ public final class PlayerGuard implements AnalyticsListener {
         Guard.crumb("player error " + cls);
         Guard.log(Level.ERROR, "player", "error " + name + http + " cause=" + root.getClass().getSimpleName()
                 + ": " + root.getMessage());
-        Guard.alert(Level.ERROR, ctx.getString(R.string.alert_error, name + http));
+        // No alert here (v1.111): PlayerActivity.onFail owns the ONE
+        // user-facing message; this guard only logs/counts. Two
+        // messages for one error (red banner + dialog) was the defect.
     }
 
     @Override public void onLoadError(EventTime t, LoadEventInfo info, MediaLoadData data,

@@ -121,6 +121,25 @@ public final class StreamErrors {
         return n.contains("PARSING_CONTAINER_UNSUPPORTED");
     }
 
+    /** Decoder-init failure may be transient (previous decoder not
+     *  yet released during a zap) or a real codec/resolution limit.
+     *  It gets a staged recovery before any permanent verdict:
+     *  1 = rebuild after release, 2 = cap at 1080p and rebuild,
+     *  0 = exhausted, honest codec message. */
+    public static boolean isDecoderInitFailed(String errorCodeName) {
+        String n = errorCodeName == null ? ""
+                : errorCodeName.toUpperCase(java.util.Locale.ROOT);
+        return n.contains("DECODER_INIT_FAILED")
+                || n.contains("DECODER_QUERY_FAILED");
+    }
+
+    public static int decoderRecoveryStage(boolean releaseRetried,
+                                           boolean lowerRetried) {
+        if (!releaseRetried) return 1;
+        if (!lowerRetried) return 2;
+        return 0;
+    }
+
     public static boolean isManifestBroken(String errorCodeName) {
         String n = errorCodeName == null ? ""
                 : errorCodeName.toUpperCase(java.util.Locale.ROOT);
