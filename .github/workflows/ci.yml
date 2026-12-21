@@ -1,14 +1,15 @@
 name: CI
 
-# Three gates on every push (arena staged merge, stage 2):
+# Two gates on every push:
 #   pure-tests      — hand-rolled suites + platform-contract test
 #                     (banned API-26 classes, test-list integrity, one
 #                     version source). No Android SDK needed.
-#   android         — Gradle compile + JUnit policy tests + lint.
-#   manual-pipeline — the actual shipping pipeline (build-vm.sh:
-#                     aapt2 + javac + d8 + zipalign + APK gates +
-#                     version badging check), unsigned because the
-#                     owner's signing key never enters CI.
+#   android         — Gradle compile + JUnit policy tests + lint +
+#                     unsigned release. Gradle is the shipping route
+#                     (owner decision 2026-12-21, equivalence proven
+#                     v1.107); the manual pipeline retired with the
+#                     first Compose page (v1.108) and no longer runs
+#                     in CI. The owner's key never enters CI.
 
 on:
   push:
@@ -69,27 +70,3 @@ jobs:
             app/build/outputs/logs/**
           if-no-files-found: ignore
 
-  manual-pipeline:
-    name: Shipping pipeline (unsigned)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 build-tools;35.0.0'
-      - name: Install platform 34 + build-tools 34/35
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0"
-      - name: Build unsigned APK via build-vm.sh
-        env:
-          TV_UNSIGNED: "1"
-          TV_SDK: ${{ env.ANDROID_HOME }}
-          TV_BT: ${{ env.ANDROID_HOME }}/build-tools/34.0.0
-          TV_D8_BT: ${{ env.ANDROID_HOME }}/build-tools/35.0.0
-          TV_JH: ${{ env.JAVA_HOME }}
-        run: ./build-vm.sh

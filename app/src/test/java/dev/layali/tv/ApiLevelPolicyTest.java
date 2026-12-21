@@ -168,8 +168,8 @@ public class ApiLevelPolicyTest {
         assertTrue("test/excluded.txt missing", excluded != null);
         Set<String> listed = new HashSet<>(lines(sources));
         Set<String> skip = new HashSet<>(lines(excluded));
-        String root = javaDir.getPath() + File.separator + "dev" + File.separator + "tv"
-                + File.separator;
+        String root = javaDir.getPath() + File.separator + "dev" + File.separator
+                + "layali" + File.separator + "tv" + File.separator;
         List<String> outside = new ArrayList<>();
         for (File f : javaFiles(javaDir)) {
             if (impure(read(f))) continue;
@@ -180,7 +180,8 @@ public class ApiLevelPolicyTest {
         assertTrue("pure classes outside the test gate: " + outside, outside.isEmpty());
         for (String rel : listed) {
             File f = new File(javaDir.getPath() + File.separator + "dev"
-                    + File.separator + "tv" + File.separator + rel + ".java");
+                    + File.separator + "layali" + File.separator + "tv"
+                    + File.separator + rel + ".java");
             assertTrue("sources.txt lists a missing file: " + rel, f.isFile());
         }
     }
