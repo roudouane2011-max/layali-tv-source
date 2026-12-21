@@ -28,8 +28,8 @@ public class GoldenTest {
                 && player.contains("Theme.FOCUS_MS") && !player.contains("1.18f"));
         check("no fill frame glow on focus", theme.contains("view.setBackground(null)")
                 && !theme.contains("RADIAL_GRADIENT"));
-        check("version 1.106/107", read("version.properties").contains("versionName=1.106")
-                && read("version.properties").contains("versionCode=107"));
+        check("version 1.107/108", read("version.properties").contains("versionName=1.107")
+                && read("version.properties").contains("versionCode=108"));
         System.out.println("GoldenTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

@@ -25,6 +25,10 @@ android {
         targetSdk 34
         versionCode appVersionCode
         versionName appVersionName
+        // Equivalence with the manual pipeline, which packages only
+        // the two ARM ABIs of libtranslate_jni.so (x86/x86_64 doubled
+        // the Gradle APK: 62.5MB vs 29.8MB manual, measured 2026-12-21).
+        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
     }
 
     buildFeatures {
@@ -49,10 +53,21 @@ android {
         release {
             // R8/shrink ON BY DEFAULT since v1.105 (owner order
             // 2026-12-20). Manual pipelines: TV_R8=0 is the rollback.
+            // v1.107 Gradle-equivalence stage (owner order 2026-12-21):
+            // SAME conservative policy as the manual pipeline —
+            // proguard-android.txt (not -optimize) + r8-manual.pro
+            // (-dontobfuscate -dontoptimize) + proguard-rules.pro keeps.
+            // Obfuscation/optimization is a later, separate decision;
+            // equivalence must be measurable first.
             minifyEnabled true
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android.txt'),
+                    'r8-manual.pro', 'proguard-rules.pro'
+            // Sign only when the owner's keystore is present (his PC).
+            // CI / this VM have no key: assembleRelease stays unsigned
+            // instead of failing, and the key never leaves his PC.
+            def ks = rootProject.file('../layali-keys/layali-release.keystore')
+            if (ks.exists()) signingConfig signingConfigs.release
         }
     }
 
@@ -66,10 +81,8 @@ android {
     // of crashing an Android 7 box. Flip abortOnError to true once the
     // first clean run is confirmed.
     lint {
-        check 'NewApi', 'MissingPermission'
+        checkOnly 'NewApi', 'MissingPermission'
         abortOnError false
-        textReport true
-        textOutput 'stdout'
     }
 }
 
@@ -84,4 +97,17 @@ dependencies {
     // (tools/run-tests.sh); this makes `./gradlew test` real for the
     // policy tests in app/src/test.
     testImplementation 'junit:junit:4.13.2'
+}
+
+// Fail-closed gate inside Gradle (v1.107 equivalence stage): the same
+// tools/gate.sh the manual pipelines run (test suites, identity,
+// Western digits, RTL, version source, screen inventory). A red gate
+// produces no APK from either pipeline. Screenshots/remote/touch
+// still need the owner's devices and stay a delivery step.
+tasks.register('layaliGate', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'bash', 'tools/gate.sh'
+}
+tasks.configureEach { t ->
+    if (t.name.startsWith('assemble')) t.dependsOn 'layaliGate'
 }

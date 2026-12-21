@@ -42,6 +42,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Assemble debug + JUnit policy tests
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest
+      # v1.107 Gradle-equivalence: release APK, unsigned here (the
+      # owner's key never enters CI), conservative R8 policy identical
+      # to the manual pipeline, layaliGate fail-closed inside Gradle.
+      - name: Assemble release (unsigned equivalence build)
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: layali-gradle-release-unsigned
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
       - name: Lint (NewApi / MissingPermission)
         run: ./gradlew --no-daemon :app:lintDebug
       - name: Upload reports

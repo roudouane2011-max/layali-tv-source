@@ -6,7 +6,8 @@
      AGP 8 ignores the legacy package/version attributes (and warns), so having
      them here as well meant a version bump in one file could ship an APK whose
      versionCode the in-app updater never saw. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -15,6 +16,15 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+
+    <!-- Gradle-equivalence (2026-12-21): the manual manifest merge
+         never carried these library components; removing them in
+         Gradle keeps both pipelines shipping the same manifest.
+         ML Kit translate has run without MlKitInitProvider in every
+         manual build; datatransport is telemetry plumbing the app
+         does not use. Revisit only as its own decision. -->
+    <uses-permission android:name="dev.layali.tv.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
+    <permission android:name="dev.layali.tv.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <queries>
         <intent>
@@ -164,5 +174,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
+        <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" tools:node="remove" />
+        <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" tools:node="remove" />
+        <provider android:name="com.google.mlkit.common.internal.MlKitInitProvider" tools:node="remove" />
+        <meta-data android:name="backend:com.google.android.datatransport.cct.CctBackendFactory" tools:node="remove" />
     </application>
 </manifest>
