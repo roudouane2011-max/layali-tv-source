@@ -5,3 +5,4 @@ PlotTranslator      # ML Kit (com.google.mlkit); its decision logic moved to
                     # PlotPolicy and IS tested there
 StalkerClient       # org.json (Android-only class, absent from plain JDK)
 StremioClient       # org.json
+core/package-info    # documentation only, no class to test

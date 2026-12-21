@@ -81,3 +81,23 @@ E2E بمفتاح مستخدم. تشفير E2E (`l2:`) مخطط للمرحلة 5 
 `RailFocusPolicy` يمنع القفز من الشريط إلى المحتوى، `BrowseFocusPolicy` يضبط
 هندسة شبكة الملصقات وارتفاع صف واحد، و`TopBarPolicy` ميزانيات الشريط العلوي
 كنسب من ارتفاع الشاشة. التفاصيل في `docs/TV-NAV-UX-REPORT-AR.md`.
+
+## Gradual rebuild boundaries (2026-12-21, stage 1)
+
+Owner architecture: every page its own module over one shared core,
+one in-app design system applied to all pages, Kotlin+Compose page
+by page (Settings first as proof), feature freeze until the
+foundation is done.
+
+- `design/` — DesignTokens, the single design system. Theme
+  delegates to it; Compose pages read it directly. No page declares
+  its own colour/spacing/type/shape value.
+- `core/` — shared mechanism: navigation/focus/touch, player,
+  catalog/sources, account/sync, images/cache. See core/package-info.
+- Pages own their screen and state only. No page knows another
+  page's internals; pages talk through the core only.
+- `tools/gate.sh` runs inside both build pipelines before
+  packaging, fail-closed: test suites, identity scan, Western
+  digits, RTL, version source, screen inventory. Screenshots, TV
+  remote gate and phone touch need the owner's devices and stay a
+  declared delivery step until run there.

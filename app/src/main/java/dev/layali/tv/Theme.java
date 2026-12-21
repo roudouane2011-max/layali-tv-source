@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -12,52 +14,55 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-/** Design tokens + small view factories (cinematic black + gold). Everything is built in code: no layout XML. */
+/** View factories over design.DesignTokens (the single design system).
+ *  Token values live there only; constants below delegate so legacy
+ *  callers keep compiling while every page reads one source.
+ *  Design tokens + small view factories (cinematic black + gold). Everything is built in code: no layout XML. */
 public final class Theme {
     /** The ONE unified solid page background color across the whole app. No gradients, no layers, no changes during navigation. */
-    public static final int BG = 0xFF050505;
+    public static final int BG = DesignTokens.BG;
     /** Subtle gold-tinted surfaces over one solid black background,
      *  no coloured cards/discs — surfaces are a barely-there warm gold tint
      *  so glyphs and text float over the single background. */
-    public static final int SURFACE = 0x12D6A52C;
+    public static final int SURFACE = DesignTokens.SURFACE;
     /** Slightly stronger glass tint for rows/fields, still translucent. */
-    public static final int SURFACE_HI = 0x1FD6A52C;
+    public static final int SURFACE_HI = DesignTokens.SURFACE_HI;
     /** Glass focus highlight fill (focus only, disappears on blur). */
-    public static final int GLASS_FOCUS = 0x2ED6A52C;
+    public static final int GLASS_FOCUS = DesignTokens.GLASS_FOCUS;
     /** THE one premium golden yellow (owner rule 2026-12-15): every current/
      *  selected section, category, page title and focused player symbol uses
      *  exactly this hex on every screen. No second gold anywhere in UI code.
      *  Exceptions (not accent): sources-status ring around the profile,
      *  posters/logos, subtitles, status/warning colours, splash identity. */
-    public static final int GOLD = 0xFFD6A52C;
+    public static final int GOLD = DesignTokens.GOLD;
     /** Primary brand action colour = GOLD. */
     public static final int ACCENT = GOLD;
     /** Kept name for existing callers; SAME hex as GOLD (unified accent). */
     public static final int ACCENT_SOFT = GOLD;
     /** Smooth focus colour/scale transition duration (owner rule). */
-    public static final int FOCUS_MS = 150;
+    public static final int FOCUS_MS = DesignTokens.FOCUS_MS;
     /** Focused icon enlargement (icons only; posters never scale by this). */
-    public static final float FOCUS_SCALE = 1.06f;
+    public static final float FOCUS_SCALE = DesignTokens.FOCUS_SCALE;
     /** Text on gold accent. */
-    public static final int ON_ACCENT = 0xFF2A1E00;
+    public static final int ON_ACCENT = DesignTokens.ON_GOLD;
     /** Main text colour (off-white). */
-    public static final int TEXT = 0xFFF5F1E6;
+    public static final int TEXT = DesignTokens.TEXT;
     /** Muted secondary text. */
-    public static final int MUTED = 0xFFA8A29E;
+    public static final int MUTED = DesignTokens.MUTED;
     /** Danger / delete colour. */
-    public static final int DANGER = 0xFFF87171;
+    public static final int DANGER = DesignTokens.DANGER;
     /** Elevated card surface (cinema hero panels). */
-    public static final int BG_ELEVATED = 0xFF111111;
+    public static final int BG_ELEVATED = DesignTokens.BG_ELEVATED;
     /** Cinematic gold accent. */
-    public static final int NEON = 0xFFD6A52C;
+    public static final int NEON = DesignTokens.GOLD;
     /** Hairline divider. */
-    public static final int DIVIDER = 0xFF2A2519;
+    public static final int DIVIDER = DesignTokens.DIVIDER;
     /** Semi-transparent dark overlay for glass panels. */
-    public static final int GLASS = 0xF2121110;
+    public static final int GLASS = DesignTokens.GLASS;
     /** Gold brand accents. */
-    public static final int BRAND = 0xFFD6A52C;
-    public static final int BRAND_DEEP = 0xFF8A6A1F;
-    public static final int BRAND_SOFT = 0xFFD8CDB4;
+    public static final int BRAND = DesignTokens.GOLD;
+    public static final int BRAND_DEEP = DesignTokens.GOLD_DEEP;
+    public static final int BRAND_SOFT = DesignTokens.GOLD_SOFT;
 
     private static Typeface fRegular, fBold, fAlmaraiBold;
 

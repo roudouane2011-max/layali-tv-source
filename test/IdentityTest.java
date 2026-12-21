@@ -8,10 +8,10 @@ public class IdentityTest {
     static String read(String rel){ try{return new String(Files.readAllBytes(Paths.get(rel)),StandardCharsets.UTF_8);}catch(Exception e){return "";} }
     public static void main(String[] a) throws Exception {
         String pkg="app/src/main/java/dev/layali/tv/";
-        String theme=read(pkg+"Theme.java"), splash=read(pkg+"SplashView.java");
-        check("bg cinematic black 050505", theme.contains("BG = 0xFF050505"));
-        check("gold D6A52C one hex", theme.contains("GOLD = 0xFFD6A52C") && theme.contains("BRAND = 0xFFD6A52C"));
-        check("surface elevated 111111", theme.contains("BG_ELEVATED = 0xFF111111"));
+        String theme=read(pkg+"Theme.java"), tokens=read(pkg+"design/DesignTokens.java"), splash=read(pkg+"SplashView.java");
+        check("bg cinematic black 050505", tokens.contains("BG = 0xFF050505"));
+        check("gold D6A52C one hex", tokens.contains("GOLD = 0xFFD6A52C") && tokens.contains("GOLD_DEEP = 0xFF8A6A1F"));
+        check("surface elevated 111111", tokens.contains("BG_ELEVATED = 0xFF111111"));
         check("splash live bar model fractions", splash.contains("0.813f") && splash.contains("0.432f"));
         check("splash label order model", splash.contains("Loading streams"));
         check("colors xml black", read("app/src/main/res/values/colors.xml").contains("#050505"));
@@ -40,8 +40,8 @@ public class IdentityTest {
         check("continue poster bounds", read(pkg+"HomeActivity.java").contains("plate IS the poster bounds"));
         check("selected detail hero upper", read(pkg+"HomeActivity.java").contains("showSelectedDetail"));
         check("match chips survive republish", read(pkg+"Catalog.java").contains("lastProgressivePublishMs"));
-        check("version 1.105/106", read("version.properties").contains("versionName=1.105")
-                && read("version.properties").contains("versionCode=106"));
+        check("version 1.106/107", read("version.properties").contains("versionName=1.106")
+                && read("version.properties").contains("versionCode=107"));
         check("phone hero pipeline ungated", read(pkg+"HomeActivity.java").contains("startHeroPipeline(candidates)")
                 && !read(pkg+"HomeActivity.java").contains("tvHero && TmdbClient.configured()"));
         check("almarai default font", theme.contains("fonts/almarai_regular.ttf")

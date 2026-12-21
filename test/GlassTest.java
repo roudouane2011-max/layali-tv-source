@@ -8,10 +8,10 @@ public class GlassTest {
     static String read(String rel){ try{return new String(Files.readAllBytes(Paths.get(rel)),StandardCharsets.UTF_8);}catch(Exception e){return "";} }
     public static void main(String[] a){
         String pkg="app/src/main/java/dev/layali/tv/";
-        String theme=read(pkg+"Theme.java"), nav=read(pkg+"AppNav.java"),
+        String theme=read(pkg+"Theme.java"), tokens=read(pkg+"design/DesignTokens.java"), nav=read(pkg+"AppNav.java"),
                diag=read(pkg+"DiagActivity.java"), set=read(pkg+"SettingsActivity.java"),
                browse=read(pkg+"BrowseActivity.java"), detail=read(pkg+"DetailActivity.java");
-        check("surfaces translucent glass", theme.contains("SURFACE = 0x12D6A52C") && theme.contains("SURFACE_HI = 0x1FD6A52C"));
+        check("surfaces translucent glass", tokens.contains("SURFACE = 0x12D6A52C") && tokens.contains("SURFACE_HI = 0x1FD6A52C"));
         check("no glow at all", !theme.contains("glassFocus") && !theme.contains("RADIAL_GRADIENT") && theme.contains("view.setBackground(null)"));
         check("current section gold glyph", nav.contains("on ? Theme.ACCENT : Theme.MUTED"));
         check("top bar floating transparent, no rail", nav.contains("buildTopBar") && nav.contains("bar.setBackground(null)") && !nav.contains("buildRail"));
@@ -23,7 +23,7 @@ public class GlassTest {
         check("chip down enters grid", browse.contains("Down enters grid"));
         check("detail compact buttons", detail.contains("tv ? 190") && !detail.contains("actions.addView(play, new LinearLayout.LayoutParams(0, WRAP, 1f))"));
         check("gold only current, focus white", theme.contains("current ? ACCENT : TEXT") && theme.contains("current ? GOLD : TEXT") && !theme.contains("icon.setColorFilter(ACCENT); // gold"));
-        check("version 1.105/106", read("version.properties").contains("versionName=1.105"));
+        check("version 1.106/107", read("version.properties").contains("versionName=1.106"));
         check("fav section gold moves", browse.contains("TAB_FAV"));
         System.out.println("GlassTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);

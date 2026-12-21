@@ -48,3 +48,4 @@ MediaKeysPolicyTest
 SkeletonPolicyTest
 ApiLevelTest
 SyncKeyTest
+DesignTokensTest

@@ -37,6 +37,14 @@ APKOUT="${TV_APKOUT:-$OUT/layali-tv-v${VER:-unknown}.apk}"
 PY="${TV_PY:-python}"
 
 phase() { echo "PHASE $1 $(date +%s)"; }
+# Stage-1 gate (gradual rebuild): fail-closed before packaging.
+# TV_GATE=0 is local diagnosis only, never a shipped build.
+if [ "${TV_GATE:-1}" = "1" ]; then
+  bash "$ROOT/tools/gate.sh" || { echo "BUILD ABORTED: gate red, no APK produced"; exit 1; }
+else
+  echo "WARNING: TV_GATE=0 - gate skipped, this APK is NOT deliverable"
+fi
+
 
 # Fail early and clearly when this machine is not the owner's: every path
 # above is overridable (TV_SDK / TV_BT / TV_AJAR / TV_JH / TV_ROOT).
