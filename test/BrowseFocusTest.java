@@ -97,8 +97,8 @@ public class BrowseFocusTest {
                 && series.contains("thumb.setClipToOutline(true)"));
         check("series back chevron rtl", series.contains("UiAdaptive.isRtl(this) ? \"›\" : \"‹\""));
         check("series default first season", series.contains("inf.seasons.size() > 1"));
-        check("version 1.107/108",
-                read("version.properties").contains("versionName=1.107"));
+        check("version 1.108/109",
+                read("version.properties").contains("versionName=1.108"));
         System.out.println("BrowseFocusTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

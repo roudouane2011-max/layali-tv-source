@@ -17,7 +17,20 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.LifecycleRegistry;
+import androidx.lifecycle.ViewModelStore;
+import androidx.lifecycle.ViewModelStoreOwner;
+import androidx.lifecycle.ViewTreeLifecycleOwner;
+import androidx.lifecycle.ViewTreeViewModelStoreOwner;
+import androidx.savedstate.SavedStateRegistry;
+import androidx.savedstate.SavedStateRegistryController;
+import androidx.savedstate.SavedStateRegistryOwner;
+import androidx.savedstate.ViewTreeSavedStateRegistryOwner;
+
 import dev.layali.tv.guard.Guard;
+import dev.layali.tv.settings.SettingsComposeKt;
 
 /** Settings FULL GRID (owner-approved model nmwdhj-ddt-layali-lmmtly,
  *  2026-12-15): every setting visible in one large floating grid
@@ -30,14 +43,29 @@ import dev.layali.tv.guard.Guard;
  *  settings the model omitted (buffer, subtitle font/sources, hide
  *  unavailable, display mode, stream-health page) follow so no working
  *  feature is lost. */
-public class SettingsActivity extends LayaliActivity {
+public class SettingsActivity extends LayaliActivity
+        implements LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
+    // Compose proof page (v1.108): plain Activity hosts ComposeView,
+    // so it supplies the lifecycle/saved-state/viewmodel owners itself.
+    private final LifecycleRegistry lifecycleRegistry = new LifecycleRegistry(this);
+    private final SavedStateRegistryController savedStateController =
+            SavedStateRegistryController.create(this);
+    private final ViewModelStore viewModelStore = new ViewModelStore();
+    @Override public Lifecycle getLifecycle() { return lifecycleRegistry; }
+    @Override public SavedStateRegistry getSavedStateRegistry() {
+        return savedStateController.getSavedStateRegistry();
+    }
+    @Override public ViewModelStore getViewModelStore() { return viewModelStore; }
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
-    private static final class Cell {
-        int icon, name, desc, group, color;
-        String key; int def; String[] values; String fixedValue;
-        Runnable action; String tag;
+    /** Shared by the classic page and the Compose proof page so the
+     *  two renderings can never drift in cells, order or actions. */
+    public static final class Cell {
+        public int icon, name, desc, group, color;
+        public String key; public int def;
+        public String[] values; public String fixedValue;
+        public Runnable action; public String tag;
         Cell(int icon, int name, int desc, int group, int color) {
             this.icon = icon; this.name = name; this.desc = desc;
             this.group = group; this.color = color;
@@ -64,7 +92,9 @@ public class SettingsActivity extends LayaliActivity {
     private String[] vs(int... rs) { String[] o = new String[rs.length]; for (int i = 0; i < rs.length; i++) o[i] = s(rs[i]); return o; }
 
     @Override protected void onCreate(Bundle b) {
+        savedStateController.performRestore(b);
         super.onCreate(b);
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE);
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
         if (b != null) { focusIdx = b.getInt("focusIdx", 0); about = b.getBoolean("about", false); }
@@ -73,13 +103,36 @@ public class SettingsActivity extends LayaliActivity {
         render();
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START);
+    }
+    @Override protected void onPause() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE);
+        super.onPause();
+    }
+    @Override protected void onStop() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP);
+        super.onStop();
+    }
+    @Override protected void onDestroy() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY);
+        viewModelStore.clear();
+        super.onDestroy();
+    }
+
     @Override protected void onSaveInstanceState(Bundle b) {
+        savedStateController.performSave(b);
         super.onSaveInstanceState(b);
         b.putInt("focusIdx", focusIdx);
         b.putBoolean("about", about);
     }
 
-    @Override protected void onResume() { super.onResume(); if (!about) render(); }
+    @Override protected void onResume() {
+        super.onResume();
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME);
+        if (!about) render();
+    }
 
     @Override public void onBackPressed() {
         if (about) {
@@ -154,7 +207,7 @@ public class SettingsActivity extends LayaliActivity {
         return true;
     }
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
-        if (settingsKey(e)) return true;
+        if (!composeActive() && settingsKey(e)) return true;
         return super.dispatchKeyEvent(e);
     }
 
@@ -242,6 +295,10 @@ public class SettingsActivity extends LayaliActivity {
         Cell disp = new Cell(R.drawable.ic_set_display, R.string.set_display_ui, R.string.d_display, G4, 0xFFE3D3A8);
         disp.key = "displaymode"; disp.values = vs(R.string.disp_auto, R.string.disp_phone, R.string.disp_tv);
         out.add(disp);
+        // Rollback switch for the Compose proof page (v1.108):
+        // 0 = Compose (new), 1 = classic. Instant, no restart.
+        out.add(val(R.drawable.ic_set_display, R.string.m_composeui, R.string.d_composeui, G4, 0xFF93C5FD,
+                "composeui", 0, new String[]{"Compose", s(R.string.v_classic)}));
         out.add(act(R.drawable.ic_nav_movies, R.string.set_tmdb, R.string.d_tmdb, G2, 0xFF6EE7B7,
                 TmdbClient.hasOwnKey() ? s(R.string.tmdb_connected) : s(R.string.tmdb_not_set),
                 this::tmdbDialog));
@@ -367,7 +424,48 @@ public class SettingsActivity extends LayaliActivity {
                 .show();
     }
 
+    /** Compose proof page active unless the owner rolled back. */
+    boolean composeActive() {
+        return !about && Store.settingInt("composeui", 0) == 0;
+    }
+
+    private void handleCell(Cell c) {
+        if (c.action != null) { c.action.run(); return; }
+        cycleCell(c);
+    }
+
+    private void renderCompose() {
+        focusables.clear();
+        cellCount = 0;
+        gridCols = tv() ? 4 : 1;
+        List<Cell> cells = cells();
+        cellCount = cells.size();
+        View compose = SettingsComposeKt.createSettingsComposeView(
+                this, this, this, this, cells, tv(),
+                s(R.string.set_title),
+                getString(R.string.set_count, cells.size()),
+                s(R.string.player_back),
+                Math.max(0, Math.min(focusIdx, cells.size())),
+                this::cellValueText,
+                this::handleCell,
+                idx -> { focusIdx = idx; if (idx < cellCount) lastCellIdx = idx; },
+                this::onBackPressed);
+        View rootView = tv() ? AppNav.wrap(this, compose, "account") : compose;
+        // WindowRecomposer resolves owners from the window root, not
+        // the ComposeView alone (crash proven on TV 2026-12-21):
+        // set them on decor + root + compose view.
+        View decor = getWindow().getDecorView();
+        ViewTreeLifecycleOwner.set(decor, this);
+        ViewTreeSavedStateRegistryOwner.set(decor, this);
+        ViewTreeViewModelStoreOwner.set(decor, this);
+        ViewTreeLifecycleOwner.set(rootView, this);
+        ViewTreeSavedStateRegistryOwner.set(rootView, this);
+        ViewTreeViewModelStoreOwner.set(rootView, this);
+        setContentView(rootView);
+    }
+
     private void render() {
+        if (composeActive()) { renderCompose(); return; }
         focusables.clear();
         cellCount = 0;
         gridCols = tv() ? 4 : 1;
@@ -602,6 +700,12 @@ public class SettingsActivity extends LayaliActivity {
             Guard.log(dev.layali.tv.guard.Level.INFO, "settings", "applang=" + next);
             SbSync.noteLocalChange();
             recreate();
+            return;
+        }
+        if ("composeui".equals(c.key)) {
+            Store.putSetting("composeui", next);
+            Guard.log(dev.layali.tv.guard.Level.INFO, "settings", "composeui=" + next);
+            render();
             return;
         }
         if ("displaymode".equals(c.key)) {

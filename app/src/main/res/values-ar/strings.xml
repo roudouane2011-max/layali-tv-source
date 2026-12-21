@@ -656,4 +656,9 @@
     <string name="e2e_copied">تم النسخ</string>
     <string name="e2e_code_missing">لا يوجد رمز محفوظ على هذا الجهاز</string>
     <string name="sb_sync_locked_msg">المزامنة متوقّفة مؤقتًا: هذا الجهاز لا يستطيع قراءة السجلات المشفّرة بعد. افتح صفحة الحساب وأدخل رمز الاسترجاع.</string>
+    <string name="m_composeui">واجهة الإعدادات</string>
+    <string name="d_composeui">Compose الجديدة أو الكلاسيكية (رجوع)</string>
+    <string name="v_classic">الكلاسيكية</string>
+    <string name="err_container">لم يتعرّف المشغّل على حاوية هذا البث. قد يكون المصدر أرسل صفحة خطأ أو صيغة غير معروفة — ليست مشكلة كودك بالضرورة. جرّب مصدرًا آخر.</string>
+    <string name="err_manifest">قائمة تشغيل هذا البث (المانيفست) معطوبة أو غير مقروءة من المصدر. جرّب مصدرًا آخر.</string>
 </resources>

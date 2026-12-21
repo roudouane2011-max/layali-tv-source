@@ -125,6 +125,12 @@ public class PlayerActivity extends LayaliActivity {
     private int currentTrackType = -1;
     private String currentUa = UA_DEFAULT;
     private boolean uaFallback;
+    // Container-unknown recovery: an extensionless URL serving an
+    // HLS playlist fails progressive sniffing; retry ONCE with an
+    // explicit HLS mime hint before declaring the container unknown.
+    private boolean hlsHintTried;
+    private String mimeHintOverride;
+    private String lastStreamKind = "";
     private AlertBar alerts;
     private String subBase = "";
     private boolean hudOn;
@@ -409,8 +415,17 @@ public class PlayerActivity extends LayaliActivity {
         eb.setBackground(Theme.rounded(this, 0xE6141311, 20));
         TextView et = Theme.text(this, getString(R.string.player_failed), 16, Color.WHITE, true);
         et.setGravity(Gravity.CENTER);
+        // No clipped error text (field defect 2026-12-21): the box
+        // was WRAP_CONTENT around an unbounded TextView, so a long
+        // Arabic message measured wider than a phone screen and its
+        // last line was cut. Bound the box to the screen and let
+        // the text wrap inside it with real-font line spacing.
+        et.setIncludeFontPadding(true);
+        et.setLineSpacing(0f, 1.15f);
         errorText = et;
-        eb.addView(et);
+        int errMaxW = Math.min(dp(560),
+                getResources().getDisplayMetrics().widthPixels - dp(32));
+        eb.addView(et, new LinearLayout.LayoutParams(errMaxW, WRAP));
         LinearLayout er = new LinearLayout(this);
         er.setOrientation(LinearLayout.HORIZONTAL);
         er.setGravity(Gravity.CENTER);
@@ -423,7 +438,9 @@ public class PlayerActivity extends LayaliActivity {
         eb.addView(er, erl);
         eb.setVisibility(View.GONE);
         errorBox = eb;
-        root.addView(eb, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER));
+        FrameLayout.LayoutParams ebl = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER);
+        ebl.leftMargin = dp(16); ebl.rightMargin = dp(16);
+        root.addView(eb, ebl);
         retryBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { retries = 0; startPlayback(); }
         });
@@ -1080,6 +1097,8 @@ public class PlayerActivity extends LayaliActivity {
         spinner.setVisibility(View.VISIBLE);
         flashInfo();
         uaFallback = false;
+        hlsHintTried = false;
+        mimeHintOverride = null;
         if (!UA_DEFAULT.equals(currentUa)) {
             currentUa = UA_DEFAULT;
             releasePlayer();
@@ -1403,7 +1422,9 @@ public class PlayerActivity extends LayaliActivity {
         MediaItem.Builder mb = new MediaItem.Builder().setUri(url)
                 .setMediaId(String.valueOf(playGen));
         String kind = kindOf(url);
-        if ("hls".equals(kind)) mb.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8);
+        lastStreamKind = kind;
+        if (mimeHintOverride != null) mb.setMimeType(mimeHintOverride);
+        else if ("hls".equals(kind)) mb.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8);
         else if ("live-ts".equals(kind)) mb.setMimeType("video/mp2t");
         if (pendingSubs != null && !pendingSubs.isEmpty()) {
             java.util.List<MediaItem.SubtitleConfiguration> subCfgs = new java.util.ArrayList<>();
@@ -2403,11 +2424,17 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     private String streamErrorMessage(StreamErrors.Kind kind) {
-        switch (kind) {
-            case PERMANENT_AUTH: return getString(R.string.err_auth);
-            case PERMANENT_GONE: return getString(R.string.err_gone);
-            case PERMANENT_CODEC: return getString(R.string.err_codec);
-            case LIMIT: return getString(R.string.err_limit);
+        return streamErrorMessage(kind, "");
+    }
+
+    private String streamErrorMessage(StreamErrors.Kind kind, String detail) {
+        switch (StreamErrors.messageKey(kind, detail)) {
+            case "err_auth": return getString(R.string.err_auth);
+            case "err_gone": return getString(R.string.err_gone);
+            case "err_container": return getString(R.string.err_container);
+            case "err_manifest": return getString(R.string.err_manifest);
+            case "err_codec": return getString(R.string.err_codec);
+            case "err_limit": return getString(R.string.err_limit);
             default: return getString(R.string.err_transient);
         }
     }
@@ -2547,7 +2574,7 @@ public class PlayerActivity extends LayaliActivity {
             // Manual retry button stays available to the viewer.
             if (healthMode == SettingsPolicy.HEALTH_STOP && player != null)
                 player.setPlayWhenReady(false);
-            showStreamError(streamErrorMessage(kind), detail);
+            showStreamError(streamErrorMessage(kind, detail), detail);
             return;
         }
         // Broken audio/text renderer: disable that track type once
@@ -2579,13 +2606,28 @@ public class PlayerActivity extends LayaliActivity {
             rebuildPlayer();
             return;
         }
+        // Container unknown on an extensionless stream URL: the
+        // bytes may be an HLS playlist progressive sniffing cannot
+        // read. One retry with an explicit HLS mime hint; if that
+        // also fails, the honest container message shows (the
+        // source likely sent an error page or unknown format).
+        if (StreamErrors.isContainerUnknown(detail)
+                && "stream".equals(lastStreamKind) && !hlsHintTried) {
+            hlsHintTried = true;
+            mimeHintOverride = androidx.media3.common.MimeTypes.APPLICATION_M3U8;
+            Guard.count("player.error.containerHlsHintRetry");
+            Guard.log(Level.WARN, "player",
+                    "container unknown on extensionless stream: retrying once with HLS mime hint");
+            rebuildPlayer();
+            return;
+        }
         if (StreamErrors.isPermanent(kind)) {
             // Zero retries of the same URL: it cannot heal (the one
             // 403 UA variant above already had its chance). Failover
             // to another copy or honest error.
             Guard.count("player.error.permanent");
             if (switchToAlternative()) return;
-            showStreamError(streamErrorMessage(kind), detail);
+            showStreamError(streamErrorMessage(kind, detail), detail);
             return;
         }
         if (kind == StreamErrors.Kind.LIMIT) {
@@ -2627,7 +2669,7 @@ public class PlayerActivity extends LayaliActivity {
         } else if (switchToAlternative()) {
             // switched to another source's copy of the same content
         } else {
-            showStreamError(streamErrorMessage(kind), detail);
+            showStreamError(streamErrorMessage(kind, detail), detail);
         }
     }
 }

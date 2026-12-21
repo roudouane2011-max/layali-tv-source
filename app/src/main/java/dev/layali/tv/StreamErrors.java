@@ -111,6 +111,30 @@ public final class StreamErrors {
             ? LADDER_MS[attempt] : -1;
     }
 
+    /** Container bytes no extractor recognised: NOT a codec verdict.
+     *  The source may have sent an HTML error page, a wrong MIME, or
+     *  an extensionless HLS playlist the progressive sniffer cannot
+     *  read. Message and recovery differ from a decoder failure. */
+    public static boolean isContainerUnknown(String errorCodeName) {
+        String n = errorCodeName == null ? ""
+                : errorCodeName.toUpperCase(java.util.Locale.ROOT);
+        return n.contains("PARSING_CONTAINER_UNSUPPORTED");
+    }
+
+    public static boolean isManifestBroken(String errorCodeName) {
+        String n = errorCodeName == null ? ""
+                : errorCodeName.toUpperCase(java.util.Locale.ROOT);
+        return n.contains("PARSING_MANIFEST");
+    }
+
+    /** Message key by kind + exact error: container-unknown and
+     *  manifest failures must not be reported as codec failures. */
+    public static String messageKey(Kind k, String errorCodeName) {
+        if (isContainerUnknown(errorCodeName)) return "err_container";
+        if (isManifestBroken(errorCodeName)) return "err_manifest";
+        return messageKey(k);
+    }
+
     /** Message key suffix for the honest localized error line. */
     public static String messageKey(Kind k) {
         switch (k) {

@@ -121,6 +121,9 @@ public class Point2Test {
         check("works measured", HealthPolicy.verdict(
             false, 20, 1, 2, 800, 500) == HealthPolicy.Verdict.WORKS);
 
+        check("container unknown is not codec message", StreamErrors.isContainerUnknown("ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED")&&StreamErrors.messageKey(StreamErrors.Kind.PERMANENT_CODEC,"ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED").equals("err_container"));
+        check("decoder stays codec message", StreamErrors.messageKey(StreamErrors.Kind.PERMANENT_CODEC,"ERROR_CODE_DECODER_INIT_FAILED").equals("err_codec"));
+        check("manifest message", StreamErrors.messageKey(StreamErrors.Kind.PERMANENT_CODEC,"ERROR_CODE_PARSING_MANIFEST_MALFORMED").equals("err_manifest"));
         System.out.println("Point2Test " + pass + "/" + (pass + fail));
         if (fail > 0) System.exit(1);
     }

@@ -32,8 +32,8 @@ public class SettingsTest {
         check("diag merged telemetry", diag.contains("set_telemetry")&&diag.contains("set_telemetry_send_now")&&diag.contains("telemetryLastLine"));
         check("player uses subsize", player.contains("SettingsPolicy.subtitleDp"));
         check("rail clean", nav.contains("TAB_HOME")&&nav.contains("ic_nav_settings")&&nav.contains("AccountActivity.class"));
-        check("version 1.107/108", read("version.properties").contains("versionName=1.107")
-                && read("version.properties").contains("versionCode=108"));
+        check("version 1.108/109", read("version.properties").contains("versionName=1.108")
+                && read("version.properties").contains("versionCode=109"));
         check("cat quran first variants", CategoryOrderPolicy.rank("Quran")==0&&CategoryOrderPolicy.rank("القرآن الكريم")==0&&CategoryOrderPolicy.rank("قران")==0&&CategoryOrderPolicy.rank("QURAN TV")==0);
         check("cat nature after quran", CategoryOrderPolicy.rank("Nature")==5&&CategoryOrderPolicy.rank("الطبيعة والمناظر")==5&&CategoryOrderPolicy.rank("Landscapes")==5);
         check("cat bein sports variants", CategoryOrderPolicy.rank("beIN SPORTS")==10&&CategoryOrderPolicy.rank("Bein Sport HD")==10&&CategoryOrderPolicy.rank("بين سبورت")==10&&CategoryOrderPolicy.rank("BEIN Sports Arabic")==10);
@@ -51,6 +51,8 @@ public class SettingsTest {
         check("no standalone add-source in settings", !set.contains("m_addsource")&&!set.contains("SourceActivity.class"));
         int iAbout=set.indexOf("R.string.set_about,"), iReset=set.indexOf("R.string.m_reset,"), iUpd=set.indexOf("R.string.set_update_check,");
         check("about/reset/update at very end", iAbout>0&&iAbout<iReset&&iReset<iUpd&&set.indexOf("out.add(disp);")<iAbout);
+        check("compose proof page + rollback switch", set.contains("composeui")&&set.contains("renderCompose")&&set.contains("SettingsComposeKt"));
+        check("compose screen shares cells", read(pkg+"settings/SettingsCompose.kt").contains("DesignTokens")&&read(pkg+"settings/SettingsCompose.kt").contains("SettingsActivity.Cell"));
         System.out.println("SettingsTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

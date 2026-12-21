@@ -82,7 +82,7 @@ public class TvFixTest {
                             && !s.contains("noClip(hs)") && !s.contains("noClip(hsv)"));
         }
         check("version bumped", read("version.properties")
-                .contains("versionCode=108"));
+                .contains("versionCode=109"));
         String entry = read(pkg + "EntryActivity.java");
         check("splash animated full screen, no spinner", entry.contains("new SplashView(this)")
                 && entry.contains("root.addView(splashView, new FrameLayout.LayoutParams(MATCH, MATCH))")
