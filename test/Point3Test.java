@@ -116,6 +116,16 @@ public final class Point3Test {
                 && !GuidePolicy.numericId("AL24.dz") && !GuidePolicy.numericId(""));
         check("guide per-visible epg", guideSrc.contains("fetchVisibleEpg")
                 && guideSrc.contains("epgMode() == 2"));
+        check("guide rebuilds after catalogue load",
+                guideSrc.contains("implements Catalog.Listener")
+                && guideSrc.contains("Catalog.get().setListener(this)")
+                && guideSrc.contains("Catalog.get().clearListener(this)")
+                && guideSrc.contains("generation != rebuildGeneration"));
+        check("guide shows loading instead of false empty state",
+                guideSrc.contains("catalogState == Catalog.State.LOADING")
+                && guideSrc.contains("showStatus(R.string.guide_loading, false)")
+                && guideSrc.contains("showStatus(R.string.guide_load_error, true)")
+                && guideSrc.contains("Catalog.get().refresh(this, \"\")"));
 
         // Watch-Next.
         String uri = WatchNextPolicy.uriFor("FilmMovies");

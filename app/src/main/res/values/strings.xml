@@ -131,6 +131,8 @@
     <string name="mode_series">Series</string>
     <string name="mode_fav">My Favourites</string>
     <string name="browse_empty">Nothing here yet</string>
+    <string name="series_loading">Loading episodes\u2026</string>
+    <string name="series_load_error">Could not load episodes. Check your connection and try again.</string>
     <string name="detail_watch">Watch now</string>
     <string name="detail_streams">Streams (%1$d)</string>
     <string name="profiles_short">Profiles</string>
@@ -406,6 +408,7 @@
     <string name="nav_guide">Guide</string>
     <string name="guide_hint">Up/Down channel · Left/Right time · OK play</string>
     <string name="guide_loading">Loading guide data…</string>
+    <string name="guide_load_error">Could not load channels. Check your connection and try again.</string>
     <string name="guide_empty">No guide data yet. Add a source with EPG, or wait for it to load.</string>
     <string name="free_catalog_on">Free catalogue + radio: On</string>
     <string name="free_catalog_off">Free catalogue + radio: Off</string>
