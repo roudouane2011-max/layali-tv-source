@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings added with the paste/URL import and expiry-reminder features.
+     Kept in their own small files so the two locale files always change together. -->
+<resources>
+    <string name="import_paste">Paste from clipboard</string>
+    <string name="import_url_hint">Or paste a list link (http/https)</string>
+    <string name="import_fetch">Fetch from link</string>
+    <string name="import_clip_empty">Clipboard is empty</string>
+    <string name="import_url_invalid">Enter an http:// or https:// link</string>
+    <string name="import_url_fetching">Fetching the list…</string>
+    <string name="import_url_failed">Could not fetch the list</string>
+    <string name="expiry_channel">Subscription expiry</string>
+    <string name="expiry_title_soon">Subscription expires soon</string>
+    <string name="expiry_title_expired">Subscription expired</string>
+    <string name="expiry_line_soon">%1$s · expires %2$s</string>
+    <string name="expiry_line_expired">%1$s · expired %2$s</string>
+    <string name="expiry_more">+%1$d more</string>
+</resources>

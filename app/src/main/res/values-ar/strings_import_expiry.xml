@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_paste">لصق من الحافظة</string>
+    <string name="import_url_hint">أو الصق رابط قائمة (http/https)</string>
+    <string name="import_fetch">جلب من الرابط</string>
+    <string name="import_clip_empty">الحافظة فارغة</string>
+    <string name="import_url_invalid">أدخل رابطًا يبدأ بـ http:// أو https://</string>
+    <string name="import_url_fetching">جارٍ جلب القائمة…</string>
+    <string name="import_url_failed">تعذّر جلب القائمة</string>
+    <string name="expiry_channel">انتهاء الاشتراك</string>
+    <string name="expiry_title_soon">اشتراكك ينتهي قريبًا</string>
+    <string name="expiry_title_expired">انتهى الاشتراك</string>
+    <string name="expiry_line_soon">%1$s · ينتهي %2$s</string>
+    <string name="expiry_line_expired">%1$s · انتهى %2$s</string>
+    <string name="expiry_more">+%1$d أخرى</string>
+</resources>

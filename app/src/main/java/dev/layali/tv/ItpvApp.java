@@ -9,6 +9,7 @@ public class ItpvApp extends Application {
         super.onCreate();
         Store.init(this);
         Guard.init(this);
+        ExpiryReminder.ensureScheduled(this);
     }
 
     @Override public void onTrimMemory(int level) {

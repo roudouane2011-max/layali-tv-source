@@ -164,6 +164,13 @@
                 <action android:name="dev.layali.tv.MATCH_REMINDER" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".ExpiryCheckReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="dev.layali.tv.EXPIRY_CHECK" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
