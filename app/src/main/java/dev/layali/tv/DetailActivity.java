@@ -409,7 +409,7 @@ public class DetailActivity extends LayaliActivity {
             directorText.setText(getString(R.string.detail_director) + ": " + info.director.trim());
             directorText.setVisibility(View.VISIBLE);
         }
-        if (trailerBtn != null && !isLiveContent()
+        if (trailerBtn != null && !isLiveContent() && Store.providerTrailersOn()
                 && info.trailer != null && !info.trailer.trim().isEmpty()) {
             final String link = info.trailer.trim();
             trailerBtn.setOnClickListener(new View.OnClickListener() {

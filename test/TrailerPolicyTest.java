@@ -47,6 +47,11 @@ public final class TrailerPolicyTest {
         ok("".equals(TrailerPolicy.youtubeId("https://example.com/video")), "other host has no YouTube id");
         ok("".equals(TrailerPolicy.youtubeId("https://www.youtube.com/watch?v=bad")), "invalid id yields empty");
 
+        ok(!TrailerPolicy.enabled(0), "default 0 = provider trailers off");
+        ok(TrailerPolicy.enabled(1), "1 = provider trailers on");
+        ok(!TrailerPolicy.enabled(2), "unknown value stays off");
+        ok(!TrailerPolicy.enabled(-1), "negative value stays off");
+
         System.out.println("TrailerPolicyTest: " + checks + " checks, " + fails + " failed");
         if (fails > 0) System.exit(1);
     }

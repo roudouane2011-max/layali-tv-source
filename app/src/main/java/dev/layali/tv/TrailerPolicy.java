@@ -10,6 +10,12 @@ import java.util.Locale;
 public final class TrailerPolicy {
     private TrailerPolicy() {}
 
+    /** Settings value for provider trailers: only 1 (on) enables them;
+     *  the default 0 keeps provider promo content out (owner 2026-12-23). */
+    public static boolean enabled(int settingValue) {
+        return settingValue == 1;
+    }
+
     /** Normalize a provider trailer value to an https link, or "" when unusable. */
     public static String normalize(String raw) {
         if (raw == null) return "";

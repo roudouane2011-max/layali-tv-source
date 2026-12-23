@@ -532,7 +532,8 @@ public class SeriesDetailActivity extends LayaliActivity {
         metaText.setText(meta.toString());
         plotText.setText(inf.plot == null ? "" : inf.plot);
         if (trailerBtn != null) {
-            if (inf.trailer != null && !inf.trailer.trim().isEmpty()) {
+            if (Store.providerTrailersOn()
+                    && inf.trailer != null && !inf.trailer.trim().isEmpty()) {
                 final String link = inf.trailer.trim();
                 trailerBtn.setOnClickListener(v -> Trailers.open(SeriesDetailActivity.this, link));
                 trailerBtn.setVisibility(View.VISIBLE);

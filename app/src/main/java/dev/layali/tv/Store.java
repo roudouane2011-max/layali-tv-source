@@ -257,6 +257,13 @@ public final class Store {
         if (sp != null) sp.edit().putBoolean("free_catalog_on", on).apply();
     }
 
+    // ---- provider promo trailers (owner decision 2026-12-23): external
+    // content from the provider panel, so OFF by default; the Settings
+    // toggle ("providertrailers": 0=off, 1=on) is the only way in ----
+    public static boolean providerTrailersOn() {
+        return sp != null && sp.getInt("set_providertrailers", 0) == 1;
+    }
+
     // ---- licence/trial (prepared; enforcement off until server live) ----
     public static boolean licenceEnforced() {
         return sp != null && sp.getBoolean("licence_enforced", false);

@@ -15,7 +15,7 @@ final class Trailers {
     private Trailers() {}
 
     static void open(Context ctx, String raw) {
-        if (ctx == null) return;
+        if (ctx == null || !Store.providerTrailersOn()) return;
         String url = TrailerPolicy.normalize(raw);
         if (url.isEmpty()) {
             Toast.makeText(ctx, R.string.trailer_missing, Toast.LENGTH_SHORT).show();
