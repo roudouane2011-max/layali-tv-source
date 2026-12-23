@@ -9,7 +9,7 @@ import java.util.regex.*;
 public class LanguageTest {
     static int pass, fail;
     static void check(String n, boolean ok){ if(ok)pass++; else {fail++; System.out.println("FAIL: "+n);} }
-    static String read(Path p){ try{return new String(Files.readAllBytes(p),StandardCharsets.UTF_8);}catch(Exception e){return "";} }
+    static String read(Path p){ try{ String s=new String(Files.readAllBytes(p),StandardCharsets.UTF_8); String nm=p.getFileName().toString(); for(String b:new String[]{"HomeActivity","PlayerActivity"}){ if(nm.equals(b+".java")){ for(int i=1;i<=4;i++){ Path q=p.resolveSibling(b+"Layer"+i+".java"); if(Files.exists(q)) s+=new String(Files.readAllBytes(q),StandardCharsets.UTF_8);} } } return s;}catch(Exception e){return "";} }
     public static void main(String[] a) throws Exception {
         // 1) Hardcoded Arabic literals gate. Allowlist: category matching keys,
         //    splash bilingual identity, dictionary keys (in policy file).

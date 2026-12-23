@@ -20,7 +20,16 @@ public class TvFixTest {
 
     static String read(String rel) {
         try {
-            return new String(Files.readAllBytes(Paths.get(rel)), StandardCharsets.UTF_8);
+            String s = new String(Files.readAllBytes(Paths.get(rel)), StandardCharsets.UTF_8);
+            for (String b : new String[]{"HomeActivity","PlayerActivity"})
+                if (rel.endsWith(b + ".java")) {
+                    String base = rel.substring(0, rel.length() - (b + ".java").length());
+                    for (int i = 1; i <= 4; i++) {
+                        java.nio.file.Path q = Paths.get(base + b + "Layer" + i + ".java");
+                        if (Files.exists(q)) s += new String(Files.readAllBytes(q), StandardCharsets.UTF_8);
+                    }
+                }
+            return s;
         } catch (Exception e) {
             return "";
         }

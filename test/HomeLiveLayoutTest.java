@@ -88,7 +88,7 @@ public class HomeLiveLayoutTest {
         check("live plate larger than old 92", FocusDirectionPolicy.livePlateHeightDp(290) > 92);
 
         // ---- Source gates
-        String home = read("HomeActivity.java") + read("HomeChannelsAdapter.java");
+        String home = read("HomeActivity.java") + read("HomeActivityLayer1.java") + read("HomeActivityLayer2.java") + read("HomeActivityLayer3.java") + read("HomeActivityLayer4.java") + read("HomeChannelsAdapter.java");
         String live = read("LiveActivity.java");
         String hero = read("CinematicHeroView.java");
         String art = read("ChannelArt.java");
@@ -99,7 +99,7 @@ public class HomeLiveLayoutTest {
                 && hero.contains("focusMode || rowsOverZone ? 262 : 84"));
         String browse = read("BrowseActivity.java");
         String layali = read("LayaliActivity.java");
-        String player = read("PlayerActivity.java");
+        String player = read("PlayerActivity.java") + read("PlayerActivityLayer1.java") + read("PlayerActivityLayer2.java") + read("PlayerActivityLayer3.java") + read("PlayerActivityLayer4.java");
         check("browse details never fade", browse.contains("miniHero.setTextAlpha(1f)"));
         check("cancelDelayed owns wrapper", layali.contains("cancelDelayed(Runnable r)")
                 && layali.contains("slot[2] = wrapper")
