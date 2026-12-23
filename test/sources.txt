@@ -10,6 +10,7 @@ IoUtil
 Channel
 M3uParser
 Source
+SourceListParser
 ContentFilter
 SubtitleFetcher
 XmltvParser
