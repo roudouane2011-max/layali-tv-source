@@ -30,7 +30,8 @@ public class IdentityTest {
         check("no title under poster browse", !read(pkg+"BrowseActivity.java").contains("card.addView(name"));
         check("progress flush poster bottom", read(pkg+"HomeActivity.java").contains("flush with the poster's bottom edge"));
         check("cinematic stadium", read(pkg+"StadiumSceneView.java").contains("Cinematic night stadium"));
-        check("phone hero full screen", read(pkg+"HeroCarousel.java").contains("Phone Hero full screen"));
+        check("phone hero compact model", read(pkg+"HeroCarousel.java").contains("Phone Hero compact")
+                && read(pkg+"phone/PhonePolicy.java").contains("HERO_SHARE_PORTRAIT = 0.52f"));
         check("watched leaves hero", read(pkg+"HomeActivity.java").contains("candidates.removeIf(HeroCarousel::isWatched)"));
         check("hero movies series only", read(pkg+"BrowseActivity.java").contains("boolean vodMode"));
         check("one visible row home", read(pkg+"HomeActivity.java").contains("One visible row"));
@@ -40,8 +41,8 @@ public class IdentityTest {
         check("continue poster bounds", read(pkg+"HomeActivity.java").contains("plate IS the poster bounds"));
         check("selected detail hero upper", read(pkg+"HomeActivity.java").contains("showSelectedDetail"));
         check("match chips survive republish", read(pkg+"Catalog.java").contains("lastProgressivePublishMs"));
-        check("version 1.111/112", read("version.properties").contains("versionName=1.111")
-                && read("version.properties").contains("versionCode=112"));
+        check("version 1.112/113", read("version.properties").contains("versionName=1.112")
+                && read("version.properties").contains("versionCode=113"));
         check("phone hero pipeline ungated", read(pkg+"HomeActivity.java").contains("startHeroPipeline(candidates)")
                 && !read(pkg+"HomeActivity.java").contains("tvHero && TmdbClient.configured()"));
         check("almarai default font", theme.contains("fonts/almarai_regular.ttf")

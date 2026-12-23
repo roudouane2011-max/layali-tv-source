@@ -47,34 +47,36 @@ public final class UiAdaptive {
     /** True when the effective mode (respecting manual override) is TV. */
     public static boolean isTV(Context c) {
         int mode = displayMode(c);
-        if (mode == MODE_TV) return true;
-        if (mode == MODE_PHONE) return false;
-        return isTvByHardware(c);
+        return dev.layali.tv.phone.PhonePolicy.isTv(
+                mode, mode == MODE_AUTO && isTvByHardware(c));
     }
 
-    /** Hardware-based detection only (ignores manual override). */
+    /** Hardware-based detection only (ignores manual override).
+     *  Facts are gathered here; the truth table lives in
+     *  phone.PhonePolicy.isTvHardware (unchanged from v1.111):
+     *  1) GMS TV reports UI_MODE_TYPE_TELEVISION, 2) Leanback,
+     *  3) cheap non-GMS boxes (IRIS 4K): no touchscreen + landscape
+     *  + large screen. */
     public static boolean isTvByHardware(Context c) {
-        // 1) GMS TV: Android TV / Google TV / Fire TV report UI_MODE_TYPE_TELEVISION.
+        boolean television = false, leanback = false, touch = true;
         try {
             UiModeManager um = (UiModeManager) c.getSystemService(Context.UI_MODE_SERVICE);
-            if (um != null && um.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
-                return true;
+            television = um != null
+                    && um.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
-        // 2) Leanback-capable devices (most certified TV boxes).
         try {
-            if (c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK))
-                return true;
+            leanback = c.getPackageManager()
+                    .hasSystemFeature(PackageManager.FEATURE_LEANBACK);
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
-        // 3) Cheap non-GMS boxes (e.g. IRIS 4K): no touchscreen, landscape, large screen.
+        Configuration cfg = c.getResources().getConfiguration();
         try {
-            PackageManager pm = c.getPackageManager();
-            boolean noTouch = !pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
-            Configuration cfg = c.getResources().getConfiguration();
-            boolean landscape = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE;
-            boolean large = cfg.smallestScreenWidthDp >= 600 && cfg.screenWidthDp >= 960;
-            if (noTouch && landscape && large) return true;
+            touch = c.getPackageManager()
+                    .hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
-        return false;
+        return dev.layali.tv.phone.PhonePolicy.isTvHardware(
+                television, leanback, touch,
+                cfg.orientation == Configuration.ORIENTATION_LANDSCAPE,
+                cfg.smallestScreenWidthDp, cfg.screenWidthDp);
     }
 
     /** True when the device is likely low-end (32-bit, ≤2GB RAM, no GMS TV features).

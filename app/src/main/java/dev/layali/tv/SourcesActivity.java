@@ -354,7 +354,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             right.setVisibility(View.GONE);
             root.addView(right, new LinearLayout.LayoutParams(MATCH, 0, 1f));
         }
-        return AppNav.wrap(this, root, "");
+        return AppNav.wrap(this, root, tv ? "" : AppNav.TAB_ACCOUNT);
     }
 
     private String typeLabel(Source s) {

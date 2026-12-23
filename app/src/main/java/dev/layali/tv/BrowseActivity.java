@@ -730,7 +730,10 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         bar.setPadding(dp(tv ? 14 : 10), dp(tv ? 10 : 8), dp(tv ? 14 : 10), dp(tv ? 10 : 8));
         bar.setClipChildren(true);
         bar.setClipToPadding(true);
-        TextView title = Theme.text(this, getString(titleRes()), tv ? 30 : 22, Theme.ACCENT_SOFT, true); // page title gold
+        TextView title = Theme.text(this, getString(tv ? titleRes()
+                : "series".equals(mode) ? R.string.phone_nav_series
+                : "movies".equals(mode) ? R.string.phone_nav_movies
+                : titleRes()), tv ? 30 : 22, Theme.ACCENT_SOFT, true); // page title gold
                 int hintRes = "movies".equals(mode) ? R.string.search_movies
                 : "series".equals(mode) ? R.string.search_series : R.string.search_hint;
         search = Theme.field(this, getString(hintRes), Theme.INPUT_TEXT);

@@ -68,6 +68,11 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     // Live model 1 preview strip (owner approved): focused channel
     // preview in black/gold identity above the one visible row.
     private LinearLayout previewBox;
+    // Phone model (2026-12-23): the previewed channel is the
+    // selected one; a tap switches the preview, a second tap (or a
+    // tap on the preview) plays. TV keeps focus-preview + OK-play.
+    private String previewedKey;
+    private boolean liveIsTv;
     private ChannelArt previewArt;
     private TextView previewName, previewMeta, previewEpg, previewEpgNext;
     private View previewProgFill, previewProgTrack;
@@ -190,6 +195,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         FrameLayout root = new FrameLayout(this);
         Theme.applyBackground(root);
         boolean tv = UiAdaptive.capabilities(this).tv;
+        liveIsTv = tv;
         boolean portrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -206,7 +212,8 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         bar.setPadding(dp(tv ? 14 : 10), dp(tv ? 10 : 8), dp(tv ? 14 : 10), dp(tv ? 10 : 8));
         bar.setClipChildren(true);
         bar.setClipToPadding(true);
-        TextView title = Theme.text(this, getString(R.string.nav_live), tv ? 30 : 22, Theme.TEXT, true);
+        TextView title = Theme.text(this, getString(tv ? R.string.nav_live
+                : R.string.phone_nav_live), tv ? 30 : 22, Theme.TEXT, true);
                 search = Theme.field(this, getString(R.string.search_hint), Theme.INPUT_TEXT);
         if (tv) {
             // TV: inline field must not steal first focus/open the IME (Home pattern).
@@ -334,6 +341,12 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         previewBox.setPadding(dp(6), dp(6), dp(6), dp(6));
         previewBox.setBackground(null); // no yellow bg, no card fill
         previewBox.setVisibility(View.INVISIBLE);
+        if (!tv) {
+            // Phone: tapping the fixed preview plays the selected
+            // channel (the grid tap only switches the preview).
+            previewBox.setClickable(true);
+            previewBox.setOnClickListener(v -> playPreviewed());
+        }
 
         previewArt = new ChannelArt(this, 10, 320, 180);
         previewArt.setLogoContain(true);
@@ -429,8 +442,37 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         cancelDelayed(previewTask);
         postDelayed(previewTask, 300);
     }
+
+    /** Phone tap switch: preview changes now, not after the focus
+     *  debounce — a touch must answer in the same frame. */
+    private void updatePreviewNow(Channel c) {
+        if (previewBox == null || c == null) return;
+        cancelDelayed(previewTask);
+        previewPending = c;
+        bindPreview(c);
+    }
+
+    /** Play the previewed (selected) channel, phone preview tap. */
+    private void playPreviewed() {
+        if (previewedKey == null) return;
+        for (int i = 0; i < shown.size(); i++) {
+            if (previewedKey.equals(shown.get(i).key())) {
+                playChannel(i);
+                return;
+            }
+        }
+    }
+
+    private void playChannel(int pos) {
+        if (pos < 0 || pos >= shown.size()) return;
+        Catalog.get().setPlaylist(new ArrayList<>(shown));
+        Intent i = new Intent(LiveActivity.this, PlayerActivity.class);
+        i.putExtra("pos", pos);
+        startActivity(i);
+    }
     private void bindPreview(Channel c) {
         if (previewBox == null || c == null) return;
+        previewedKey = c.key();
         previewBox.setVisibility(View.VISIBLE);
         previewArt.bind(c);
         previewName.setText(c.name);
@@ -901,6 +943,15 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         return g;
     }
 
+    /** True when this grid card is the phone-selected (previewed) channel. */
+    private boolean isPreviewedCard(View card) {
+        Object tag = card.getTag();
+        if (!(tag instanceof Integer) || previewedKey == null) return false;
+        int pos = (Integer) tag;
+        return pos >= 0 && pos < shown.size()
+                && previewedKey.equals(shown.get(pos).key());
+    }
+
     private void installCardFocus(View card, TextView name, TextView num, TextView qual, Runnable onFocus) {
         card.setFocusable(true);
         card.setClickable(true);
@@ -908,9 +959,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             v.setForeground(null); // no yellow square/frame, ever
             // Gold marks ONLY the focused title/number/quality
             // (owner 2026-12-18: focus was invisible, gold was everywhere).
-            name.setTextColor(has ? Theme.GOLD : Theme.TEXT);
-            num.setTextColor(has ? Theme.GOLD : Theme.MUTED);
-            qual.setTextColor(has ? Theme.GOLD : Theme.MUTED);
+            boolean selected = !liveIsTv && isPreviewedCard(v);
+            name.setTextColor(has || selected ? Theme.GOLD : Theme.TEXT);
+            num.setTextColor(has || selected ? Theme.GOLD : Theme.MUTED);
+            qual.setTextColor(has || selected ? Theme.GOLD : Theme.MUTED);
             // Focus underline (not a frame): readable at TV distance.
             v.setBackground(has ? focusUnderline() : null);
             // No bringToFront: it reorders the grid's children.
@@ -1151,9 +1203,12 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             }
             // Recycled holder: reapply focus visuals (no focus event fires).
             boolean f = holder.itemView.isFocused();
-            holder.name.setTextColor(f ? Theme.GOLD : Theme.TEXT);
-            holder.num.setTextColor(f ? Theme.GOLD : Theme.MUTED);
-            holder.qual.setTextColor(f ? Theme.GOLD : Theme.MUTED);
+            boolean selected = !liveIsTv && previewedKey != null
+                    && pos < shown.size()
+                    && previewedKey.equals(shown.get(pos).key());
+            holder.name.setTextColor(f || selected ? Theme.GOLD : Theme.TEXT);
+            holder.num.setTextColor(f || selected ? Theme.GOLD : Theme.MUTED);
+            holder.qual.setTextColor(f || selected ? Theme.GOLD : Theme.MUTED);
             if (!f) { holder.itemView.setScaleX(1f); holder.itemView.setScaleY(1f);
                 holder.itemView.setTranslationY(0f); holder.itemView.setTranslationZ(0f); }
             final Channel c = shown.get(pos);
@@ -1214,11 +1269,29 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             holder.itemView.setTag(pos);
             holder.itemView.setOnClickListener(v -> {
                 int p = holder.getBindingAdapterPosition();
-                if (p == RecyclerView.NO_POSITION) return;
-                Catalog.get().setPlaylist(new ArrayList<>(shown));
-                Intent i = new Intent(LiveActivity.this, PlayerActivity.class);
-                i.putExtra("pos", p);
-                startActivity(i);
+                if (p == RecyclerView.NO_POSITION || p >= shown.size()) return;
+                if (liveIsTv) { playChannel(p); return; }
+                // Phone model: tap switches the fixed now/next
+                // preview; tapping the selected channel plays it.
+                Channel tapped = shown.get(p);
+                if (dev.layali.tv.phone.PhonePolicy.liveTap(
+                        previewedKey, tapped.key())
+                        == dev.layali.tv.phone.PhonePolicy.LiveTap.PLAY) {
+                    playChannel(p);
+                } else {
+                    String was = previewedKey;
+                    lastPosByCategory.put(categoryKey(), p);
+                    updatePreviewNow(tapped);
+                    notifyItemChanged(p);
+                    if (was != null) {
+                        for (int i = 0; i < shown.size(); i++) {
+                            if (was.equals(shown.get(i).key()) && i != p) {
+                                notifyItemChanged(i);
+                                break;
+                            }
+                        }
+                    }
+                }
             });
             holder.itemView.setOnLongClickListener(v -> {
                 boolean now = Store.toggleFav(c);

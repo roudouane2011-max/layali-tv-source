@@ -661,4 +661,14 @@
     <string name="v_classic">الكلاسيكية</string>
     <string name="err_container">لم يتعرّف المشغّل على حاوية هذا البث. قد يكون المصدر أرسل صفحة خطأ أو صيغة غير معروفة — ليست مشكلة كودك بالضرورة. جرّب مصدرًا آخر.</string>
     <string name="err_manifest">قائمة تشغيل هذا البث (المانيفست) معطوبة أو غير مقروءة من المصدر. جرّب مصدرًا آخر.</string>
+    <!-- Phone model labels (owner approved 2026-12-23): exact wording,
+         phone only; TV labels above stay untouched. -->
+    <string name="phone_nav_home">الرئيسية</string>
+    <string name="phone_nav_live">البث</string>
+    <string name="phone_nav_movies">أفلام</string>
+    <string name="phone_nav_series">مسلسلات</string>
+    <string name="phone_nav_account">حسابي</string>
+    <string name="phone_home_continue">أكمل المشاهدة</string>
+    <string name="phone_home_matches">مباريات اليوم</string>
+    <string name="phone_home_news">أخبار عربية</string>
 </resources>

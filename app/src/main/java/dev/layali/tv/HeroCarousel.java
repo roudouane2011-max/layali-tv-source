@@ -249,9 +249,15 @@ public final class HeroCarousel extends FrameLayout {
             int screenH = c.getResources().getDisplayMetrics().heightPixels;
             return Math.round(screenH * TopBarPolicy.HOME_HERO_SHARE);
         }
-        // Phone Hero full screen too (owner unified Hero 2026-12-17):
-        // rows below the fold, same contract as TV.
-        return c.getResources().getDisplayMetrics().heightPixels;
+        // Phone Hero compact (owner phone model 2026-12-23): the
+        // Hero shares the first screen with Continue Watching below
+        // it, so it takes the PhonePolicy share, never the whole
+        // screen. TV keeps the full-screen scene above.
+        boolean portrait = c.getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        int screenH = c.getResources().getDisplayMetrics().heightPixels;
+        return Math.round(screenH
+                * dev.layali.tv.phone.PhonePolicy.heroShare(portrait));
     }
 
     /** Replace the carousel content; unchanged data keeps the current card. */

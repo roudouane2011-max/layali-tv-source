@@ -55,7 +55,7 @@ public class AccountActivity extends LayaliActivity {
         super.onCreate(b);
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
-        setContentView(AppNav.wrap(this, build(), "account"));
+        setContentView(AppNav.wrap(this, build(), AppNav.TAB_ACCOUNT));
     }
 
     @Override protected void onResume() {
@@ -233,7 +233,8 @@ public class AccountActivity extends LayaliActivity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Theme.text(this, getString(R.string.acct_title), phone ? 22 : 34, Theme.GOLD, true));
+        head.addView(Theme.text(this, getString(phone ? R.string.phone_nav_account
+                : R.string.acct_title), phone ? 22 : 34, Theme.GOLD, true));
         statusLine = Theme.text(this, "", 15, Theme.MUTED, false);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(WRAP, WRAP);
         slp.setMarginStart(dp(22));
@@ -290,6 +291,17 @@ public class AccountActivity extends LayaliActivity {
                 getString(R.string.acct_in_settings),
                 v -> kidsGate(() -> startActivity(
                         new android.content.Intent(this, SettingsActivity.class)))));
+        if (phone) {
+            // Phone model (2026-12-23): sources, sync and settings
+            // are all one tap from حسابي. Sync row is below; sources
+            // get a direct row here on phone only (TV page keeps the
+            // earlier owner rule: sources inside Settings, ring alerts).
+            right.addView(row(R.drawable.ic_nav_sources,
+                    getString(R.string.nav_sources),
+                    getString(R.string.d_sources),
+                    v -> kidsGate(() -> startActivity(
+                            new android.content.Intent(this, SourcesActivity.class)))));
+        }
         // Owner decision: diagnostics shortcut inside the circle page.
         right.addView(row(R.drawable.ic_nav_guide, getString(R.string.set_diag),
                 getString(R.string.diag_run_check),

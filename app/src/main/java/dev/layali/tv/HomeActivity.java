@@ -692,7 +692,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         cwBox.setPadding(dp(tv ? 48 : 14), 0, dp(tv ? 48 : 14), 0);
         if (fixedHero) cwBox.setBackground(null); // rows float over the scene, no panel
         cwBox.setVisibility(View.GONE);
-        TextView cwTitle = Theme.text(this, getString(R.string.home_continue), 18, Theme.TEXT, true);
+        TextView cwTitle = Theme.text(this, getString(tv ? R.string.home_continue
+                : R.string.phone_home_continue), 18, Theme.TEXT, true);
         // Start padding = card side padding (7dp): title text aligns
         // exactly with the first poster's edge.
         cwTitle.setPaddingRelative(dp(7), dp(6), dp(28), dp(2));
@@ -732,7 +733,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (tv) matchRowBox.setPadding(dp(48), 0, dp(48), 0);
         if (fixedHero) matchRowBox.setBackground(null);
         matchRowBox.setVisibility(View.GONE);
-        TextView matchTitle = Theme.text(this, getString(R.string.match_upcoming),
+        TextView matchTitle = Theme.text(this, getString(tv ? R.string.match_upcoming
+                        : R.string.phone_home_matches),
                 18, Theme.TEXT, true);
         matchTitle.setPadding(dp(9), 0, dp(9), 0);
         if (tv) matchTitle.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
@@ -756,13 +758,17 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // ---- important news row (owner 2026-12-20): general Arabic
         // news, Algerian + world. Home is Hero -> Continue -> Matches
         // -> News; channels/movies/series rows left Home for good.
+        // Phone model (2026-12-23) keeps this exact order under the
+        // compact Hero, with أكمل المشاهدة / مباريات اليوم /
+        // أخبار عربية titles (phone strings above).
         newsBox = new LinearLayout(this);
         newsBox.setOrientation(LinearLayout.VERTICAL);
         newsBox.setGravity(Gravity.START);
         newsBox.setPadding(dp(tv ? 48 : 14), 0, dp(tv ? 48 : 14), 0);
         if (fixedHero) newsBox.setBackground(null);
         newsBox.setVisibility(View.GONE);
-        TextView newsTitle = Theme.text(this, getString(R.string.home_news),
+        TextView newsTitle = Theme.text(this, getString(tv ? R.string.home_news
+                : R.string.phone_home_news),
                 18, Theme.TEXT, true);
         newsTitle.setPaddingRelative(dp(7), dp(6), dp(28), dp(2));
         if (tv) newsTitle.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);

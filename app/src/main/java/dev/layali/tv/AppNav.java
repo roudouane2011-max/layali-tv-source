@@ -26,7 +26,10 @@ import java.util.WeakHashMap;
 
 /**
  * Responsive navigation shell:
- *  - phone: floating bottom bar with five primary destinations (unchanged);
+ *  - phone: floating bottom bar with the five model destinations
+ *    (owner approved 2026-12-23: home, live, movies, series, account;
+ *    account fifth behind the R circle with its source-status ring,
+ *    Settings inside Account — see phone.PhonePolicy);
  *  - TV: floating transparent TOP BAR over the full-bleed scene (owner
  *    model nmwdhj-lshryt-l-lwy-layali, 2026-12-16) — crescent identity,
  *    text sections for every destination, search icon, R account icon
@@ -42,6 +45,7 @@ public final class AppNav {
     public static final String TAB_LIVE = "live";
     public static final String TAB_MOVIES = "movies";
     public static final String TAB_SERIES = "series";
+    public static final String TAB_ACCOUNT = "account";
     public static final String TAB_FAV = "fav";
     public static final String TAB_GUIDE = "guide";
 
@@ -167,11 +171,12 @@ public final class AppNav {
             frame.addView(content, new FrameLayout.LayoutParams(MATCH, MATCH));
             // Reserve room so the floating bar never covers the last row.
             content.setPadding(content.getPaddingLeft(), content.getPaddingTop(),
-                    content.getPaddingRight(), content.getPaddingBottom() + dp(a, 92));
+                    content.getPaddingRight(), content.getPaddingBottom() + dp(a, 100));
             final LinearLayout bar = buildBottomBar(a, st);
             final FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
-                    MATCH, dp(a, 62), Gravity.BOTTOM);
-            blp.setMargins(dp(a, 12), 0, dp(a, 12), dp(a, 10));
+                    MATCH, dp(a, dev.layali.tv.phone.PhonePolicy.BOTTOM_BAR_HEIGHT_DP),
+                    Gravity.BOTTOM);
+            blp.setMargins(dp(a, 6), 0, dp(a, 6), dp(a, 10));
             frame.addView(bar, blp);
             frame.setOnApplyWindowInsetsListener((v, insets) -> {
                 int bottom = insets.getSystemWindowInsetBottom();
@@ -338,18 +343,35 @@ public final class AppNav {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER);
         // No background container: floating icons on the solid page background only.
-        bar.setPadding(dp(c, 8), dp(c, 6), dp(c, 8), dp(c, 6));
+        bar.setPadding(dp(c, 4), dp(c, 6), dp(c, 4), dp(c, 6));
+        bar.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE); // ar RTL, en LTR
 
-        addPhoneItem(c, st, bar, R.drawable.ic_nav_home, c.getString(R.string.nav_home), TAB_HOME);
-        addPhoneItem(c, st, bar, R.drawable.ic_nav_live, c.getString(R.string.nav_live), TAB_LIVE);
-        addPhoneItem(c, st, bar, R.drawable.ic_nav_movies, c.getString(R.string.nav_movies), TAB_MOVIES);
-        addPhoneItem(c, st, bar, R.drawable.ic_nav_series, c.getString(R.string.nav_series), TAB_SERIES);
-        // Settings restored as a direct fifth destination (owner field
-        // report 2026-12-16: settings had disappeared on phone — the bar
-        // held four tabs and the More sheet was never opened anywhere).
-        addPhoneAction(c, st, bar, R.drawable.ic_nav_settings,
-                c.getString(R.string.btn_settings),
-                () -> c.startActivity(new Intent(c, SettingsActivity.class)));
+        // Five model destinations in PhonePolicy order; account fifth.
+        for (String tab : dev.layali.tv.phone.PhonePolicy.DESTINATIONS) {
+            switch (tab) {
+                case TAB_HOME:
+                    addPhoneItem(c, st, bar, R.drawable.ic_nav_home,
+                            c.getString(R.string.phone_nav_home), TAB_HOME);
+                    break;
+                case TAB_LIVE:
+                    addPhoneItem(c, st, bar, R.drawable.ic_nav_live,
+                            c.getString(R.string.phone_nav_live), TAB_LIVE);
+                    break;
+                case TAB_MOVIES:
+                    addPhoneItem(c, st, bar, R.drawable.ic_nav_movies,
+                            c.getString(R.string.phone_nav_movies), TAB_MOVIES);
+                    break;
+                case TAB_SERIES:
+                    addPhoneItem(c, st, bar, R.drawable.ic_nav_series,
+                            c.getString(R.string.phone_nav_series), TAB_SERIES);
+                    break;
+                case TAB_ACCOUNT:
+                    addPhoneAccountItem(c, st, bar);
+                    break;
+                default:
+                    break;
+            }
+        }
         return bar;
     }
 
@@ -357,59 +379,105 @@ public final class AppNav {
                                      int iconRes, String label, final String tab) {
         final Item it = new Item();
         it.tab = tab;
-        LinearLayout item = new LinearLayout(c);
-        item.setOrientation(LinearLayout.VERTICAL);
-        item.setGravity(Gravity.CENTER);
-        item.setPadding(dp(c, 2), dp(c, 6), dp(c, 2), dp(c, 4));
-        item.setMinimumHeight(dp(c, 56));
-        // No background container on the item itself — icons float on the solid page background.
+        LinearLayout item = phoneItemShell(c, label);
         it.holder = item;
 
         it.icon = Theme.icon(c, iconRes, 24, Theme.MUTED);
         item.addView(it.icon, new LinearLayout.LayoutParams(dp(c, 24), dp(c, 24)));
-        it.label = Theme.text(c, label, 11, Theme.MUTED, false);
-        it.label.setGravity(Gravity.CENTER);
-        it.label.setSingleLine(true);
-        it.label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        llp.topMargin = dp(c, 2);
-        item.addView(it.label, llp);
+        it.label = phoneItemLabel(c, label);
+        item.addView(it.label, phoneLabelParams(c));
 
         // Focus: icon grows + darkens only. No box, no border, no background container.
         Theme.focusFxIcon(item, it.icon, it.label, () -> applyActive(st, st.activeTab));
         item.setOnClickListener(v -> go((Activity) c, tab));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, MATCH, 1f);
-        lp.setMargins(dp(c, 4), 0, dp(c, 4), 0);
-        bar.addView(item, lp);
+        bar.addView(item, phoneItemParams(c));
         st.items.add(it);
     }
 
-    /** Phone bottom-bar action item (Settings): same floating look as tabs. */
-    private static void addPhoneAction(Context c, NavState st, LinearLayout bar,
-                                       int iconRes, String label, final Runnable action) {
+    /**
+     * Fifth destination حسابي: the R circle itself (profile initial +
+     * source-status ring green/red/amber — the ring is an alert and
+     * is never removed), label under it, same floating look as tabs.
+     * Settings, sources and sync live inside the Account page.
+     */
+    private static void addPhoneAccountItem(Context c, NavState st,
+                                            LinearLayout bar) {
         final Item it = new Item();
+        it.tab = TAB_ACCOUNT;
+        String label = c.getString(R.string.phone_nav_account);
+        LinearLayout item = phoneItemShell(c, label);
+        it.holder = item;
+
+        View hub = accountHub((Activity) c, true);
+        // The hub is the glyph, not a second button: the whole item
+        // is the touch target and opens Account exactly once.
+        hub.setClickable(false);
+        hub.setFocusable(false);
+        // Compact hub ring is 32dp; scale it into the 24dp glyph
+        // slot so the ring is never clipped by the item bounds.
+        hub.setScaleX(0.75f);
+        hub.setScaleY(0.75f);
+        st.accountHubRef = weak(hub);
+        item.addView(hub, new LinearLayout.LayoutParams(dp(c, 32), dp(c, 24)));
+        it.label = phoneItemLabel(c, label);
+        item.addView(it.label, phoneLabelParams(c));
+
+        Theme.focusFxIcon(item, null, it.label,
+                () -> applyActive(st, st.activeTab));
+        item.setOnClickListener(v -> go((Activity) c, TAB_ACCOUNT));
+        bar.addView(item, phoneItemParams(c));
+        st.items.add(it);
+    }
+
+    private static LinearLayout phoneItemShell(Context c, String label) {
         LinearLayout item = new LinearLayout(c);
         item.setOrientation(LinearLayout.VERTICAL);
         item.setGravity(Gravity.CENTER);
         item.setPadding(dp(c, 2), dp(c, 6), dp(c, 2), dp(c, 4));
         item.setMinimumHeight(dp(c, 56));
-        it.holder = item;
-        it.icon = Theme.icon(c, iconRes, 24, Theme.MUTED);
-        item.addView(it.icon, new LinearLayout.LayoutParams(dp(c, 24), dp(c, 24)));
-        it.label = Theme.text(c, label, 11, Theme.MUTED, false);
-        it.label.setGravity(Gravity.CENTER);
-        it.label.setSingleLine(true);
-        it.label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        item.setContentDescription(label);
+        // No background container on the item itself — icons float on the solid page background.
+        return item;
+    }
+
+    private static TextView phoneItemLabel(Context c, String label) {
+        TextView tv = Theme.text(c, label,
+                dev.layali.tv.phone.PhonePolicy.BOTTOM_BAR_LABEL_SP,
+                Theme.MUTED, false);
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        // Measured fit: the longest model label (مسلسلات, Almarai
+        // bold) is wider than a narrow phone's fifth of the bar at
+        // 11sp; shrink the label to its measured slot instead of
+        // ellipsizing the destination name (layout gate).
+        tv.post(() -> {
+            int avail = tv.getWidth();
+            if (avail <= 0) return;
+            android.graphics.Paint paint = tv.getPaint();
+            float textW = paint.measureText(tv.getText().toString());
+            // 0.94 headroom: the active label turns bold (Almarai
+            // bold is ~5% wider) after this measurement.
+            if (textW > avail * 0.94f) {
+                float size = tv.getTextSize() * avail * 0.94f / textW;
+                float min = 9f * c.getResources().getDisplayMetrics().scaledDensity;
+                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        Math.max(min, size));
+            }
+        });
+        return tv;
+    }
+
+    private static LinearLayout.LayoutParams phoneLabelParams(Context c) {
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(MATCH, WRAP);
         llp.topMargin = dp(c, 2);
-        item.addView(it.label, llp);
-        item.setContentDescription(label);
-        Theme.focusFxIcon(item, it.icon, it.label, () -> applyActive(st, st.activeTab));
-        item.setOnClickListener(v -> action.run());
+        return llp;
+    }
+
+    private static LinearLayout.LayoutParams phoneItemParams(Context c) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, MATCH, 1f);
-        lp.setMargins(dp(c, 4), 0, dp(c, 4), 0);
-        bar.addView(item, lp);
-        st.items.add(it);
+        lp.setMargins(dp(c, 2), 0, dp(c, 2), 0);
+        return lp;
     }
 
     // ---------------------------------------------------------------- TV top bar
@@ -1296,7 +1364,10 @@ public final class AppNav {
         lastPressTab = tab;
         android.util.Log.i("LayaliPerf", "press " + tab);
         Intent i;
-        if (TAB_GUIDE.equals(tab)) {
+        if (TAB_ACCOUNT.equals(tab)) {
+            i = new Intent(a, AccountActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        } else if (TAB_GUIDE.equals(tab)) {
             i = new Intent(a, GuideActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         } else if (TAB_LIVE.equals(tab)) {

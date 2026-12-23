@@ -8,7 +8,8 @@ public final class PlatformCapabilities {
     public final boolean tv;
     public final boolean touch;
     public final boolean remote;
-    /** Full-screen cinematic Hero (TV and phone both, owner model). */
+    /** Full-screen cinematic Hero: TV only. The phone model
+     *  (2026-12-23) is a compact Hero over Continue Watching. */
     public final boolean fullHero;
     /** Poster stays visible while TMDB enrichment runs (phone). */
     public final boolean posterWhileEnriching;
@@ -20,7 +21,7 @@ public final class PlatformCapabilities {
         this.tv = tv;
         this.touch = touch;
         this.remote = tv || !touch;
-        this.fullHero = true;
+        this.fullHero = tv;
         this.posterWhileEnriching = !tv;
         this.heroCollapsesOnProven = tv;
         this.posterColumns = tv ? Math.max(6, Math.min(10, (widthDp - 190) / 96))

@@ -18,10 +18,14 @@ public class MobileTest {
         check("account phone single column", acct.contains("phone ? LinearLayout.VERTICAL") && acct.contains("phone ? 16 : 44"));
         check("sources list+add fullscreen form", src.contains("showPhoneForm") && src.contains("right.setVisibility(View.GONE)"));
         check("settings phone grouped list", set.contains("rowView(c, i)") && set.contains("int cols = gridCols"));
-        check("phone settings entry in bottom bar", nav.contains("addPhoneAction(c, st, bar, R.drawable.ic_nav_settings"));
+        // Phone model 2026-12-23: حسابي fifth, Settings inside Account.
+        check("phone account fifth in bottom bar", nav.contains("addPhoneAccountItem(c, st, bar)")
+                && !nav.contains("addPhoneAction"));
         check("bottom bar transparent kept", nav.contains("No background container: floating icons"));
         check("phone bars locale direction", live.contains("LAYOUT_DIRECTION_LOCALE") && browse.contains("LAYOUT_DIRECTION_LOCALE"));
-        check("full screen hero phone", hero.contains("Phone Hero full screen") && hero.contains("bindRich"));
+        check("compact hero phone", hero.contains("Phone Hero compact")
+                && hero.contains("PhonePolicy.heroShare(portrait)")
+                && hero.contains("bindRich"));
         check("detail stacked portrait", detail.contains("phonePortrait"));
         check("guide phone name col", guide.contains("? 190 : 120"));
         check("player panels clamped", player.contains("widthPixels - dp(32)"));
@@ -36,7 +40,7 @@ public class MobileTest {
         check("snapshot flag only when bound", home.contains("snap != null && heroCarousel.setSnapshotItems(snap, heroActions)"));
         check("no dead hero actions before bind", cine.contains("watchButton.setVisibility(View.GONE)"));
         check("phone hero content fits actions", cine.contains("(tv ? 0.52f : 0.92f)"));
-        check("version 1.111/112", read("version.properties").contains("versionName=1.111"));
+        check("version 1.112/113", read("version.properties").contains("versionName=1.112"));
         System.out.println("MobileTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

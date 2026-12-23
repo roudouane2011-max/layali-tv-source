@@ -450,7 +450,20 @@ public class SettingsActivity extends LayaliActivity
                 this::handleCell,
                 idx -> { focusIdx = idx; if (idx < cellCount) lastCellIdx = idx; },
                 this::onBackPressed);
-        View rootView = tv() ? AppNav.wrap(this, compose, "account") : compose;
+        // Phone: holder frame so AppNav's bottom-nav reserve
+        // padding shrinks the Compose surface instead of overlaying
+        // its last row (ComposeView may ignore view padding).
+        View content = compose;
+        if (!tv()) {
+            android.widget.FrameLayout holder =
+                    new android.widget.FrameLayout(this);
+            Theme.applyBackground(holder);
+            holder.addView(compose, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+            content = holder;
+        }
+        View rootView = AppNav.wrap(this, content, AppNav.TAB_ACCOUNT);
         // WindowRecomposer resolves owners from the window root, not
         // the ComposeView alone (crash proven on TV 2026-12-21):
         // set them on decor + root + compose view.
@@ -575,8 +588,9 @@ public class SettingsActivity extends LayaliActivity
         });
         // TV: same floating top bar as every internal page (Settings is
         // reached via R; the bar carries sections/search/R, no Settings
-        // icon). Phone settings list untouched.
-        setContentView(tv() ? AppNav.wrap(this, root, "account") : root);
+        // icon). Phone: bottom nav with حسابي active (Settings lives
+        // inside Account in the phone model, never a bottom tab).
+        setContentView(AppNav.wrap(this, root, AppNav.TAB_ACCOUNT));
         final int idx = Math.max(0, Math.min(focusIdx, focusables.size() - 1));
         root.post(() -> { if (idx < focusables.size()) focusables.get(idx).requestFocus(); });
     }

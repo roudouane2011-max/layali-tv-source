@@ -661,4 +661,13 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="v_classic">Classic</string>
     <string name="err_container">The player did not recognise this stream container. The source may have sent an error page or an unknown format — this is not necessarily a codec problem. Try another source.</string>
     <string name="err_manifest">This stream playlist (manifest) is broken or unreadable from the source. Try another source.</string>
+    <!-- Phone model labels (owner approved 2026-12-23): phone only. -->
+    <string name="phone_nav_home">Home</string>
+    <string name="phone_nav_live">Live</string>
+    <string name="phone_nav_movies">Movies</string>
+    <string name="phone_nav_series">Series</string>
+    <string name="phone_nav_account">My account</string>
+    <string name="phone_home_continue">Continue watching</string>
+    <string name="phone_home_matches">Today\'s matches</string>
+    <string name="phone_home_news">Arabic news</string>
 </resources>
