@@ -3,7 +3,7 @@
 مشغّل IPTV لأندرويد / أندرويد TV بواجهة عربية أولًا (RTL كامل)، يعمل على
 أجهزة TV الرخيصة بلا GMS كما يعمل على الهاتف بنفس الحزمة.
 
-`versionCode 102` · `versionName 1.101` · `minSdk 24` · `targetSdk 34` · Java 17
+`versionCode 112` · `versionName 1.111` · `minSdk 24` · `targetSdk 34` · Java 17
 
 > **لا يأتي التطبيق بأي قنوات أو أفلام.** كل المحتوى يأتي من مصدر يضيفه المستخدم:
 > قائمة M3U، حساب Xtream-Codes، بوابة Stalker (MAC)، أو إضافة Stremio.
@@ -32,7 +32,7 @@
 ```bash
 # الخط القياسي (Gradle) — يحتاج JDK 17 + Android SDK 34
 ./gradlew assembleDebug
-./gradlew assembleRelease          # توقيع (R8 مطفأ حتى إثبات المرحلة 4)
+./gradlew assembleRelease          # تصغير R8؛ يوقّع فقط عند توفر مفتاح الإصدار
 
 # الخط اليدوي (بلا Android Studio)
 ./build-win.sh                     # Windows/Git Bash
@@ -83,3 +83,15 @@ docs/                           BUILD · ARCHITECTURE · PRIVACY · تقرير �
 ## الشكر
 
 Media3/ExoPlayer · ML Kit Translate · خطّا Cairo وAlmarai · Supabase.
+
+## سجل مراجعة المساعد
+
+**مراجعة وتعديلات المساعد — 2026-12-23**
+
+* توثيق إصلاح حالة التحميل وإعادة المحاولة في دليل البرامج وتفاصيل المسلسلات.
+* تحديث رقم الإصدار أعلاه ليتطابق مع `version.properties`.
+* توضيح أن إعداد Gradle الحالي يفعّل R8 وتقليص الموارد في إصدار Release، وأن
+  توقيع الإصدار مشروط بوجود مفتاح المالك.
+
+لم تُراجع الواجهة بصريًا على جهاز Android في هذه الجلسة؛ فحوص Gradle تحتاج إلى
+تنزيل Android Gradle Plugin، ولم يكن الوصول إلى الشبكة متاحًا.
