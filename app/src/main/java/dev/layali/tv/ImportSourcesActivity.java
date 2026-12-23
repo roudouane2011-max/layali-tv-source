@@ -18,7 +18,6 @@ import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -193,76 +192,15 @@ public class ImportSourcesActivity extends LayaliActivity {
         return parseSources(new String(bo.toByteArray(), StandardCharsets.UTF_8));
     }
 
-    /** Lines may be raw URLs, "name|url", "name,url", or full #EXTINF m3u entries. */
+    /**
+     * Reads the picked .txt/.m3u file. Handles raw URLs, "name|url",
+     * "name,url", #EXTINF entries, and credential lists
+     * (host / Username / Password blocks, one-line host user pass,
+     * Xtream player_api.php and get.php links). Logic lives in the pure
+     * SourceListParser so the JVM gate covers every format.
+     */
     static List<Source> parseSources(String text) {
-        ArrayList<Source> out = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        String pendingName = "";
-        for (String rawLine : text.split("\\r?\\n")) {
-            String line = rawLine.trim();
-            if (line.isEmpty()) continue;
-            if (line.startsWith("#EXTINF")) {
-                int comma = line.indexOf(',');
-                pendingName = comma >= 0 ? line.substring(comma + 1).trim() : "";
-                continue;
-            }
-            if (line.startsWith("#")) continue;
-            int proto = line.indexOf("http://");
-            int protoS = line.indexOf("https://");
-            int at = proto >= 0 && protoS >= 0 ? Math.min(proto, protoS) : Math.max(proto, protoS);
-            if (at < 0) continue;
-            String name = pendingName;
-            pendingName = "";
-            String url = line.substring(at).trim().split("\\s+")[0];
-            if (at > 0 && name.isEmpty()) {
-                String pre = line.substring(0, at).trim().replaceAll("[|,:>\\-]+$", "").trim();
-                if (!pre.isEmpty() && !pre.equalsIgnoreCase("m3u")
-                        && !pre.equalsIgnoreCase("xtream") && !pre.equalsIgnoreCase("iptv")) {
-                    name = pre;
-                }
-            }
-            if (!seen.add(url)) continue;
-            Source s = sourceFromUrl(url, name);
-            if (s != null && s.valid()) out.add(s);
-            if (out.size() >= 500) break;
-        }
-        return out;
-    }
-
-    private static Source sourceFromUrl(String url, String name) {
-        try {
-            URI uri = new URI(url);
-            String path = uri.getPath() == null ? "" : uri.getPath();
-            if (path.contains("player_api.php")) {
-                String user = null, pass = null;
-                String q = uri.getRawQuery();
-                if (q != null) {
-                    for (String pair : q.split("&")) {
-                        int eq = pair.indexOf('=');
-                        if (eq < 0) continue;
-                        String k = java.net.URLDecoder.decode(pair.substring(0, eq), "UTF-8");
-                        String v = java.net.URLDecoder.decode(pair.substring(eq + 1), "UTF-8");
-                        if (k.equals("username")) user = v;
-                        else if (k.equals("password")) pass = v;
-                    }
-                }
-                if (user == null || pass == null) return null;
-                Source s = new Source();
-                s.type = Source.XTREAM;
-                s.host = uri.getScheme() + "://" + uri.getAuthority();
-                s.user = user;
-                s.pass = pass;
-                s.name = name == null ? "" : name;
-                return s;
-            }
-            Source s = new Source();
-            s.type = Source.M3U;
-            s.url = url;
-            s.name = name == null ? "" : name;
-            return s;
-        } catch (Exception e) {
-            return null;
-        }
+        return SourceListParser.parse(text);
     }
 
     // ------------------------------------------------------------------ probing
