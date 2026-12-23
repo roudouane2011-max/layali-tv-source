@@ -230,7 +230,7 @@ public class DetailActivity extends LayaliActivity {
         updateFav();
         favBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                boolean now = Store.toggleFav(channel);
+                boolean now = StoreFavourites.toggleFav(channel);
                 Toast.makeText(DetailActivity.this, now ? R.string.fav_on : R.string.fav_off, Toast.LENGTH_SHORT).show();
                 updateFav();
             }
@@ -409,7 +409,7 @@ public class DetailActivity extends LayaliActivity {
             directorText.setText(getString(R.string.detail_director) + ": " + info.director.trim());
             directorText.setVisibility(View.VISIBLE);
         }
-        if (trailerBtn != null && !isLiveContent() && Store.providerTrailersOn()
+        if (trailerBtn != null && !isLiveContent() && StoreSettings.providerTrailersOn()
                 && info.trailer != null && !info.trailer.trim().isEmpty()) {
             final String link = info.trailer.trim();
             trailerBtn.setOnClickListener(new View.OnClickListener() {
@@ -451,7 +451,7 @@ public class DetailActivity extends LayaliActivity {
         if (resumeSlot == null || channel == null) return;
         resumeSlot.removeAllViews();
         if (isLiveContent()) return;
-        Store.HistoryEntry history = Store.historyFor(channel.key());
+        StoreHistory.HistoryEntry history = StoreHistory.historyFor(channel.key());
         if (history == null || history.durationMs <= 0
                 || history.positionMs <= 1000
                 || history.positionMs >= history.durationMs - 15000) return;
@@ -483,14 +483,14 @@ public class DetailActivity extends LayaliActivity {
     }
 
     private void updateFav() {
-        boolean f = Store.isFav(channel);
+        boolean f = StoreFavourites.isFav(channel);
         favBtn.setText((f ? "★ " : "") + getString(R.string.player_fav));
         Theme.setPillActive(favBtn, f);
     }
 
     private void refreshEpg() {
         if (!isLiveContent()) return; // VOD: no programme lookup at all
-        if (Catalog.get().epgMode() == 0 || Store.settingInt("epgauto", 0) == 1) {
+        if (Catalog.get().epgMode() == 0 || StoreSettings.settingInt("epgauto", 0) == 1) {
             epgText.setText(R.string.epg_none);
             return;
         }

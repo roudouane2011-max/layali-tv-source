@@ -83,8 +83,8 @@ public class HealthActivity extends LayaliActivity {
         card.addView(Theme.text(this, getString(R.string.health_explain),
             12, Theme.MUTED, false), rowLp(6));
 
-        List<Source> sources = Store.loadSources();
-        Map<String, long[]> health = Store.healthAll();
+        List<Source> sources = StoreSources.loadSources();
+        Map<String, long[]> health = StoreHealth.healthAll();
         Map<String, Boolean> disconnected =
             Catalog.get().disconnectedLabels();
         int idx = 0;
@@ -101,8 +101,8 @@ public class HealthActivity extends LayaliActivity {
             int items = stats == null ? -1
                 : stats[0] + stats[1] + stats[2];
             boolean dead = disconnected.containsKey(label);
-            Store.SourceStatus ss0 =
-                Store.sourceStatus(Catalog.sourceKey(s));
+            StoreHealth.SourceStatus ss0 =
+                StoreHealth.sourceStatus(Catalog.sourceKey(s));
             int verdictItems = items >= 0 ? items
                 : (ss0 != null && ss0.lastOk > 0 ? 1 : -1);
             HealthPolicy.Verdict v = HealthPolicy.verdict(
@@ -151,8 +151,8 @@ public class HealthActivity extends LayaliActivity {
                 detail.append(getString(R.string.health_counts,
                     (int) ok, (int) fail, (int) stalls));
             }
-            Store.SourceStatus ss =
-                Store.sourceStatus(Catalog.sourceKey(s));
+            StoreHealth.SourceStatus ss =
+                StoreHealth.sourceStatus(Catalog.sourceKey(s));
             if (detail.length() > 0) detail.append("\n");
             if (ss != null && ss.lastOk > 0) {
                 detail.append(getString(R.string.health_last_ok,

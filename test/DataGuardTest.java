@@ -39,7 +39,7 @@ public class DataGuardTest {
     }
 
     public static void main(String[] a) throws Exception {
-        String store = read("Store.java");
+        String store = read("Store.java") + read("StoreSources.java");
         String catalog = read("Catalog.java");
         String db = read("CatalogDb.java");
         String xt = read("XtreamCatalog.java");
@@ -64,7 +64,7 @@ public class DataGuardTest {
         check("p2 publish gate", catalog.contains(
                 "labelPublishable(c.sourceName, enabledLabels, sourcesUnreadable)"));
         check("p2 free labels kept", catalog.contains("FreeCatalog.RADIO_LABEL")
-                && catalog.contains("Store.freeCatalogOn()"));
+                && catalog.contains("StoreSettings.freeCatalogOn()"));
         check("p2 alternatives gate", catalog.contains("rows.removeIf"));
         check("p2 helper in db", db.contains("static boolean labelPublishable"));
 
@@ -78,7 +78,7 @@ public class DataGuardTest {
         // P0-4: 304/fingerprint renew only with DB rows.
         check("p4 canRenew rows", catalog.contains("boolean canRenew = dst.exists() && dbRows > 0"));
         check("p4 validators withheld at rows=0",
-                catalog.contains("canRenew ? Store.sourceValidators(key)"));
+                catalog.contains("canRenew ? StoreHealth.sourceValidators(key)"));
         check("p4 fingerprint shortcut gated", catalog.contains("if (canRenew && (fp.equals"));
         check("p4 304 reparse", catalog.contains("304 with zero DB rows: re-parsing cache"));
 

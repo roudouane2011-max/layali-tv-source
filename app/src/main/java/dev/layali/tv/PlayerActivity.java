@@ -429,7 +429,7 @@ public class PlayerActivity extends LayaliActivity {
         });
         favBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                boolean now = Store.toggleFav(list.get(pos));
+                boolean now = StoreFavourites.toggleFav(list.get(pos));
                 Toast.makeText(PlayerActivity.this, now ? R.string.fav_on : R.string.fav_off, Toast.LENGTH_SHORT).show();
                 updateFav();
                 showControls();
@@ -778,7 +778,7 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     private void updateFav() {
-        boolean f = Store.isFav(list.get(pos));
+        boolean f = StoreFavourites.isFav(list.get(pos));
         if (favBtn != null && !favBtn.isFocused())
             favBtn.setColorFilter(f ? Theme.ACCENT : Color.WHITE);
     }
@@ -902,7 +902,7 @@ public class PlayerActivity extends LayaliActivity {
         // NOT setLevel: recreating the player (stall bump, UA retry,
         // failover) must preserve an escalated buffer level instead
         // of resetting it to the stored setting.
-        Guard.watchdog().applySettingLevel(Store.settingInt("buffer", 0));
+        Guard.watchdog().applySettingLevel(StoreSettings.settingInt("buffer", 0));
         BufferProfile bp = Guard.watchdog().profile().capped(Runtime.getRuntime().maxMemory());
         Guard.log(Level.INFO, "player", "buffer level " + Guard.watchdog().level() + ": min " + (bp.minMs / 1000)
                 + "s, max " + (bp.maxMs / 1000) + "s, cap " + bp.sizeMb + "MB");
@@ -926,13 +926,13 @@ public class PlayerActivity extends LayaliActivity {
         // Subtitles auto-select by preferred language (saved per-channel choice wins);
         // only the global Off setting (sublang=3) disables the text renderer.
         pb.setTrackTypeDisabled(C.TRACK_TYPE_TEXT,
-                Store.settingInt("sublang", 0) == 3 || textTrackDisabled);
+                StoreSettings.settingInt("sublang", 0) == 3 || textTrackDisabled);
         pb.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, audioTrackDisabled);
         // Start low, then let the measured bandwidth raise the ceiling (see applyAbrCap).
-        int quality = Store.settingInt("quality", 0);
+        int quality = StoreSettings.settingInt("quality", 0);
         pb.setMaxVideoBitrate(quality == 1 ? 8_000_000 : quality == 2 ? 4_000_000
                 : quality == 3 ? 1_500_000
-                : Store.settingInt("abr", 0) == 1 ? Integer.MAX_VALUE : 900_000);
+                : StoreSettings.settingInt("abr", 0) == 1 ? Integer.MAX_VALUE : 900_000);
         pb.setExceedVideoConstraintsIfNecessary(true);
         // HEVC/4K (v1.111): prefer HEVC then AVC/AV1 where the device
         // decoder supports them (track selector only picks supported
@@ -1053,7 +1053,7 @@ public class PlayerActivity extends LayaliActivity {
         applyVolNorm();
         try {
             if (pv.getSubtitleView() != null) {
-                int subBg = Store.settingInt("subbg", 0);
+                int subBg = StoreSettings.settingInt("subbg", 0);
                 pv.getSubtitleView().setStyle(new androidx.media3.ui.CaptionStyleCompat(
                         0xFFFFFFFF, subBg == 1 ? 0xCC000000 : 0x00000000,
                         androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000,
@@ -1062,7 +1062,7 @@ public class PlayerActivity extends LayaliActivity {
                 // fixed size instead of the giant default fraction.
                 pv.getSubtitleView().setFixedTextSize(
                         android.util.TypedValue.COMPLEX_UNIT_DIP,
-                        SettingsPolicy.subtitleDp(Store.settingInt("subsize", 1),
+                        SettingsPolicy.subtitleDp(StoreSettings.settingInt("subsize", 1),
                                 UiAdaptive.isTV(this)));
                 pv.getSubtitleView().setBottomPaddingFraction(0.20f);
             }
@@ -1104,7 +1104,7 @@ public class PlayerActivity extends LayaliActivity {
         successRecorded = true;
         bufferDeadlineAt = 0;
         long ttff = SystemClock.elapsedRealtime() - playbackStartedAt;
-        Store.recordHealth(currentPlayKey(), true, false, false, ttff);
+        StoreHealth.recordHealth(currentPlayKey(), true, false, false, ttff);
         recordSourceHealth(true, false, false, ttff);
     }
 
@@ -1154,7 +1154,7 @@ public class PlayerActivity extends LayaliActivity {
             return;
         }
         // Per-profile PIN lock: a locked channel needs the profile PIN first.
-        if (Store.isChannelLocked(c) && !unlockedChannels.contains(c.key())) {
+        if (StorePins.isChannelLocked(c) && !unlockedChannels.contains(c.key())) {
             stopOldSource();
             spinner.setVisibility(View.GONE);
             showChannelPinPrompt(c);
@@ -1169,15 +1169,15 @@ public class PlayerActivity extends LayaliActivity {
                 : c.group;
         sub.setText(subBase);
         updateFav();
-        Store.setLast(c);
-        String savedScreen = Store.trackChoice(c.key(), 99);
-        int sm = Store.settingInt("screenmode", 0);
+        StoreFavourites.setLast(c);
+        String savedScreen = StoreTracks.trackChoice(c.key(), 99);
+        int sm = StoreSettings.settingInt("screenmode", 0);
         if (!savedScreen.isEmpty()) {
             try { sm = Integer.parseInt(savedScreen); } catch (Exception ignored) { Guard.ignored("player", ignored); }
         }
         applyScreenMode(sm < 0 || sm > 2 ? 0 : sm);
-        Store.HistoryEntry hist = Store.historyFor(c.key());
-        int resumeMode = SettingsPolicy.resumeMode(Store.settingInt("resume", 0));
+        StoreHistory.HistoryEntry hist = StoreHistory.historyFor(c.key());
+        int resumeMode = SettingsPolicy.resumeMode(StoreSettings.settingInt("resume", 0));
         boolean resumable = hist != null && hist.durationMs > 0
                 && hist.positionMs > 1000 && hist.positionMs < hist.durationMs - 15000;
         resumeAskPending = false;
@@ -1236,7 +1236,7 @@ public class PlayerActivity extends LayaliActivity {
             if (epgGen != playGen || isFinishing()) return;
             updateEpgInfo();
             if ("live".equals(contentModeStr) && Catalog.get().epgMode() != 0
-                    && Store.settingInt("epgauto", 0) == 0) {
+                    && StoreSettings.settingInt("epgauto", 0) == 0) {
                 Catalog.get().ensureEpgFor(this, epgChannel,
                         () -> { if (epgGen == playGen) updateEpgInfo(); });
             }
@@ -1331,7 +1331,7 @@ public class PlayerActivity extends LayaliActivity {
         if (player == null || list == null || pos < 0 || pos >= list.size()) return;
         try {
             Channel c = list.get(pos);
-            Store.HistoryEntry e = new Store.HistoryEntry();
+            StoreHistory.HistoryEntry e = new StoreHistory.HistoryEntry();
             e.key = c.key();
             e.name = c.name;
             e.group = c.group;
@@ -1345,12 +1345,12 @@ public class PlayerActivity extends LayaliActivity {
             // poisoned entry that sync could spread (2026-12-21).
             if (!"live".equals(contentModeStr)
                     && !PerfPolicy.hasProgress(e.positionMs, e.durationMs)) {
-                Store.HistoryEntry stored = Store.historyFor(e.key);
+                StoreHistory.HistoryEntry stored = StoreHistory.historyFor(e.key);
                 if (stored != null && PerfPolicy.hasProgress(
                         stored.positionMs, stored.durationMs)) return;
             }
             e.at = System.currentTimeMillis();
-            Store.saveHistory(e, syncHistoryNow);
+            StoreHistory.saveHistory(e, syncHistoryNow);
         } catch (Throwable ignored) {
             // history must never break playback
         }
@@ -1448,7 +1448,7 @@ public class PlayerActivity extends LayaliActivity {
                     boolean wantStalker = marker.startsWith("stalker://");
                     if (s == null || (wantStalker && s.type != Source.STALKER)
                             || (!wantStalker && s.type != Source.STREMIO)) {
-                        s = Store.loadSource();
+                        s = StoreSources.loadSource();
                     }
                     if (s == null) throw new java.io.IOException("no-source");
                     resolved = marker.startsWith("stalker://")
@@ -1474,7 +1474,7 @@ public class PlayerActivity extends LayaliActivity {
                     if (r != null) {
                         java.util.List<SubtitleFetcher.Sub> sl = StremioClient.subsForStream(r);
                         if (sl.isEmpty() && osFinal != null) sl = osFinal;
-                        if (!sl.isEmpty() && Store.settingInt("sublang", 0) != 3) {
+                        if (!sl.isEmpty() && StoreSettings.settingInt("sublang", 0) != 3) {
                             String[] prio = preferredSubLangs();
                             sl.sort((a, b) -> Integer.compare(prioIndex(prio, a.lang), prioIndex(prio, b.lang)));
                             pendingSubs = sl;
@@ -1496,7 +1496,7 @@ public class PlayerActivity extends LayaliActivity {
             return;
         }
         // VOD (any container incl. HLS): probe sidecar subtitles first, then OpenSubtitles.
-        if (Store.settingInt("sublang", 0) != 3 && !"live".equals(contentModeStr)) {
+        if (StoreSettings.settingInt("sublang", 0) != 3 && !"live".equals(contentModeStr)) {
             stopOldSource(); // nothing plays under the subtitle probe
             spinner.setVisibility(View.VISIBLE);
             final String directUrl = marker;
@@ -1607,7 +1607,7 @@ public class PlayerActivity extends LayaliActivity {
 
     /** Subtitle language priority from the "sublang" setting (0=auto/device, 1=ar>…, 2=en>…). */
     private static String[] preferredSubLangs() {
-        int mode = Store.settingInt("sublang", 0);
+        int mode = StoreSettings.settingInt("sublang", 0);
         if (mode == 1) return new String[]{"ar", "en", "fr"};
         if (mode == 2) return new String[]{"en", "ar", "fr"};
         return preferredLangs();
@@ -1621,7 +1621,7 @@ public class PlayerActivity extends LayaliActivity {
     private static String[] preferredLangs() {
         LinkedHashSet<String> s = new LinkedHashSet<>();
         String d = Locale.getDefault().getLanguage();
-        int mode = Store.settingInt("audiolang", 0);
+        int mode = StoreSettings.settingInt("audiolang", 0);
         if (mode == 1) { s.add("ar"); s.add("en"); }
         else if (mode == 2) { s.add("en"); s.add("ar"); }
         else { if (d != null && !d.isEmpty()) s.add(d); s.add("ar"); s.add("en"); }
@@ -1777,7 +1777,7 @@ public class PlayerActivity extends LayaliActivity {
         }
         trackSelector.setParameters(b.build());
         if (list != null && pos >= 0 && pos < list.size() && !descriptor.isEmpty()) {
-            Store.saveTrackChoice(list.get(pos).key(), type, descriptor);
+            StoreTracks.saveTrackChoice(list.get(pos).key(), type, descriptor);
         }
         if (type == C.TRACK_TYPE_AUDIO) audioChoiceDone = true;
         else if (type == C.TRACK_TYPE_TEXT) textChoiceDone = true;
@@ -1793,7 +1793,7 @@ public class PlayerActivity extends LayaliActivity {
         if (audioTrackDisabled) audioChoiceDone = true;
         if (textTrackDisabled) textChoiceDone = true;
         if (!audioChoiceDone) {
-            String wanted = Store.trackChoice(ch.key(), C.TRACK_TYPE_AUDIO);
+            String wanted = StoreTracks.trackChoice(ch.key(), C.TRACK_TYPE_AUDIO);
             if (wanted.isEmpty()) {
                 if (tracks.containsType(C.TRACK_TYPE_AUDIO)) audioChoiceDone = true;
             } else if (applyDescriptor(tracks, C.TRACK_TYPE_AUDIO, wanted)) {
@@ -1802,10 +1802,10 @@ public class PlayerActivity extends LayaliActivity {
             }
         }
         if (!textChoiceDone) {
-            if (Store.settingInt("sublang", 0) == 3) {
+            if (StoreSettings.settingInt("sublang", 0) == 3) {
                 textChoiceDone = true; // global Off wins over any saved choice
             } else {
-                String wanted = Store.trackChoice(ch.key(), C.TRACK_TYPE_TEXT);
+                String wanted = StoreTracks.trackChoice(ch.key(), C.TRACK_TYPE_TEXT);
                 if ("off".equals(wanted)) {
                     DefaultTrackSelector.Parameters.Builder b = trackSelector.buildUponParameters();
                     b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true);
@@ -1820,7 +1820,7 @@ public class PlayerActivity extends LayaliActivity {
             }
         }
         if (!videoChoiceDone) {
-            String wanted = Store.trackChoice(ch.key(), C.TRACK_TYPE_VIDEO);
+            String wanted = StoreTracks.trackChoice(ch.key(), C.TRACK_TYPE_VIDEO);
             if (wanted.isEmpty()) {
                 if (tracks.containsType(C.TRACK_TYPE_VIDEO)) videoChoiceDone = true;
             } else if (applyDescriptor(tracks, C.TRACK_TYPE_VIDEO, wanted)) {
@@ -1854,7 +1854,7 @@ public class PlayerActivity extends LayaliActivity {
         if (player == null || list == null || pos < 0 || pos >= list.size()) return;
         try {
             Channel c = list.get(pos);
-            Store.HistoryEntry e = new Store.HistoryEntry();
+            StoreHistory.HistoryEntry e = new StoreHistory.HistoryEntry();
             e.key = c.key(); e.name = c.name; e.group = c.group;
             e.logo = c.logo; e.url = c.url;
             long dur = player.getDuration();
@@ -1862,12 +1862,12 @@ public class PlayerActivity extends LayaliActivity {
             e.positionMs = seekable() ? player.getCurrentPosition() : 0;
             if (!"live".equals(contentModeStr)
                     && !PerfPolicy.hasProgress(e.positionMs, e.durationMs)) {
-                Store.HistoryEntry stored = Store.historyFor(e.key);
+                StoreHistory.HistoryEntry stored = StoreHistory.historyFor(e.key);
                 if (stored != null && PerfPolicy.hasProgress(
                         stored.positionMs, stored.durationMs)) return;
             }
             e.at = System.currentTimeMillis();
-            new Thread(() -> Store.saveHistory(e, true)).start();
+            new Thread(() -> StoreHistory.saveHistory(e, true)).start();
         } catch (Throwable ignored) { /* history never breaks zap */ }
     }
 
@@ -2003,7 +2003,7 @@ public class PlayerActivity extends LayaliActivity {
         if (marker != null && !marker.isEmpty()) triedUrls.add(marker);
         if (!successRecorded) {
             String playKey = currentPlayKey();
-            Store.recordHealth(playKey, false, true, false, 0);
+            StoreHealth.recordHealth(playKey, false, true, false, 0);
             recordSourceHealth(false, true, false, 0);
         }
         if (switchToAlternative()) return;
@@ -2021,13 +2021,13 @@ public class PlayerActivity extends LayaliActivity {
         String playKey = currentPlayKey();
         if (playKey != null && !playKey.isEmpty()) triedUrls.add(playKey);
         if (!successRecorded) {
-            Store.recordHealth(playKey, false, true, false, 0);
+            StoreHealth.recordHealth(playKey, false, true, false, 0);
             recordSourceHealth(false, true, false, 0);
         }
         if (seekable()) resumePosMs = player.getCurrentPosition();
         stopOldSource();
         int healthMode = SettingsPolicy.healthBehaviour(
-                Store.settingInt("healthbeh", 0));
+                StoreSettings.settingInt("healthbeh", 0));
         if (healthMode != SettingsPolicy.HEALTH_RETRY) {
             showStreamError(getString(R.string.err_transient),
                     "BUFFER_TIMEOUT");
@@ -2082,13 +2082,13 @@ public class PlayerActivity extends LayaliActivity {
      * for single-track TS streams because exceeding the cap is allowed when nothing else fits.
      */
     private void applyAbrCap() {
-        if (Store.settingInt("abr", 0) == 1) return;
+        if (StoreSettings.settingInt("abr", 0) == 1) return;
         if (trackSelector == null || bandwidthMeter == null || player == null) return;
         long now = SystemClock.elapsedRealtime();
         if (now - lastAbrAt < 4000) return;
         lastAbrAt = now;
         if (list != null && pos >= 0 && pos < list.size()
-                && !Store.trackChoice(list.get(pos).key(), C.TRACK_TYPE_VIDEO).isEmpty()) return;
+                && !StoreTracks.trackChoice(list.get(pos).key(), C.TRACK_TYPE_VIDEO).isEmpty()) return;
         long est = bandwidthMeter.getBitrateEstimate();
         if (est <= 0) return;
         long buf = player.getTotalBufferedDuration();
@@ -2117,7 +2117,7 @@ public class PlayerActivity extends LayaliActivity {
             if (epgBar != null && epgBar.getVisibility() == View.VISIBLE) epgBar.setVisibility(View.GONE);
             return;
         }
-        if (Catalog.get().epgMode() == 0 || Store.settingInt("epgauto", 0) == 1) return;
+        if (Catalog.get().epgMode() == 0 || StoreSettings.settingInt("epgauto", 0) == 1) return;
         Channel c = list.get(pos);
         long now = System.currentTimeMillis();
         java.util.List<EpgProgramme> l = Catalog.get().epgFor(c);
@@ -2241,7 +2241,7 @@ public class PlayerActivity extends LayaliActivity {
     private void refreshChannels() {
         if (list == null || channelsHeader == null) return;
         channelShown.clear();
-        channelShown.addAll(ChannelPanelPolicy.filter(list, Store.favoriteKeys(),
+        channelShown.addAll(ChannelPanelPolicy.filter(list, StoreFavourites.favoriteKeys(),
                 channelsTab, channelsCategory));
         channelsHeader.removeAllViews();
         if (!prevChannels.isEmpty()) {
@@ -2301,8 +2301,8 @@ public class PlayerActivity extends LayaliActivity {
 
     /** Per-profile PIN gate for a locked channel: correct PIN unlocks it for this session. */
     private void showChannelPinPrompt(final Channel c) {
-        final int pid = Store.currentProfileId();
-        if (!Store.profileHasPin(pid)) {
+        final int pid = StoreProfiles.currentProfileId();
+        if (!StorePins.profileHasPin(pid)) {
             Toast.makeText(this, R.string.channel_locked_no_pin, Toast.LENGTH_LONG).show();
             finish();
             return;
@@ -2315,14 +2315,14 @@ public class PlayerActivity extends LayaliActivity {
                 .setView(pin)
                 .setCancelable(false)
                 .setPositiveButton(R.string.profiles_save, (d, w) -> {
-                    long lockMs = Store.pinLockedMs(pid);
+                    long lockMs = StorePins.pinLockedMs(pid);
                     if (lockMs > 0) {
                         Toast.makeText(this, getString(R.string.pin_locked,
                                 PinPolicy.secondsToWait(lockMs)), Toast.LENGTH_SHORT).show();
                         finish();
                         return;
                     }
-                    if (Store.verifyPin(pid, pin.getText().toString())) {
+                    if (StorePins.verifyPin(pid, pin.getText().toString())) {
                         unlockedChannels.add(c.key());
                         startPlayback();
                     } else {
@@ -2377,7 +2377,7 @@ public class PlayerActivity extends LayaliActivity {
             String name = c.name == null || c.name.trim().isEmpty() ? "?" : c.name.trim();
             StringBuilder text = new StringBuilder();
             text.append(ZapPolicy.number(idx)).append("  ").append(name);
-            if (Store.isFav(c)) text.append("  \u2605");
+            if (StoreFavourites.isFav(c)) text.append("  \u2605");
             java.util.List<EpgProgramme> epg = Catalog.get().epgFor(c);
             if (epg != null && !epg.isEmpty()) {
                 long now = System.currentTimeMillis();
@@ -2471,17 +2471,17 @@ public class PlayerActivity extends LayaliActivity {
         }
         final Channel lockCh = list != null && pos >= 0 && pos < list.size() ? list.get(pos) : null;
         if (lockCh != null) {
-            boolean lockedNow = Store.isChannelLocked(lockCh);
+            boolean lockedNow = StorePins.isChannelLocked(lockCh);
             addSettingRow(getString(R.string.lock_channel),
                     getString(lockedNow ? R.string.val_on : R.string.val_off),
                     new View.OnClickListener() {
                         @Override public void onClick(View v) {
-                            if (!Store.profileHasPin(Store.currentProfileId())) {
+                            if (!StorePins.profileHasPin(StoreProfiles.currentProfileId())) {
                                 Toast.makeText(PlayerActivity.this,
                                         R.string.profile_pin_required, Toast.LENGTH_SHORT).show();
                                 return;
                             }
-                            Store.toggleChannelLock(lockCh);
+                            StorePins.toggleChannelLock(lockCh);
                             unlockedChannels.remove(lockCh.key());
                             hidePlayerSettings();
                             showPlayerSettings();
@@ -2509,7 +2509,7 @@ public class PlayerActivity extends LayaliActivity {
                 int next = (screenMode + 1) % 3;
                 applyScreenMode(next);
                 if (list != null && pos >= 0 && pos < list.size()) {
-                    Store.saveTrackChoice(list.get(pos).key(), 99, String.valueOf(next));
+                    StoreTracks.saveTrackChoice(list.get(pos).key(), 99, String.valueOf(next));
                 }
                 Guard.log(Level.INFO, "player", "screen mode " + next + " for channel");
                 showPlayerSettings();
@@ -2696,7 +2696,7 @@ public class PlayerActivity extends LayaliActivity {
         if (list == null || pos < 0 || pos >= list.size()) return;
         String name = list.get(pos).sourceName;
         if (name != null && !name.isEmpty()) {
-            Store.recordHealth("src:" + name, ok, fail, stall, ttff);
+            StoreHealth.recordHealth("src:" + name, ok, fail, stall, ttff);
         }
     }
 
@@ -2771,9 +2771,9 @@ public class PlayerActivity extends LayaliActivity {
 
     private void handleStall(final Diagnosis.Cause cause) {
         if (!currentGenMatches()) return; // stale item's stall
-        Store.recordHealth(currentPlayKey(), false, false, true, 0);
+        StoreHealth.recordHealth(currentPlayKey(), false, false, true, 0);
         recordSourceHealth(false, false, true, 0);
-        int healthMode = SettingsPolicy.healthBehaviour(Store.settingInt("healthbeh", 0));
+        int healthMode = SettingsPolicy.healthBehaviour(StoreSettings.settingInt("healthbeh", 0));
         if (healthMode != SettingsPolicy.HEALTH_RETRY) {
             Guard.alert(Level.WARN, getString(R.string.alert_reconnect));
             if (healthMode == SettingsPolicy.HEALTH_STOP && player != null)
@@ -2862,7 +2862,7 @@ public class PlayerActivity extends LayaliActivity {
             // fall through: treat as live
         }
         if (vodFinished) {
-            if ("series".equals(contentModeStr) && Store.settingInt("nextep", 0) == 0) {
+            if ("series".equals(contentModeStr) && StoreSettings.settingInt("nextep", 0) == 0) {
                 int next = findEpisode(pos, 1);
                 if (next >= 0 && next != pos) {
                     Guard.log(Level.INFO, "player", "episode finished - next episode");
@@ -2874,7 +2874,7 @@ public class PlayerActivity extends LayaliActivity {
             }
             return;
         }
-        int healthMode = SettingsPolicy.healthBehaviour(Store.settingInt("healthbeh", 0));
+        int healthMode = SettingsPolicy.healthBehaviour(StoreSettings.settingInt("healthbeh", 0));
         if (healthMode != SettingsPolicy.HEALTH_RETRY) {
             if (healthMode == SettingsPolicy.HEALTH_STOP && player != null)
                 player.setPlayWhenReady(false);
@@ -2932,7 +2932,7 @@ public class PlayerActivity extends LayaliActivity {
     private void armDefaultSleep() {
         if (sleepDefaultArmed) return;
         sleepDefaultArmed = true;
-        int min = SettingsPolicy.sleepDefaultMin(Store.settingInt("sleepdef", 0));
+        int min = SettingsPolicy.sleepDefaultMin(StoreSettings.settingInt("sleepdef", 0));
         if (min <= 0) return;
         sleepMin = min;
         sleepDeadlineMs = SleepPolicy.deadlineMs(min, System.currentTimeMillis());
@@ -2972,7 +2972,7 @@ public class PlayerActivity extends LayaliActivity {
     private void applyVolNorm() {
         releaseVolNorm();
         if (player == null
-                || !SettingsPolicy.volNormOn(Store.settingInt("volnorm", 1))) return;
+                || !SettingsPolicy.volNormOn(StoreSettings.settingInt("volnorm", 1))) return;
         int session = player.getAudioSessionId();
         if (session == 0) return;
         try {
@@ -3052,10 +3052,10 @@ public class PlayerActivity extends LayaliActivity {
         // retry-inflated counts made healthy sources read DEAD.
         if (retries == 0 && !uaFallback
                 && !uaRetryPending && !trackDisablePending) {
-            Store.recordHealth(playKey, false, true, false, 0);
+            StoreHealth.recordHealth(playKey, false, true, false, 0);
             recordSourceHealth(false, true, false, 0);
         }
-        int healthMode = SettingsPolicy.healthBehaviour(Store.settingInt("healthbeh", 0));
+        int healthMode = SettingsPolicy.healthBehaviour(StoreSettings.settingInt("healthbeh", 0));
         if (healthMode != SettingsPolicy.HEALTH_RETRY) {
             // Alert-only / stop: no ladder, no UA retry, no failover.
             // Manual retry button stays available to the viewer.

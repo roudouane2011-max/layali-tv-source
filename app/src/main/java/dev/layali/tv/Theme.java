@@ -80,7 +80,7 @@ public final class Theme {
 
     /** Subtitle typeface per the "subfont" setting: 0=Cairo Bold, 1=Almarai Bold, 2=system. */
     public static Typeface subtitleTypeface(Context c) {
-        int mode = Store.settingInt("subfont", 1);
+        int mode = StoreSettings.settingInt("subfont", 1);
         if (mode == 1) {
             if (fAlmaraiBold == null) fAlmaraiBold = load(c, "fonts/almarai_bold.ttf", bold(c));
             return fAlmaraiBold;

@@ -42,7 +42,7 @@ public final class UpdateChecker {
 
     private static void check(final Activity a, final boolean manual) {
         long last = 0;
-        try { last = Long.parseLong(Store.accountPref("update_last_check")); }
+        try { last = Long.parseLong(StoreSession.accountPref("update_last_check")); }
         catch (Exception ignored) { }
         if (!UpdatePolicy.shouldCheck(last, System.currentTimeMillis(), manual)) return;
         if (running) return;
@@ -51,7 +51,7 @@ public final class UpdateChecker {
             @Override public void run() {
                 try {
                     String body = httpGet(UpdatePolicy.BASE_URL + UpdatePolicy.MANIFEST_NAME);
-                    Store.putAccountPref("update_last_check",
+                    StoreSession.putAccountPref("update_last_check",
                             String.valueOf(System.currentTimeMillis()));
                     final UpdatePolicy.Manifest m = UpdatePolicy.parse(body);
                     int current = currentCode(a);

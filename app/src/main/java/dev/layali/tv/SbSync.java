@@ -60,7 +60,7 @@ public final class SbSync {
     private static volatile int sessionRounds = 0;
     public static int sessionRounds() { return sessionRounds; }
     public static boolean hasUnpushedChange() {
-        return lastChangeMs > lastPushMs || Store.syncDirty();
+        return lastChangeMs > lastPushMs || StoreSync.syncDirty();
     }
     private static final ScheduledExecutorService exec =
             Executors.newSingleThreadScheduledExecutor();
@@ -113,7 +113,7 @@ public final class SbSync {
         if (!loaded) {
             synchronized (SESSION_LOCK) {
                 if (!loaded) {
-                    cached = SbSession.fromJson(Store.loadSbSession());
+                    cached = SbSession.fromJson(StoreSession.loadSbSession());
                     loaded = true;
                 }
             }
@@ -184,7 +184,7 @@ public final class SbSync {
             cached = s;
             loaded = true;
         }
-        Store.saveSbSession(s == null ? null : s.toJson());
+        StoreSession.saveSbSession(s == null ? null : s.toJson());
     }
 
     /** True while the account captured at {@code gen} is still the
@@ -197,10 +197,10 @@ public final class SbSync {
     }
 
     public static String deviceId() {
-        String id = Store.accountPref("sb_device_id");
+        String id = StoreSession.accountPref("sb_device_id");
         if (id == null || id.isEmpty()) {
             id = UUID.randomUUID().toString();
-            Store.putAccountPref("sb_device_id", id);
+            StoreSession.putAccountPref("sb_device_id", id);
         }
         return id;
     }
@@ -209,7 +209,7 @@ public final class SbSync {
 
     public static void signInBrowser(Activity a) {
         String verifier = SbCrypto.pkceVerifier();
-        Store.putAccountPref("sb_pkce_verifier", verifier);
+        StoreSession.putAccountPref("sb_pkce_verifier", verifier);
         String url = SbClient.fromConfig().googleAuthorizeUrl(verifier);
         try {
             a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
@@ -220,7 +220,7 @@ public final class SbSync {
 
     /** Deep-link return layali://auth-callback?code=… → session + first sync. */
     public static void handleCallback(String code, final Callback cb) {
-        final String verifier = Store.accountPref("sb_pkce_verifier");
+        final String verifier = StoreSession.accountPref("sb_pkce_verifier");
         final long gen = accountGen;
         new Thread(() -> {
             SbSession s = (code == null || verifier == null
@@ -233,7 +233,7 @@ public final class SbSync {
                 post(cb, false, "sb_signin_failed");
                 return;
             }
-            Store.putAccountPref("sb_pkce_verifier", "");
+            StoreSession.putAccountPref("sb_pkce_verifier", "");
             saveSession(s);
             boolean ok = syncNowInternal();
             post(cb, true, ok ? "sb_synced" : "sb_signed_in_sync_pending");
@@ -266,8 +266,8 @@ public final class SbSync {
         SbCrypto.forget();
         SyncKeys.forget(s == null ? "" : s.userId);
         saveSession(null);
-        Store.putAccountPref("sb_last_sync_at", "");
-        Store.putAccountPref("sb_last_result", "");
+        StoreSession.putAccountPref("sb_last_sync_at", "");
+        StoreSession.putAccountPref("sb_last_result", "");
         if (s != null && SbConfig.configured()) {
             new Thread(() -> SbClient.fromConfig().signOut(s)).start();
         }
@@ -423,11 +423,11 @@ public final class SbSync {
     public static boolean lastSyncChanged() { return lastChanged; }
     public static long lastSyncAt() {
         try {
-            return Long.parseLong(Store.accountPref("sb_last_sync_at"));
+            return Long.parseLong(StoreSession.accountPref("sb_last_sync_at"));
         } catch (Exception e) { return 0; }
     }
     public static String lastResult() {
-        String r = Store.accountPref("sb_last_result");
+        String r = StoreSession.accountPref("sb_last_result");
         return r == null ? "" : r;
     }
 
@@ -496,7 +496,7 @@ public final class SbSync {
         // Profile tombstones (v1.44): union local + every payload's map
         // (pure computation here; applied below, after the account
         // check), never resurrect or re-push the dead.
-        Map<String, Long> tombs = Store.exportProfileTombs();
+        Map<String, Long> tombs = StoreProfiles.exportProfileTombs();
         for (SbMerge.Record r : remote) {
             try {
                 tombs = SbMerge.unionTombs(tombs, parseLongMap(
@@ -519,7 +519,7 @@ public final class SbSync {
         // (and issued server deletes) even when the account had
         // switched mid-round and the round was about to abort.
         for (Map.Entry<String, Long> e : tombs.entrySet()) {
-            Store.applyProfileTombstone(e.getKey(), e.getValue());
+            StoreProfiles.applyProfileTombstone(e.getKey(), e.getValue());
         }
         // Best-effort server cleanup of tombstoned rows (own-row delete;
         // harmless failure when the policy is not pasted yet).
@@ -532,7 +532,7 @@ public final class SbSync {
             }
         }
 
-        int before = Store.loadSources().size();
+        int before = StoreSources.loadSources().size();
         int applied = -1;
         SbMerge.Record newestRemote = null;
         for (SbMerge.Record r : remote) {
@@ -547,7 +547,7 @@ public final class SbSync {
             applied = applySourcesRecord(s.userId, newestRemote);
         }
         lastAppliedSources = applied;
-        lastChanged = Store.loadSources().size() != before || applied > 0;
+        lastChanged = StoreSources.loadSources().size() != before || applied > 0;
 
         if (!accountStill(gen, uid)) {
             Guard.log(Level.WARN, "sb", "sync aborted before push: account changed");
@@ -564,11 +564,11 @@ public final class SbSync {
         boolean ok = client.pushRecords(s, SbMerge.toPush(merged, remote));
         if (ok) {
             lastPushMs = pushWatermarkMs;
-            Store.putAccountPref("sb_last_sync_at",
+            StoreSession.putAccountPref("sb_last_sync_at",
                 Long.toString(System.currentTimeMillis()));
             recordResult("applied=" + Math.max(0, applied)
                 + " profiles=" + merged.size()
-                + " sources=" + Store.loadSources().size()
+                + " sources=" + StoreSources.loadSources().size()
                 + (dropped[0] > 0 ? " dropped=" + dropped[0] : ""));
         } else {
             lastRetryAfterMs = client.lastRetryAfterMs();
@@ -580,8 +580,8 @@ public final class SbSync {
     }
 
     private static void recordResult(String r) {
-        Store.putAccountPref("sb_last_result", r);
-        Store.putAccountPref("sb_last_result_at",
+        StoreSession.putAccountPref("sb_last_result", r);
+        StoreSession.putAccountPref("sb_last_result_at",
             Long.toString(System.currentTimeMillis()));
     }
 
@@ -643,7 +643,7 @@ public final class SbSync {
     static List<SbMerge.Record> localRecords(String accountId) {
         List<SbMerge.Record> out = new ArrayList<>();
         String sourcesPlain;
-        try { sourcesPlain = Store.sourcesPlainJson(); }
+        try { sourcesPlain = StoreSources.sourcesPlainJson(); }
         catch (Exception e) { return null; }
         if (sourcesPlain == null || sourcesPlain.isEmpty()) return null;
         // Write l2 only when the user activated E2E AND this device
@@ -654,7 +654,7 @@ public final class SbSync {
                 wantE2e && SyncCipher.e2eActive(accountId));
         String cipher = syncCipher.encrypt(sourcesPlain);
         if (cipher == null || cipher.isEmpty()) return null;
-        for (Store.ProfileInfo p : Store.profiles()) {
+        for (StoreProfiles.ProfileInfo p : StoreProfiles.profiles()) {
             if (p.uuid == null || p.uuid.isEmpty()) continue;
             JSONObject payload = new JSONObject();
             String historyPlain;
@@ -664,10 +664,10 @@ public final class SbSync {
                 payload.put("kids", p.kids);
                 payload.put("fav_stamps",
                     new JSONObject(longMapJson(
-                        Store.favoriteStampsForUuid(p.uuid))));
+                        StoreFavourites.favoriteStampsForUuid(p.uuid))));
                 payload.put("fav_tombs",
                     new JSONObject(longMapJson(
-                        Store.favoriteTombsForUuid(p.uuid))));
+                        StoreFavourites.favoriteTombsForUuid(p.uuid))));
                 payload.put("sources_enc_blob", cipher);
                 try { historyPlain = historyPlainJson(p.uuid); }
                 catch (Exception e) { return null; }
@@ -678,12 +678,12 @@ public final class SbSync {
                 payload.put("history_enc_blob", historyCipher);
                 // App language rides the profile settings blob so it
                 // follows the account across devices (LWW by stamp).
-                payload.put("applang", Store.hasSetting("applang")
-                    ? Store.settingInt("applang", 0) : -1);
-                payload.put("applang_at", Store.settingAt("applang"));
+                payload.put("applang", StoreSettings.hasSetting("applang")
+                    ? StoreSettings.settingInt("applang", 0) : -1);
+                payload.put("applang_at", StoreSettings.settingAt("applang"));
                 payload.put("v", 3);
                 payload.put("prof_tombs",
-                    new JSONObject(longMapJson(Store.exportProfileTombs())));
+                    new JSONObject(longMapJson(StoreProfiles.exportProfileTombs())));
                 payload.put("settings", settingsJson());
             } catch (Exception e) {
                 return null; // partial payload must never be pushed
@@ -691,13 +691,13 @@ public final class SbSync {
             // Change detection on plaintext payload minus ciphertext
             // (IV changes every encryption).
             String hashInput = p.name + "|" + p.color + "|" + p.kids
-                + "|" + Store.favoriteStampsForUuid(p.uuid)
-                + "|" + Store.favoriteTombsForUuid(p.uuid)
+                + "|" + StoreFavourites.favoriteStampsForUuid(p.uuid)
+                + "|" + StoreFavourites.favoriteTombsForUuid(p.uuid)
                 + "|" + SbCrypto.sha256Hex(sourcesPlain)
-                + "|" + (Store.hasSetting("applang")
-                    ? Store.settingInt("applang", 0) : -1)
-                + "@" + Store.settingAt("applang")
-                + "|" + Store.exportProfileTombs()
+                + "|" + (StoreSettings.hasSetting("applang")
+                    ? StoreSettings.settingInt("applang", 0) : -1)
+                + "@" + StoreSettings.settingAt("applang")
+                + "|" + StoreProfiles.exportProfileTombs()
                 + "|" + SbCrypto.sha256Hex(historyPlain)
                 + "|" + settingsJson().toString()
                 // Migration: mode/key change alone re-pushes every
@@ -706,12 +706,12 @@ public final class SbSync {
             String hash = SbCrypto.sha256Hex(hashInput);
             String hashKey = "sb_hash_" + p.uuid;
             String updKey = "sb_updated_" + p.uuid;
-            long updated = parseLong(Store.accountPref(updKey));
-            if (!hash.equals(Store.accountPref(hashKey))) {
+            long updated = parseLong(StoreSession.accountPref(updKey));
+            if (!hash.equals(StoreSession.accountPref(hashKey))) {
                 updated = Math.max(System.currentTimeMillis(),
                     Math.max(p.updatedAt, updated + 1));
-                Store.putAccountPref(hashKey, hash);
-                Store.putAccountPref(updKey, Long.toString(updated));
+                StoreSession.putAccountPref(hashKey, hash);
+                StoreSession.putAccountPref(updKey, Long.toString(updated));
             }
             SbMerge.Record r = new SbMerge.Record();
             r.profileId = p.uuid;
@@ -747,20 +747,20 @@ public final class SbSync {
     private static void applyProfileRecord(String accountId, SbMerge.Record r) {
         try {
             JSONObject p = new JSONObject(r.payload);
-            Store.applyRemoteProfile(r.profileId,
+            StoreProfiles.applyRemoteProfile(r.profileId,
                 p.optString("name", ""), p.optInt("color", 0),
                 r.updatedAt, null, p.optBoolean("kids", false));
-            Store.applyRemoteFavorites(r.profileId,
+            StoreFavourites.applyRemoteFavorites(r.profileId,
                 parseLongMap(p.optJSONObject("fav_stamps")),
                 parseLongMap(p.optJSONObject("fav_tombs")));
             applyHistoryRecord(accountId, r.profileId, p);
             int remoteLang = p.optInt("applang", -1);
             long remoteLangAt = p.optLong("applang_at", 0);
             if (remoteLang >= 0 && remoteLang <= 1
-                    && remoteLangAt > Store.settingAt("applang")) {
-                boolean changed = !Store.hasSetting("applang")
-                    || Store.settingInt("applang", 0) != remoteLang;
-                Store.putSettingRemote("applang", remoteLang, remoteLangAt);
+                    && remoteLangAt > StoreSettings.settingAt("applang")) {
+                boolean changed = !StoreSettings.hasSetting("applang")
+                    || StoreSettings.settingInt("applang", 0) != remoteLang;
+                StoreSettings.putSettingRemote("applang", remoteLang, remoteLangAt);
                 if (changed) {
                     Guard.log(Level.INFO, "sb", "applang synced=" + remoteLang);
                     MAIN.post(LayaliActivity::recreateResumedForLanguage);
@@ -774,7 +774,7 @@ public final class SbSync {
     private static String historyPlainJson(String profileUuid) throws Exception {
         JSONObject root = new JSONObject();
         JSONArray entries = new JSONArray();
-        for (Store.HistoryEntry e : Store.historyForUuid(profileUuid)) {
+        for (StoreHistory.HistoryEntry e : StoreHistory.historyForUuid(profileUuid)) {
             JSONObject row = new JSONObject();
             row.put("key", e.key == null ? "" : e.key);
             row.put("name", e.name == null ? "" : e.name);
@@ -787,7 +787,7 @@ public final class SbSync {
             entries.put(row);
         }
         root.put("entries", entries);
-        root.put("tombs", sortedLongMapObject(Store.historyTombsForUuid(profileUuid)));
+        root.put("tombs", sortedLongMapObject(StoreHistory.historyTombsForUuid(profileUuid)));
         return root.toString();
     }
 
@@ -813,13 +813,13 @@ public final class SbSync {
             JSONObject root = new JSONObject(plain);
             JSONArray rows = root.optJSONArray("entries");
             if (rows == null) return; // malformed payload: never clear local history
-            List<Store.HistoryEntry> entries = new ArrayList<>();
+            List<StoreHistory.HistoryEntry> entries = new ArrayList<>();
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.optJSONObject(i);
                 if (row == null) continue;
                 String key = row.optString("key", "");
                 if (key.isEmpty()) continue;
-                Store.HistoryEntry e = new Store.HistoryEntry();
+                StoreHistory.HistoryEntry e = new StoreHistory.HistoryEntry();
                 e.key = key;
                 e.name = row.optString("name", "");
                 e.group = row.optString("group", "");
@@ -831,7 +831,7 @@ public final class SbSync {
                 entries.add(e);
             }
             Map<String, Long> tombs = parseLongMap(root.optJSONObject("tombs"));
-            if (Store.mergeHistoryForUuid(profileUuid, entries, tombs)) {
+            if (StoreHistory.mergeHistoryForUuid(profileUuid, entries, tombs)) {
                 // Local-only entries also need to be published after the union merge.
                 noteLocalChange();
             }
@@ -845,10 +845,10 @@ public final class SbSync {
         JSONObject o = new JSONObject();
         try {
             for (String k : SYNCED_SETTINGS) {
-                if (!Store.hasSetting(k)) continue;
+                if (!StoreSettings.hasSetting(k)) continue;
                 JSONObject f = new JSONObject();
-                f.put("v", Store.settingInt(k, 0));
-                f.put("at", Store.settingAt(k));
+                f.put("v", StoreSettings.settingInt(k, 0));
+                f.put("at", StoreSettings.settingAt(k));
                 o.put(k, f);
             }
         } catch (Exception ignored) { Guard.ignored("sync", ignored); }
@@ -863,12 +863,12 @@ public final class SbSync {
             JSONObject f = o.optJSONObject(k);
             if (f == null) continue;
             long at = f.optLong("at", 0);
-            if (!SbMerge.fieldWins(at, Store.settingAt(k))) continue;
+            if (!SbMerge.fieldWins(at, StoreSettings.settingAt(k))) continue;
             int v = f.optInt("v", 0);
             if ("applang".equals(k) && (v < 0 || v > 1)) continue;
-            boolean changed = !Store.hasSetting(k)
-                    || Store.settingInt(k, 0) != v;
-            Store.putSettingRemote(k, v, at);
+            boolean changed = !StoreSettings.hasSetting(k)
+                    || StoreSettings.settingInt(k, 0) != v;
+            StoreSettings.putSettingRemote(k, v, at);
             if ("applang".equals(k) && changed) langChanged = true;
         }
         if (langChanged) MAIN.post(LayaliActivity::recreateResumedForLanguage);
@@ -883,7 +883,7 @@ public final class SbSync {
                     SyncKeys.enabled(accountId))
                 .decrypt(p.optString("sources_enc_blob", ""));
             if (plain == null) return -1;
-            return Store.mergeRemoteSourcesDetailed(plain)[0];
+            return StoreSources.mergeRemoteSourcesDetailed(plain)[0];
         } catch (Exception e) {
             return -1;
         }
@@ -1019,7 +1019,7 @@ public final class SbSync {
     }
 
     private static String deviceKind() {
-        String k = Store.accountPref("sb_device_kind");
+        String k = StoreSession.accountPref("sb_device_kind");
         return "tv".equals(k) ? "tv" : "phone";
     }
 
@@ -1029,7 +1029,7 @@ public final class SbSync {
                                                   SbSession s) {
         try {
             client.registerDevice(s, deviceId(), deviceName(),
-                    deviceKind(), Store.accountPref("sb_app_version"));
+                    deviceKind(), StoreSession.accountPref("sb_app_version"));
             SbClient.Resp r = client.listDevices(s);
             if (!r.ok) return true; // not activated yet: never block sync
             for (DeviceInfo d : parseDevices(r.body)) {
@@ -1082,7 +1082,7 @@ public final class SbSync {
             long gen = accountGen;
             SbClient client = SbClient.fromConfig();
             client.registerDevice(s, deviceId(), deviceName(),
-                    deviceKind(), Store.accountPref("sb_app_version"));
+                    deviceKind(), StoreSession.accountPref("sb_app_version"));
             SbClient.Resp r = client.listDevices(s);
             boolean activated = r.ok && accountStill(gen, s.userId);
             List<DeviceInfo> list = activated
@@ -1146,7 +1146,7 @@ public final class SbSync {
             w.put("version", 1);
             w.put("exportedAt", System.currentTimeMillis());
             JSONArray profs = new JSONArray();
-            for (Store.ProfileInfo p : Store.profiles()) {
+            for (StoreProfiles.ProfileInfo p : StoreProfiles.profiles()) {
                 JSONObject o = new JSONObject();
                 o.put("uuid", p.uuid == null ? "" : p.uuid);
                 o.put("name", p.name);
@@ -1154,16 +1154,16 @@ public final class SbSync {
                 o.put("kids", p.kids);
                 o.put("updatedAt", p.updatedAt);
                 o.put("fav_stamps", new JSONObject(longMapJson(
-                        Store.favoriteStampsForUuid(p.uuid))));
+                        StoreFavourites.favoriteStampsForUuid(p.uuid))));
                 o.put("fav_tombs", new JSONObject(longMapJson(
-                        Store.favoriteTombsForUuid(p.uuid))));
+                        StoreFavourites.favoriteTombsForUuid(p.uuid))));
                 profs.put(o);
             }
             w.put("profiles", profs);
             w.put("prof_tombs",
-                    new JSONObject(longMapJson(Store.exportProfileTombs())));
+                    new JSONObject(longMapJson(StoreProfiles.exportProfileTombs())));
             w.put("settings", settingsJson());
-            w.put("sources", new JSONObject(Store.sourcesPlainJson()));
+            w.put("sources", new JSONObject(StoreSources.sourcesPlainJson()));
             return w.toString();
         } catch (Exception e) {
             return null;
@@ -1178,7 +1178,7 @@ public final class SbSync {
             Map<String, Long> tombs = parseLongMap(
                     w.optJSONObject("prof_tombs"));
             for (Map.Entry<String, Long> e : tombs.entrySet())
-                Store.applyProfileTombstone(e.getKey(), e.getValue());
+                StoreProfiles.applyProfileTombstone(e.getKey(), e.getValue());
             JSONArray profs = w.optJSONArray("profiles");
             if (profs != null) {
                 for (int i = 0; i < profs.length(); i++) {
@@ -1189,10 +1189,10 @@ public final class SbSync {
                     long upd = o.optLong("updatedAt", 0);
                     if (SbMerge.tombstoneWins(
                             tombs.getOrDefault(uuid, 0L), upd)) continue;
-                    Store.applyRemoteProfile(uuid, o.optString("name", ""),
+                    StoreProfiles.applyRemoteProfile(uuid, o.optString("name", ""),
                             o.optInt("color", 0), upd, null,
                             o.optBoolean("kids", false));
-                    Store.applyRemoteFavorites(uuid,
+                    StoreFavourites.applyRemoteFavorites(uuid,
                             parseLongMap(o.optJSONObject("fav_stamps")),
                             parseLongMap(o.optJSONObject("fav_tombs")));
                 }
@@ -1200,7 +1200,7 @@ public final class SbSync {
             applySettings(w.optJSONObject("settings"));
             JSONObject sources = w.optJSONObject("sources");
             if (sources != null) {
-                Store.mergeRemoteSourcesDetailed(sources.toString());
+                StoreSources.mergeRemoteSourcesDetailed(sources.toString());
             }
             noteLocalChange();
             return true;

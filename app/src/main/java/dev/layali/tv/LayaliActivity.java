@@ -91,7 +91,7 @@ public class LayaliActivity extends Activity {
                         WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         try {
-            Store.putAccountPref("sb_device_kind",
+            StoreSession.putAccountPref("sb_device_kind",
                     UiAdaptive.isTV(this) ? "tv" : "phone");
         } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
     }
@@ -148,7 +148,7 @@ public class LayaliActivity extends Activity {
 
     @Override protected void onDestroy() {
         LIVE.remove(this);
-        if (isFinishing()) Store.clearFocusKey(focusSlot());
+        if (isFinishing()) StoreFocus.clearFocusKey(focusSlot());
         for (Object[] slot : pendingDelayed) {
             if (slot[0] instanceof View)
                 ((View) slot[0]).removeCallbacks((Runnable) slot[2]);
@@ -243,7 +243,7 @@ public class LayaliActivity extends Activity {
             // Cold start after the process was killed: the RAM memory is
             // gone, the persisted one is not (N1). Same key format, same
             // 24 h expiry, ignored when the tree no longer resolves it.
-            String saved = Store.focusKey(focusSlot());
+            String saved = StoreFocus.focusKey(focusSlot());
             if (saved != null && AppNav.restoreFocusKey(decorRoot, saved)) {
                 Guard.count("ui.focusIssue");
                 return true;
@@ -313,7 +313,7 @@ public class LayaliActivity extends Activity {
                 String live = AppNav.focusKeyOf(getWindow().getDecorView(), f);
                 if (live != null) key = live;
             }
-            if (FocusMemory.usable(key)) Store.putFocusKey(focusSlot(), key);
+            if (FocusMemory.usable(key)) StoreFocus.putFocusKey(focusSlot(), key);
         } catch (Throwable ignored) {
             // best effort: focus memory must never break a pause
         }

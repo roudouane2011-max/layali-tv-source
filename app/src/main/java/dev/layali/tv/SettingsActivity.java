@@ -98,8 +98,8 @@ public class SettingsActivity extends LayaliActivity
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
         if (b != null) { focusIdx = b.getInt("focusIdx", 0); about = b.getBoolean("about", false); }
-        if (!Store.hasSetting("hidebad")) Store.putSetting("hidebad", 1);
-        if (!Store.hasSetting("telemetry")) Store.putSetting("telemetry", 0);
+        if (!StoreSettings.hasSetting("hidebad")) StoreSettings.putSetting("hidebad", 1);
+        if (!StoreSettings.hasSetting("telemetry")) StoreSettings.putSetting("telemetry", 0);
         render();
     }
 
@@ -346,8 +346,8 @@ public class SettingsActivity extends LayaliActivity
     private int cellValueIndex(Cell c) {
         if ("applang".equals(c.key)) return AppLocale.displayIndex(this);
         if ("displaymode".equals(c.key)) return UiAdaptive.displayMode(this) % c.values.length;
-        if ("freecat".equals(c.key)) return Store.freeCatalogOn() ? 1 : 0;
-        return SettingsPolicy.cycle(Store.settingInt(c.key, c.def), 0, c.values.length);
+        if ("freecat".equals(c.key)) return StoreSettings.freeCatalogOn() ? 1 : 0;
+        return SettingsPolicy.cycle(StoreSettings.settingInt(c.key, c.def), 0, c.values.length);
     }
 
     private String cellValueText(Cell c) {
@@ -410,7 +410,7 @@ public class SettingsActivity extends LayaliActivity
                 .setPositiveButton(R.string.tmdb_save, (d, w) -> {
                     String v = input.getText().toString().trim();
                     if (!v.isEmpty()) {
-                        Store.putAccountPref("tmdb_token", v);
+                        StoreSession.putAccountPref("tmdb_token", v);
                         TmdbClient.init(this);
                         TmdbClient.clearCache();
                         Toast.makeText(this, R.string.tmdb_saved, Toast.LENGTH_LONG).show();
@@ -418,7 +418,7 @@ public class SettingsActivity extends LayaliActivity
                     }
                 })
                 .setNeutralButton(R.string.tmdb_clear, (d, w) -> {
-                    Store.putAccountPref("tmdb_token", "");
+                    StoreSession.putAccountPref("tmdb_token", "");
                     TmdbClient.clearCache();
                     Toast.makeText(this, R.string.tmdb_removed, Toast.LENGTH_LONG).show();
                     render();
@@ -429,7 +429,7 @@ public class SettingsActivity extends LayaliActivity
 
     /** Compose proof page active unless the owner rolled back. */
     boolean composeActive() {
-        return !about && Store.settingInt("composeui", 0) == 0;
+        return !about && StoreSettings.settingInt("composeui", 0) == 0;
     }
 
     private void handleCell(Cell c) {
@@ -714,14 +714,14 @@ public class SettingsActivity extends LayaliActivity
         long t0 = System.nanoTime();
         int next = SettingsPolicy.cycle(cellValueIndex(c), 1, c.values.length);
         if ("applang".equals(c.key)) {
-            Store.putSetting("applang", next);
+            StoreSettings.putSetting("applang", next);
             Guard.log(dev.layali.tv.guard.Level.INFO, "settings", "applang=" + next);
             SbSync.noteLocalChange();
             recreate();
             return;
         }
         if ("composeui".equals(c.key)) {
-            Store.putSetting("composeui", next);
+            StoreSettings.putSetting("composeui", next);
             Guard.log(dev.layali.tv.guard.Level.INFO, "settings", "composeui=" + next);
             render();
             return;
@@ -737,7 +737,7 @@ public class SettingsActivity extends LayaliActivity
             Guard.log(dev.layali.tv.guard.Level.INFO, "settings", "freecat=" + next);
             return;
         }
-        Store.putSetting(c.key, next);
+        StoreSettings.putSetting(c.key, next);
         SbSync.noteLocalChange(); // settings sync field-by-field (v1.44)
         if ("buffer".equals(c.key)) Guard.watchdog().setLevel(next);
         if ("hidebad".equals(c.key) || "hideadult".equals(c.key)) Catalog.get().republishFromDb();

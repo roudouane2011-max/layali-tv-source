@@ -33,27 +33,27 @@ public final class Telemetry {
     /** OFF unless the user said yes (was opt-out; that is not consent
      *  under GDPR for the EU users this app reaches). */
     public static boolean enabled() {
-        return Store.settingInt("telemetry", 0) == 1;
+        return StoreSettings.settingInt("telemetry", 0) == 1;
     }
 
     public static long lastSentMs() {
-        try { return Long.parseLong(Store.accountPref("telemetry_last_sent")); }
+        try { return Long.parseLong(StoreSession.accountPref("telemetry_last_sent")); }
         catch (Exception e) { return 0; }
     }
 
     /** First-launch consent question, once. Returns true when shown.
      *  Nothing is sent until the user answers "allow". */
     public static boolean maybeShowNotice(final Activity a) {
-        if (!Store.accountPref("telemetry_notice_seen").isEmpty()) return false;
-        Store.putAccountPref("telemetry_notice_seen", "1");
+        if (!StoreSession.accountPref("telemetry_notice_seen").isEmpty()) return false;
+        StoreSession.putAccountPref("telemetry_notice_seen", "1");
         if (a.isFinishing()) return false;
         new AlertDialog.Builder(a)
                 .setTitle(R.string.telemetry_title)
                 .setMessage(R.string.telemetry_notice)
                 .setPositiveButton(R.string.telemetry_allow, (d, w) ->
-                        Store.putSetting("telemetry", 1))
+                        StoreSettings.putSetting("telemetry", 1))
                 .setNegativeButton(R.string.telemetry_off, (d, w) ->
-                        Store.putSetting("telemetry", 0))
+                        StoreSettings.putSetting("telemetry", 0))
                 .show();
         return true;
     }
@@ -78,7 +78,7 @@ public final class Telemetry {
                 catch (Exception ignored) { }
                 running = false;
                 if (ok) {
-                    Store.putAccountPref("telemetry_last_sent",
+                    StoreSession.putAccountPref("telemetry_last_sent",
                             String.valueOf(System.currentTimeMillis()));
                 }
                 if (manual) {
@@ -98,10 +98,10 @@ public final class Telemetry {
     }
 
     private static String installUuid() {
-        String id = Store.accountPref("telemetry_install_uuid");
+        String id = StoreSession.accountPref("telemetry_install_uuid");
         if (id.isEmpty()) {
             id = UUID.randomUUID().toString();
-            Store.putAccountPref("telemetry_install_uuid", id);
+            StoreSession.putAccountPref("telemetry_install_uuid", id);
         }
         return id;
     }
@@ -120,7 +120,7 @@ public final class Telemetry {
         // memory to attribute health counters; they never leave.
         Map<String, long[]> byType = new HashMap<>();
         Map<String, String> typeByName = new HashMap<>();
-        List<Source> sources = Store.loadSources();
+        List<Source> sources = StoreSources.loadSources();
         if (sources != null) {
             for (Source s : sources) {
                 String label = TelemetryPolicy.typeLabel(s.type);
@@ -130,7 +130,7 @@ public final class Telemetry {
                 if (s.name != null && !s.name.isEmpty()) typeByName.put(s.name, label);
             }
         }
-        for (Map.Entry<String, long[]> e : Store.healthAll().entrySet()) {
+        for (Map.Entry<String, long[]> e : StoreHealth.healthAll().entrySet()) {
             String key = e.getKey();
             if (key == null || !key.startsWith("src:")) continue;
             String label = typeByName.get(key.substring(4));

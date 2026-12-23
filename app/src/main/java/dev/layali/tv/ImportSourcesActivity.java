@@ -481,7 +481,7 @@ public class ImportSourcesActivity extends LayaliActivity {
     }
 
     private void addSelected() {
-        List<Source> merged = new ArrayList<>(Store.loadSources());
+        List<Source> merged = new ArrayList<>(StoreSources.loadSources());
         Set<String> keys = new HashSet<>();
         for (Source s : merged) keys.add(Catalog.sourceKey(s) + "|" + (s.url == null ? "" : s.url.trim()));
         int added = 0;
@@ -496,13 +496,13 @@ public class ImportSourcesActivity extends LayaliActivity {
             added++;
             int state = row.status == ST_EXPIRED ? 3
                     : (row.status == ST_USABLE || row.status == ST_CONNECTED || row.status == ST_IN_USE) ? 1 : 2;
-            Store.recordSourceStatus(Catalog.sourceKey(s), state,
+            StoreHealth.recordSourceStatus(Catalog.sourceKey(s), state,
                     state == 1 ? now : 0, state != 1 ? now : 0, row.expMs,
                     row.status == ST_IN_USE ? "in_use" : "");
         }
-        int active = Store.activeSourceIndex();
+        int active = StoreSources.activeSourceIndex();
         if (active < 0) active = 0;
-        Store.saveSources(merged, active);
+        StoreSources.saveSources(merged, active);
         if (added > 0) Catalog.get().refresh(getApplicationContext(), "");
         ExpiryReminder.ensureScheduled(getApplicationContext());
         Toast.makeText(this, getString(R.string.import_done, added), Toast.LENGTH_LONG).show();

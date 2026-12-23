@@ -64,14 +64,14 @@ public final class SyncKeys {
     public static synchronized boolean enabled(String uid) {
         if (uid == null || uid.isEmpty()) return false;
         return SyncKeyPolicy.enabled(
-                Store.accountPref(key(SyncKeyPolicy.SETTING, uid)));
+                StoreSession.accountPref(key(SyncKeyPolicy.SETTING, uid)));
     }
 
     public static synchronized int stateFast(String uid) {
         if (uid == null || uid.isEmpty()) return SyncKeyPolicy.MODE_L1;
         boolean hasLocal = SyncCipher.e2eActive(uid)
-                || !Store.accountPref(key(PREF_DEK, uid)).isEmpty();
-        boolean hasServer = "1".equals(Store.accountPref(key(PREF_HAS, uid)));
+                || !StoreSession.accountPref(key(PREF_DEK, uid)).isEmpty();
+        boolean hasServer = "1".equals(StoreSession.accountPref(key(PREF_HAS, uid)));
         return SyncKeyPolicy.decide(enabled(uid), hasLocal, hasServer);
     }
 
@@ -82,7 +82,7 @@ public final class SyncKeys {
     public static synchronized boolean loadFromDevice(String uid) {
         if (uid == null || uid.isEmpty()) return false;
         if (SyncCipher.e2eActive(uid)) return true;
-        byte[] dek = unseal(uid, Store.accountPref(key(PREF_DEK, uid)));
+        byte[] dek = unseal(uid, StoreSession.accountPref(key(PREF_DEK, uid)));
         if (dek == null || dek.length != SyncKeyEnvelope.DEK_BYTES) return false;
         SyncCipher.useDek(uid, dek);
         return true;
@@ -107,11 +107,11 @@ public final class SyncKeys {
         if (client == null) return;
         SbClient.AccountKey k = client.getAccountKey(s);
         if (k.state == SbClient.KEY_FOUND) {
-            Store.putAccountPref(key(PREF_HAS, uid), "1");
-            Store.putAccountPref(key(PREF_EPOCH, uid), Long.toString(k.epoch));
+            StoreSession.putAccountPref(key(PREF_HAS, uid), "1");
+            StoreSession.putAccountPref(key(PREF_EPOCH, uid), Long.toString(k.epoch));
             lastNote = "locked";
         } else if (k.state == SbClient.KEY_ABSENT) {
-            Store.putAccountPref(key(PREF_HAS, uid), "");
+            StoreSession.putAccountPref(key(PREF_HAS, uid), "");
             lastNote = "needs_activation";
         } else {
             // Unknown (offline, table not created yet, ...): keep the
@@ -167,7 +167,7 @@ public final class SyncKeys {
         String uid = s.userId;
         SbClient.AccountKey cur = client.getAccountKey(s);
         if (cur.state == SbClient.KEY_FOUND) {
-            Store.putAccountPref(key(PREF_HAS, uid), "1");
+            StoreSession.putAccountPref(key(PREF_HAS, uid), "1");
             lastNote = "already_exists";
             cancelPendingLocked();
             return false;
@@ -182,7 +182,7 @@ public final class SyncKeys {
         if (SbClient.insertConflict(r.code)) {
             // Another device won the first-device race. Discard ours;
             // this device must unlock with the winner's code.
-            Store.putAccountPref(key(PREF_HAS, uid), "1");
+            StoreSession.putAccountPref(key(PREF_HAS, uid), "1");
             lastNote = "race_lost";
             cancelPendingLocked();
             return false;
@@ -226,13 +226,13 @@ public final class SyncKeys {
     }
 
     private static void installLocked(String uid, byte[] dek, String code, long epoch) {
-        Store.putAccountPref(key(PREF_DEK, uid), seal(uid, dek));
-        Store.putAccountPref(key(PREF_CODE, uid),
+        StoreSession.putAccountPref(key(PREF_DEK, uid), seal(uid, dek));
+        StoreSession.putAccountPref(key(PREF_CODE, uid),
                 seal(uid, SyncKeyEnvelope.utf8(
                         SyncKeyEnvelope.normalizeCode(code))));
-        Store.putAccountPref(key(PREF_HAS, uid), "1");
-        Store.putAccountPref(key(PREF_EPOCH, uid), Long.toString(epoch));
-        Store.putAccountPref(key(SyncKeyPolicy.SETTING, uid),
+        StoreSession.putAccountPref(key(PREF_HAS, uid), "1");
+        StoreSession.putAccountPref(key(PREF_EPOCH, uid), Long.toString(epoch));
+        StoreSession.putAccountPref(key(SyncKeyPolicy.SETTING, uid),
                 SyncKeyPolicy.storedFlag(true));
         SyncCipher.useDek(uid, dek);
     }
@@ -267,7 +267,7 @@ public final class SyncKeys {
     /** Rollback: write l1 again, keep the key for reading l2. */
     public static synchronized void disable(String uid) {
         if (uid == null || uid.isEmpty()) return;
-        Store.putAccountPref(key(SyncKeyPolicy.SETTING, uid),
+        StoreSession.putAccountPref(key(SyncKeyPolicy.SETTING, uid),
                 SyncKeyPolicy.storedFlag(false));
         lastNote = "disabled";
     }
@@ -278,11 +278,11 @@ public final class SyncKeys {
         cancelPendingLocked();
         lastNote = "";
         if (uid == null || uid.isEmpty()) return;
-        Store.putAccountPref(key(SyncKeyPolicy.SETTING, uid), "");
-        Store.putAccountPref(key(PREF_DEK, uid), "");
-        Store.putAccountPref(key(PREF_CODE, uid), "");
-        Store.putAccountPref(key(PREF_HAS, uid), "");
-        Store.putAccountPref(key(PREF_EPOCH, uid), "");
+        StoreSession.putAccountPref(key(SyncKeyPolicy.SETTING, uid), "");
+        StoreSession.putAccountPref(key(PREF_DEK, uid), "");
+        StoreSession.putAccountPref(key(PREF_CODE, uid), "");
+        StoreSession.putAccountPref(key(PREF_HAS, uid), "");
+        StoreSession.putAccountPref(key(PREF_EPOCH, uid), "");
         try {
             KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
             ks.load(null);
@@ -295,7 +295,7 @@ public final class SyncKeys {
 
     public static synchronized String recoveryCode(String uid) {
         if (uid == null || uid.isEmpty()) return "";
-        byte[] raw = unseal(uid, Store.accountPref(key(PREF_CODE, uid)));
+        byte[] raw = unseal(uid, StoreSession.accountPref(key(PREF_CODE, uid)));
         if (raw == null) return "";
         String n = new String(raw, java.nio.charset.Charset.forName("UTF-8"));
         // Re-group for display.
@@ -309,9 +309,9 @@ public final class SyncKeys {
 
     /** Force re-push of every profile record in the current format. */
     public static void reencryptNow() {
-        for (Store.ProfileInfo p : Store.profiles()) {
+        for (StoreProfiles.ProfileInfo p : StoreProfiles.profiles()) {
             if (p.uuid == null || p.uuid.isEmpty()) continue;
-            Store.putAccountPref("sb_hash_" + p.uuid, "");
+            StoreSession.putAccountPref("sb_hash_" + p.uuid, "");
         }
     }
 

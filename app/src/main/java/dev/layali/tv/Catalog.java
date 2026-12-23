@@ -109,7 +109,7 @@ public final class Catalog {
     private volatile Map<String, long[]> healthSnapshot = Collections.emptyMap();
 
     public void refreshHealthSnapshot() {
-        healthSnapshot = Store.healthAll();
+        healthSnapshot = StoreHealth.healthAll();
     }
 
     /** While a video is playing, background catalogue work pauses: parsing/publishing
@@ -159,7 +159,7 @@ public final class Catalog {
      *  refresh once and record a real stamp. */
     private long lastSuccessMs(Source s) {
         try {
-            Store.SourceStatus ss = Store.sourceStatus(sourceKey(s));
+            StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(sourceKey(s));
             if (ss != null) return ss.lastOk;
         } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         return 0;
@@ -167,7 +167,7 @@ public final class Catalog {
 
     /** Last successful catalogue refresh time for the honest freshness line. */
     public long lastUpdatedAt() {
-        long at = Store.catalogUpdatedAt();
+        long at = StoreHealth.catalogUpdatedAt();
         if (at > 0) return at;
         for (Source s : enabledSources()) at = Math.max(at, lastSuccessMs(s));
         return at;
@@ -245,12 +245,12 @@ public final class Catalog {
                     // Paged representatives with an early partial publish:
                     // home content appears from the first pages while the
                     // rest of the catalogue loads in the background.
-                    healthSnapshot = Store.healthAll();
+                    healthSnapshot = StoreHealth.healthAll();
                     List<Channel> reps = d.loadRepresentatives(residentCap(),
                             partial -> publishChannels(partial, "", false));
                     if (!reps.isEmpty()) {
                         hasSnapshot = true;
-                        healthSnapshot = Store.healthAll();
+                        healthSnapshot = StoreHealth.healthAll();
                         alternatives = Collections.emptyMap(); // lazy via alternativesFor() DB fallback
                         Guard.log(Level.INFO, "catalog", "from db: " + reps.size() + " representatives (~" + TrustPolicy.residentEstMb(reps.size()) + "MB est, cap " + residentCap() + ", scanRows " + d.lastScanRows + ", scanMs " + d.lastScanMs + ", kindIndexed " + d.lastScanKindIndexed + ")");
                         publishChannels(reps, "");
@@ -272,7 +272,7 @@ public final class Catalog {
             long[] lastOk = new long[enabled.size()];
             for (int i = 0; i < enabled.size(); i++) lastOk[i] = lastSuccessMs(enabled.get(i));
             List<Integer> plan = FreshnessPolicy.refreshPlan(lastOk, now, false, hasSnapshot,
-                    SettingsPolicy.refreshWindowMs(Store.settingInt("autorefresh", 0)));
+                    SettingsPolicy.refreshWindowMs(StoreSettings.settingInt("autorefresh", 0)));
             if (plan.isEmpty()) {
                 Guard.log(Level.INFO, "catalog", "freshness window: cold open served from snapshot, zero network/parse/merge");
                 if (state != State.READY) publish(State.READY, "");
@@ -309,7 +309,7 @@ public final class Catalog {
             for (int i = 0; i < enabled.size(); i++) lastOk[i] = lastSuccessMs(enabled.get(i));
             boolean hasSnapshot = !all.isEmpty() || safeDbCount() > 0;
             List<Integer> plan = FreshnessPolicy.refreshPlan(lastOk, now, false, hasSnapshot,
-                    SettingsPolicy.refreshWindowMs(Store.settingInt("autorefresh", 0)));
+                    SettingsPolicy.refreshWindowMs(StoreSettings.settingInt("autorefresh", 0)));
             if (plan.isEmpty()) {
                 Guard.log(Level.INFO, "catalog", "sync refresh: all sources fresh, zero network");
                 return;
@@ -340,8 +340,8 @@ public final class Catalog {
 
     static List<Source> enabledSources() {
         List<Source> out = new ArrayList<>();
-        for (Source s : Store.loadSources()) if (s.enabled) out.add(s);
-        if (Store.freeCatalogOn()) {
+        for (Source s : StoreSources.loadSources()) if (s.enabled) out.add(s);
+        if (StoreSettings.freeCatalogOn()) {
             out.add(freeSource(FreeCatalog.TV_LABEL, FreeCatalog.TV_URL));
             out.add(freeSource(FreeCatalog.NATURE_LABEL, FreeCatalog.NATURE_URL));
             out.add(freeSource(FreeCatalog.OUTDOOR_LABEL, FreeCatalog.OUTDOOR_URL));
@@ -366,7 +366,7 @@ public final class Catalog {
      * it on refreshes (freshness/ETag rules still apply to the download).
      */
     public void setFreeCatalog(Context ctx, boolean on) {
-        Store.setFreeCatalogOn(on);
+        StoreSettings.setFreeCatalogOn(on);
         final Context app = ctx.getApplicationContext();
         appCtx = app;
         if (on) {
@@ -415,7 +415,7 @@ public final class Catalog {
     /** Internal source tag used to link channels back to their origin. Never shown as-is. */
     /** Label of the active source (channel.sourceName match), "" when none. */
     public String activeSourceLabel() {
-        Source s = Store.loadSource();
+        Source s = StoreSources.loadSource();
         return s == null ? "" : sourceLabel(s);
     }
 
@@ -507,8 +507,8 @@ public final class Catalog {
                 continue; // one non-manual attempt per source per session
             }
             if (!forceDownload && hasSnapshot) {
-                Store.SourceStatus ss = null;
-                try { ss = Store.sourceStatus(sourceKey(s)); } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
+                StoreHealth.SourceStatus ss = null;
+                try { ss = StoreHealth.sourceStatus(sourceKey(s)); } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
                 if (ss != null && !LazyPolicy.attemptAtColdOpen(ss.state, ss.lastFail,
                         System.currentTimeMillis(), true)) {
                     deferredDead.add(s);
@@ -533,7 +533,7 @@ public final class Catalog {
             postProgress(0, sources.size(), 0, 0, true, false); }
         // Active source first, then smallest cached catalogue first.
         try {
-            Source act = Store.activeSourceOrNull();
+            Source act = StoreSources.activeSourceOrNull();
             if (act != null && sources.size() > 1) {
                 String ak = sourceKey(act);
                 for (int i = 0; i < sources.size(); i++) {
@@ -585,7 +585,7 @@ public final class Catalog {
                             // Unreachable at cold open: do not stack a second
                             // long playlist timeout behind the failed probe.
                             // Snapshot rows stay; backoff starts now.
-                            Store.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, describe(e));
+                            StoreHealth.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, describe(e));
                             Guard.log(Level.WARN, "catalog", "source degraded at open - skipped, snapshot kept");
                             return s;
                         }
@@ -601,10 +601,10 @@ public final class Catalog {
                             // 304/unchanged: same honest renewal path as M3U.
                             if (Boolean.TRUE.equals(playlistRenewedTl.get())
                                     && dbRowsFor(label) > 0) {
-                                Store.recordSourceStatus(key, 1, now, 0, expMs, "");
+                                StoreHealth.recordSourceStatus(key, 1, now, 0, expMs, "");
                                 ok.incrementAndGet();
                             } else {
-                                Store.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "refresh-failed");
+                                StoreHealth.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "refresh-failed");
                             }
                             return s;
                         }
@@ -628,11 +628,11 @@ public final class Catalog {
                             if (Boolean.TRUE.equals(playlistRenewedTl.get())
                                     && dbRowsFor(label) > 0) {
                                 netValidated = true;
-                                Store.recordSourceStatus(key, 1, now, 0, expMs, "");
-                                Store.setCatalogUpdatedAt(now);
+                                StoreHealth.recordSourceStatus(key, 1, now, 0, expMs, "");
+                                StoreHealth.setCatalogUpdatedAt(now);
                                 Guard.log(Level.INFO, "catalog", "304 not modified: stamp renewed, rows kept");
                             } else {
-                                Store.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "refresh-failed");
+                                StoreHealth.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "refresh-failed");
                                 Guard.log(Level.WARN, "catalog", "refresh failed: snapshot rows kept, no re-parse");
                                 return s; // failed: not counted as ok (honest partial)
                             }
@@ -647,7 +647,7 @@ public final class Catalog {
                         // Empty parse/fetch must never wipe snapshot rows nor
                         // claim connected (v1.61: Live collapsed to 1 channel).
                         clearPendingValidators();
-                        Store.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "empty-kept");
+                        StoreHealth.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "empty-kept");
                         Guard.log(Level.WARN, "catalog", "empty list: snapshot rows kept, not connected");
                         return s;
                     }
@@ -657,7 +657,7 @@ public final class Catalog {
                     int existingRows = dbRowsFor(label);
                     if (CatalogDb.shrinkRejected(existingRows, list.size())) {
                         clearPendingValidators();
-                        Store.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "shrink-kept");
+                        StoreHealth.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "shrink-kept");
                         Guard.log(Level.WARN, "catalog", "shrink guard: new=" + list.size()
                                 + " existing=" + existingRows + " snapshot kept");
                         return s;
@@ -675,7 +675,7 @@ public final class Catalog {
                     list = null;
                     if (persisted <= 0) {
                         clearPendingValidators();
-                        Store.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "persist-failed");
+                        StoreHealth.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, now, expMs, "persist-failed");
                         Guard.log(Level.WARN, "catalog", "persist failed: source not counted connected");
                         return s;
                     }
@@ -685,12 +685,12 @@ public final class Catalog {
                     changed.set(true);
                     if (netValidated) {
                         ok.incrementAndGet();
-                        Store.recordSourceStatus(key, 1, now, 0, expMs, "");
+                        StoreHealth.recordSourceStatus(key, 1, now, 0, expMs, "");
                     } else {
                         // Cached playlist served after network failure:
                         // rows are usable, source is degraded, freshness
                         // stamp must not advance (source truth).
-                        Store.recordSourceStatus(key,
+                        StoreHealth.recordSourceStatus(key,
                                 TrustPolicy.SRC_DEGRADED, 0, now, expMs,
                                 "refresh-failed");
                         Guard.log(Level.WARN, "catalog",
@@ -698,7 +698,7 @@ public final class Catalog {
                     }
                 } catch (Throwable t) {
                     clearPendingValidators();
-                    Store.recordSourceStatus(key, 2, 0, now, expMs, describe(t));
+                    StoreHealth.recordSourceStatus(key, 2, 0, now, expMs, describe(t));
                     Guard.log(Level.WARN, "catalog", "source type=" + s.type + " failed: " + describe(t));
                 }
                 return s;
@@ -744,13 +744,13 @@ public final class Catalog {
             return;
         }
         if (manual && RefreshPolicy.stampUpdated(ok.get()))
-            Store.setCatalogUpdatedAt(System.currentTimeMillis());
+            StoreHealth.setCatalogUpdatedAt(System.currentTimeMillis());
         if (!changed.get()) {
             Guard.log(Level.INFO, "catalog", "refresh cycle: no content change, snapshot kept as-is");
             publish(State.READY, "");
             return;
         }
-        Store.setCatalogUpdatedAt(System.currentTimeMillis());
+        StoreHealth.setCatalogUpdatedAt(System.currentTimeMillis());
         reloadRepresentativesAndPublish();
     }
 
@@ -776,7 +776,7 @@ public final class Catalog {
             if (d != null) {
                 List<Channel> reps = d.loadRepresentatives(residentCap());
                 if (!reps.isEmpty()) {
-                    healthSnapshot = Store.healthAll();
+                    healthSnapshot = StoreHealth.healthAll();
                     alternatives = Collections.emptyMap();
                     Guard.log(Level.INFO, "catalog", "representatives resident: " + reps.size());
                     publishChannels(reps, "", complete);
@@ -832,16 +832,16 @@ public final class Catalog {
                     try {
                         XtreamCatalog.UserInfoFull u = XtreamCatalog.userInfoFull(eff, 3000, 4000);
                         if (u.auth == 1 && (u.expMs <= 0 || u.expMs >= now)) {
-                            Store.recordSourceStatus(key, 1, 0, 0, u.expMs, "");
+                            StoreHealth.recordSourceStatus(key, 1, 0, 0, u.expMs, "");
                             Guard.log(Level.INFO, "catalog", "health probe: source revived, refresh next open");
                         } else if (u.expMs > 0 && u.expMs < now) {
-                            Store.recordSourceStatus(key, 3, 0, now, u.expMs, "expired");
+                            StoreHealth.recordSourceStatus(key, 3, 0, now, u.expMs, "expired");
                         } else {
-                            Store.recordSourceStatus(key,
+                            StoreHealth.recordSourceStatus(key,
                                     TrustPolicy.SRC_DEGRADED, 0, 0, u.expMs, "auth");
                         }
                     } catch (Throwable t) {
-                        Store.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, 0, 0, describe(t));
+                        StoreHealth.recordSourceStatus(key, TrustPolicy.SRC_DEGRADED, 0, 0, 0, describe(t));
                     }
                 }
             } finally {
@@ -876,12 +876,12 @@ public final class Catalog {
     private void commitPendingValidators(String key) {
         String[] v = pendingValidatorsTl.get();
         if (v != null) {
-            try { Store.recordSourceValidators(key, v[0], v[1]); }
+            try { StoreHealth.recordSourceValidators(key, v[0], v[1]); }
             catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         }
         String fp = pendingFingerprintTl.get();
         if (fp != null) {
-            try { Store.recordSourceFingerprint(key, fp); }
+            try { StoreHealth.recordSourceFingerprint(key, fp); }
             catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         }
         clearPendingValidators();
@@ -914,7 +914,7 @@ public final class Catalog {
         String label = sourceLabel(s);
         int dbRows = dbRowsFor(label);
         boolean canRenew = dst.exists() && dbRows > 0;
-        String[] validators = canRenew ? Store.sourceValidators(key) : new String[]{"", ""};
+        String[] validators = canRenew ? StoreHealth.sourceValidators(key) : new String[]{"", ""};
         // Per-source tmp: parallel sources shared one playlist.tmp and
         // corrupted each other's downloads (re-parse/re-persist cycles).
         File tmp = new File(appCtx.getFilesDir(),
@@ -941,7 +941,7 @@ public final class Catalog {
             }
             long tmpCrc = crcOf(tmp);
             String fp = tmp.length() + ":" + tmpCrc;
-            if (canRenew && (fp.equals(Store.sourceFingerprint(key))
+            if (canRenew && (fp.equals(StoreHealth.sourceFingerprint(key))
                     || RefreshPolicy.unchanged(dst.length(), crcOf(dst),
                     tmp.length(), tmpCrc))) {
                 // Panel sent byte-identical playlist (no ETag support):
@@ -1159,7 +1159,7 @@ public final class Catalog {
             low = appCtx != null && UiAdaptive.isLowEnd(appCtx);
         } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         return TrustPolicy.residentBudget(low, ramMb,
-                Store.settingInt("residentrollback", 0) == 1);
+                StoreSettings.settingInt("residentrollback", 0) == 1);
     }
 
     /** Representative ranking score: measured health, minus a heavy penalty for marker
@@ -1179,7 +1179,7 @@ public final class Catalog {
     /** Origin source for a tagged record (by sourceName label), or null if unknown/deleted. */
     public static Source sourceByLabel(String label) {
         if (label == null || label.isEmpty()) return null;
-        for (Source s : Store.loadSources()) {
+        for (Source s : StoreSources.loadSources()) {
             if (label.equals(sourceLabel(s))) return s;
         }
         return null;
@@ -1269,10 +1269,10 @@ public final class Catalog {
     /** Source-labels whose adult content stays visible despite the global filter. */
     public java.util.Set<String> adultAllowedLabels() {
         java.util.Set<String> out = new HashSet<>();
-        if (Store.isKidsProfile()) return out; // kids: no exemptions, ever
-        if (Store.settingInt("hideadult", 0) != 1) return out; // filter off: nothing to exempt
+        if (StorePins.isKidsProfile()) return out; // kids: no exemptions, ever
+        if (StoreSettings.settingInt("hideadult", 0) != 1) return out; // filter off: nothing to exempt
         try {
-            for (Source s : Store.loadSources()) {
+            for (Source s : StoreSources.loadSources()) {
                 if (s.allowAdult) out.add(sourceLabel(s));
             }
         } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
@@ -1290,7 +1290,7 @@ public final class Catalog {
      *  tens of thousands of items must hoist this (per-item readProfiles()
      *  made Movies/Series open take >25s, 2026-12-15). */
     public static boolean adultFilterEnabled() {
-        return Store.settingInt("hideadult", 0) == 1 || Store.isKidsProfile();
+        return StoreSettings.settingInt("hideadult", 0) == 1 || StorePins.isKidsProfile();
     }
 
     public boolean isAdultBlocked(Channel c, java.util.Set<String> allowedLabels) {
@@ -1306,7 +1306,7 @@ public final class Catalog {
     /** Drop adult-blocked channels (returns the input unchanged when the filter is off). */
     public List<Channel> filterAdultBlocked(List<Channel> list) {
         if (list == null || list.isEmpty()
-                || (Store.settingInt("hideadult", 0) != 1 && !Store.isKidsProfile())) return list;
+                || (StoreSettings.settingInt("hideadult", 0) != 1 && !StorePins.isKidsProfile())) return list;
         java.util.Set<String> allowed = adultAllowedLabels();
         List<Channel> kept = new ArrayList<>(list.size());
         for (Channel c : list) {
@@ -1321,7 +1321,7 @@ public final class Catalog {
         if (list == null || list.isEmpty()) return list;
         Map<String, Source> byLabel = new HashMap<>();
         try {
-            for (Source s : Store.loadSources()) byLabel.put(sourceLabel(s), s);
+            for (Source s : StoreSources.loadSources()) byLabel.put(sourceLabel(s), s);
         } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         if (byLabel.isEmpty()) return list;
         List<Channel> kept = new ArrayList<>(list.size());
@@ -1348,7 +1348,7 @@ public final class Catalog {
                 if (d == null || d.count() == 0) return;
                 List<Channel> reps = d.loadRepresentatives(residentCap());
                 if (!reps.isEmpty()) {
-                    healthSnapshot = Store.healthAll();
+                    healthSnapshot = StoreHealth.healthAll();
                     Guard.log(Level.INFO, "catalog", "republished from db: " + reps.size() + " representatives");
                     publishChannels(reps, "");
                 }
@@ -1408,10 +1408,10 @@ public final class Catalog {
     public int[] sourceHealthCounts() {
         int[] out = new int[4];
         try {
-            Map<String, long[]> health = Store.healthAll();
-            for (Source src : Store.loadSources()) {
+            Map<String, long[]> health = StoreHealth.healthAll();
+            for (Source src : StoreSources.loadSources()) {
                 if (!src.enabled) continue;
-                Store.SourceStatus ss = Store.sourceStatus(sourceKey(src));
+                StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(sourceKey(src));
                 int st = ss == null ? 0 : ss.state;
                 boolean dead = st == 2 || st == 3;
                 long ok = 0, fail = 0, stalls = 0, ttffSum = 0, ttffN = 0;
@@ -1452,9 +1452,9 @@ public final class Catalog {
     public int[] sourceStateCounts() {
         int[] out = new int[5];
         try {
-            for (Source s : Store.loadSources()) {
+            for (Source s : StoreSources.loadSources()) {
                 if (!s.enabled) continue;
-                Store.SourceStatus ss = Store.sourceStatus(sourceKey(s));
+                StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(sourceKey(s));
                 int st = ss == null ? 0 : ss.state;
                 if (st == 1) out[0]++;
                 else if (st == TrustPolicy.SRC_DEGRADED) out[1]++;
@@ -1470,9 +1470,9 @@ public final class Catalog {
     public Map<String, Boolean> disconnectedLabels() {
         Map<String, Boolean> out = new HashMap<>();
         try {
-            for (Source s : Store.loadSources()) {
+            for (Source s : StoreSources.loadSources()) {
                 if (!s.enabled) continue;
-                Store.SourceStatus ss = Store.sourceStatus(sourceKey(s));
+                StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(sourceKey(s));
                 if (ss != null && TrustPolicy.sourceHidesChannels(ss.state)) {
                     out.put(sourceLabel(s), Boolean.TRUE);
                 }
@@ -1484,7 +1484,7 @@ public final class Catalog {
     /** Drop records from disconnected/expired sources when unavailable items are hidden
      *  (the default). When shown, adapters label them via disconnectedLabels(). */
     public List<Channel> filterDisconnectedBlocked(List<Channel> list) {
-        if (list == null || list.isEmpty() || !Store.hideUnavailable()) return list;
+        if (list == null || list.isEmpty() || !StoreSettings.hideUnavailable()) return list;
         Map<String, Boolean> bad = disconnectedLabels();
         if (bad.isEmpty()) return list;
         List<Channel> kept = new ArrayList<>(list.size());
@@ -1505,10 +1505,10 @@ public final class Catalog {
     private java.util.Set<String> enabledSourceLabels() {
         java.util.Set<String> out = new HashSet<>();
         try {
-            for (Source src : Store.loadSources())
+            for (Source src : StoreSources.loadSources())
                 if (src.enabled) out.add(sourceLabel(src));
         } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
-        if (Store.freeCatalogOn()) {
+        if (StoreSettings.freeCatalogOn()) {
             out.add(FreeCatalog.TV_LABEL);
             out.add(FreeCatalog.NATURE_LABEL);
             out.add(FreeCatalog.OUTDOOR_LABEL);
@@ -1530,21 +1530,21 @@ public final class Catalog {
         // repeated source-list parsing were measurable cold-open cost.
         Map<String, Source> byLabel = new HashMap<>();
         try {
-            for (Source src : Store.loadSources())
+            for (Source src : StoreSources.loadSources())
                 if (src.enabled) byLabel.put(sourceLabel(src), src);
         } catch (Throwable ignored) { Guard.ignored("catalog", ignored); }
         // AUDIT P0-2: orphan gate (deleted/disabled/renamed sources).
         // Derived from byLabel (already enabled-only) to avoid a second
         // decrypt of the sources blob on the publish path.
         java.util.Set<String> enabledLabels = new HashSet<>(byLabel.keySet());
-        if (Store.freeCatalogOn()) {
+        if (StoreSettings.freeCatalogOn()) {
             enabledLabels.add(FreeCatalog.TV_LABEL);
             enabledLabels.add(FreeCatalog.NATURE_LABEL);
             enabledLabels.add(FreeCatalog.OUTDOOR_LABEL);
             enabledLabels.add(FreeCatalog.RADIO_LABEL);
         }
         boolean sourcesUnreadable = Store.sourcesUnreadable();
-        Map<String, Boolean> disconnected = Store.hideUnavailable()
+        Map<String, Boolean> disconnected = StoreSettings.hideUnavailable()
                 ? disconnectedLabels() : Collections.emptyMap();
         if (!disconnected.isEmpty()) {
             int liveKept = 0, liveHidden = 0;
@@ -1558,7 +1558,7 @@ public final class Catalog {
             // disconnected channels stay visible until sources recover.
             if (liveKept < 20 && liveHidden > 0) disconnected = Collections.emptyMap();
         }
-        boolean adultGate = Store.settingInt("hideadult", 0) == 1 || Store.isKidsProfile();
+        boolean adultGate = StoreSettings.settingInt("hideadult", 0) == 1 || StorePins.isKidsProfile();
         java.util.Set<String> adultAllowed = adultGate
                 ? adultAllowedLabels() : Collections.emptySet();
         ArrayList<Channel> kept = new ArrayList<>(list.size());
@@ -1617,7 +1617,7 @@ public final class Catalog {
     /** 0 = no EPG source, 1 = Xtream per-channel, 2 = bulk XMLTV. Cached; invalidated on refresh. */
     public synchronized int epgMode() {
         if (epgModeCache >= 0) return epgModeCache;
-        Source s = Store.loadSource();
+        Source s = StoreSources.loadSource();
         // An M3U link that is really an Xtream get.php URL also counts as Xtream for EPG.
         epgModeCache = s == null ? 0
                 : (s.type == Source.XTREAM || s.derivedXtream() != null) ? 1
@@ -1697,7 +1697,7 @@ public final class Catalog {
             if (at != null && System.currentTimeMillis() - at < 30L * 60 * 1000) { postDone(done); return; }
             if (!epgInFlight.add(c.epgId)) { postDone(done); return; }
         }
-        Source s = Store.loadSource();
+        Source s = StoreSources.loadSource();
         if (s != null && s.type == Source.M3U) {
             Source d = s.derivedXtream();
             if (d != null) s = d;
@@ -1732,7 +1732,7 @@ public final class Catalog {
 
     /** Per-channel EPG came back empty (common when tvg-id is a slug, not the stream id): try bulk XMLTV once. */
     private void fallbackBulk() {
-        Source s = Store.loadSource();
+        Source s = StoreSources.loadSource();
         boolean explicit = s != null && s.epgUrl != null && !s.epgUrl.trim().isEmpty();
         if (explicit && !epgBulkLoaded && appCtx != null) {
             Guard.log(Level.INFO, "catalog", "epg falling back to bulk XMLTV");
@@ -1779,7 +1779,7 @@ public final class Catalog {
      *  or a validated download); false leaves loaded unset for a backed-
      *  off retry, with any stale guide still published meanwhile. */
     private boolean loadBulkEpg(Context app) throws Exception {
-        Source s = Store.loadSource();
+        Source s = StoreSources.loadSource();
         if (s == null) return false;
         if (s.type == Source.M3U) {
             Source d = s.derivedXtream();

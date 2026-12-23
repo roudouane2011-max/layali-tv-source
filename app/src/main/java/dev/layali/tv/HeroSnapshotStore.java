@@ -45,7 +45,7 @@ public final class HeroSnapshotStore {
             }
             HeroSnapshotPolicy.Snapshot s =
                     HeroSnapshotPolicy.decode(new String(buf, StandardCharsets.UTF_8));
-            if (!HeroSnapshotPolicy.contextValid(s, langOf(c), Store.currentProfileId()))
+            if (!HeroSnapshotPolicy.contextValid(s, langOf(c), StoreProfiles.currentProfileId()))
                 return null;
             return s;
         } catch (Throwable t) {
@@ -60,7 +60,7 @@ public final class HeroSnapshotStore {
             boolean ar = UiAdaptive.isRtl(c);
             HeroSnapshotPolicy.Snapshot s = new HeroSnapshotPolicy.Snapshot();
             s.lang = langOf(c);
-            s.profileId = Store.currentProfileId();
+            s.profileId = StoreProfiles.currentProfileId();
             s.savedAt = System.currentTimeMillis();
             for (Channel ch : proven) {
                 if (s.items.size() >= HeroSnapshotPolicy.MAX_ITEMS) break;

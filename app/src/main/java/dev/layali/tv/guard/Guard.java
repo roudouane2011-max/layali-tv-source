@@ -1,5 +1,7 @@
 package dev.layali.tv.guard;
 
+import dev.layali.tv.StoreSettings;
+
 import android.app.ActivityManager;
 import android.app.Application;
 import android.content.Context;
@@ -172,7 +174,7 @@ public final class Guard {
     public static boolean auditsEnabled() {
         if (BuildConfig.DEBUG) return true;
         try {
-            return Store.settingInt("uiaudit", 0) == 1;
+            return StoreSettings.settingInt("uiaudit", 0) == 1;
         } catch (Throwable t) {
             return false;
         }

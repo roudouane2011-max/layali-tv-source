@@ -584,7 +584,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
 
     private java.util.List<String> orderedCategories(java.util.List<String> groups,
             java.util.Map<String, Integer> counts) {
-        int mode = Store.settingInt("catorder", 0);
+        int mode = StoreSettings.settingInt("catorder", 0);
         if (mode == 1) return CategoryOrderPolicy.pinFirst(groups);
         if (mode == 2) {
             java.util.ArrayList<String> a = new java.util.ArrayList<>(groups);
@@ -833,7 +833,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     private void applyFilter() {
         final String q = search.getText().toString().trim()
                 .toLowerCase(Locale.ROOT);
-        final boolean hideBad = Store.hideUnavailable();
+        final boolean hideBad = StoreSettings.hideUnavailable();
         final boolean fav = favOnly;
         final String group = curGroup;
         final List<Channel> all = Catalog.get().all();
@@ -848,7 +848,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 if (c.kind() != Channel.KIND_LIVE) continue;
                 if (Catalog.get().isAdultBlocked(c, adultAllowed)) continue;
                 if (hideBad && Catalog.get().healthStateFor(c.url) >= 2) continue;
-                if (fav && !Store.isFav(c)) continue;
+                if (fav && !StoreFavourites.isFav(c)) continue;
                 if (group != null && !group.equals(c.group)) continue;
                 if (!q.isEmpty() && !c.lname.contains(q)) continue;
                 out.add(c);
@@ -856,7 +856,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             // Recent + favourites first (owner), stable for the rest.
             java.util.Map<String, Integer> recentRank = new HashMap<>();
             try {
-                java.util.List<Store.HistoryEntry> hist = Store.historyList();
+                java.util.List<StoreHistory.HistoryEntry> hist = StoreHistory.historyList();
                 for (int i = 0; i < hist.size(); i++)
                     recentRank.put(hist.get(i).key, i);
             } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
@@ -864,7 +864,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 int ra = recentRank.containsKey(a.key()) ? recentRank.get(a.key()) : Integer.MAX_VALUE;
                 int rb = recentRank.containsKey(b.key()) ? recentRank.get(b.key()) : Integer.MAX_VALUE;
                 if (ra != rb) return Integer.compare(ra, rb);
-                boolean fa = Store.isFav(a), fb = Store.isFav(b);
+                boolean fa = StoreFavourites.isFav(a), fb = StoreFavourites.isFav(b);
                 if (fa != fb) return fa ? -1 : 1;
                 return 0;
             });
@@ -1218,7 +1218,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                     "(?i)\\b(4K|UHD|FHD|HD|SD|HEVC|1080P|720P|ENGLISH|ARABIC|FRANCAIS)\\b", "")
                     .replaceAll("\\([^)]*\\)", "")
                     .replaceAll("\\s+", " ").trim();
-            holder.name.setText((Store.isFav(c) ? "\u2605 " : "")
+            holder.name.setText((StoreFavourites.isFav(c) ? "\u2605 " : "")
                     + (disp.isEmpty() ? c.name : disp));
             int hs = Catalog.get().healthStateFor(c.url);
             String qb = Theme.qualityBadge(c.name);
@@ -1294,7 +1294,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 }
             });
             holder.itemView.setOnLongClickListener(v -> {
-                boolean now = Store.toggleFav(c);
+                boolean now = StoreFavourites.toggleFav(c);
                 Toast.makeText(LiveActivity.this,
                         now ? R.string.fav_on : R.string.fav_off, Toast.LENGTH_SHORT).show();
                 int p = holder.getBindingAdapterPosition();

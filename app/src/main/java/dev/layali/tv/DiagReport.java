@@ -62,7 +62,7 @@ public final class DiagReport {
             c.put("app.matchChips", chips);
             if (top != null && chips == 0) c.put("app.matchNoChannel", 1);
             long ok = 0, fail = 0, stalls = 0;
-            for (long[] h : Store.healthAll().values()) {
+            for (long[] h : StoreHealth.healthAll().values()) {
                 if (h == null || h.length < 3) continue;
                 ok += h[0]; fail += h[1]; stalls += h[2];
             }
@@ -158,7 +158,7 @@ public final class DiagReport {
         } catch (Throwable ignored) { sb.append("storage unknown\n"); }
         // Sources + catalogue + measured stream health (aggregates only)
         try {
-            List<Source> sources = Store.loadSources();
+            List<Source> sources = StoreSources.loadSources();
             int enabled = 0, m3u = 0, xt = 0, st = 0, sr = 0, free = 0;
             long live = 0, movies = 0, series = 0;
             for (Source s : sources) {
@@ -224,7 +224,7 @@ public final class DiagReport {
                     .append(" | max ").append(ImageLoader.cacheMaxBytes())
                     .append('\n');
             long ok = 0, fail = 0, stalls = 0, ttffSum = 0, ttffN = 0;
-            for (long[] h : Store.healthAll().values()) {
+            for (long[] h : StoreHealth.healthAll().values()) {
                 if (h == null || h.length < 4) continue;
                 ok += h[0]; fail += h[1]; stalls += h[2];
                 if (h[3] > 0) { ttffSum += h[3]; ttffN++; }
@@ -249,9 +249,9 @@ public final class DiagReport {
         } catch (Throwable ignored) { sb.append("subtitles unknown\n"); }
         // App state counts (no names / titles)
         try {
-            sb.append("profiles ").append(Store.profiles().size())
-                    .append(" | history ").append(Store.historyList().size())
-                    .append(" | telemetry ").append(Store.settingInt("telemetry", 1))
+            sb.append("profiles ").append(StoreProfiles.profiles().size())
+                    .append(" | history ").append(StoreHistory.historyList().size())
+                    .append(" | telemetry ").append(StoreSettings.settingInt("telemetry", 1))
                     .append(" | telemetryLastAgeMin ")
                     .append(ageMin(Telemetry.lastSentMs())).append('\n');
         } catch (Throwable ignored) { sb.append("appState unknown\n"); }
@@ -264,7 +264,7 @@ public final class DiagReport {
         sb.append("settings");
         for (String k : keys)
             sb.append(' ').append(k).append('=')
-                    .append(Store.settingInt(k, -1));
+                    .append(StoreSettings.settingInt(k, -1));
         sb.append('\n');
     }
 

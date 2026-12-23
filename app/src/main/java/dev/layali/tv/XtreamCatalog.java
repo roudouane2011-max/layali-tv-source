@@ -146,10 +146,10 @@ public final class XtreamCatalog {
      * movies/series catalogue down with it (measured HTTP 401/404 storm).
      */
     public static Source resolveSource() {
-        List<Source> all = Store.loadSources();
+        List<Source> all = StoreSources.loadSources();
         if (all.isEmpty()) return null;
         List<Source> ordered = new ArrayList<>();
-        Source active = Store.loadSource();
+        Source active = StoreSources.loadSource();
         if (active != null) ordered.add(active);
         ordered.addAll(all);
         Source fallback = null;
@@ -159,7 +159,7 @@ public final class XtreamCatalog {
             if (eff == null) continue;
             if (!seen.add(Catalog.sourceKey(raw))) continue;
             if (fallback == null) fallback = eff;
-            Store.SourceStatus ss = Store.sourceStatus(Catalog.sourceKey(raw));
+            StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(raw));
             if (ss == null || ss.state == 0 || ss.state == 1) return eff;
         }
         return fallback;

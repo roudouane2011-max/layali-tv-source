@@ -43,9 +43,9 @@ public final class OpenSubsClient {
     private OpenSubsClient() {}
 
     public static boolean configured() {
-        String k = Store.accountPref("os_api_key");
-        String u = Store.accountPref("os_user");
-        String p = Store.accountPref("os_pass");
+        String k = StoreSession.accountPref("os_api_key");
+        String u = StoreSession.accountPref("os_user");
+        String p = StoreSession.accountPref("os_pass");
         return k != null && !k.trim().isEmpty()
                 && u != null && !u.trim().isEmpty()
                 && p != null && !p.isEmpty();
@@ -148,7 +148,7 @@ public final class OpenSubsClient {
     }
 
     private static Resp http(String method, String url, String token, String jsonBody) throws Exception {
-        return http(method, url, token, jsonBody, Store.accountPref("os_api_key"));
+        return http(method, url, token, jsonBody, StoreSession.accountPref("os_api_key"));
     }
 
     private static Resp http(String method, String url, String token, String jsonBody, String apiKey) throws Exception {
@@ -253,20 +253,20 @@ public final class OpenSubsClient {
     }
 
     private static String login() throws Exception {
-        String cached = Store.accountPref("os_token");
+        String cached = StoreSession.accountPref("os_token");
         if (cached != null && !cached.isEmpty()) return cached;
-        String tok = loginWith(Store.accountPref("os_api_key"),
-                Store.accountPref("os_user"), Store.accountPref("os_pass"));
-        Store.putAccountPref("os_token", tok);
+        String tok = loginWith(StoreSession.accountPref("os_api_key"),
+                StoreSession.accountPref("os_user"), StoreSession.accountPref("os_pass"));
+        StoreSession.putAccountPref("os_token", tok);
         return tok;
     }
 
     /** Live connection proof for Settings: fresh login; null on success, safe error text (HTTP code only) otherwise. */
     public static String testConnection() {
         if (!configured()) return "not configured";
-        Store.putAccountPref("os_token", "");
-        return testConnection(Store.accountPref("os_api_key"),
-                Store.accountPref("os_user"), Store.accountPref("os_pass"));
+        StoreSession.putAccountPref("os_token", "");
+        return testConnection(StoreSession.accountPref("os_api_key"),
+                StoreSession.accountPref("os_user"), StoreSession.accountPref("os_pass"));
     }
 
     /**
@@ -282,7 +282,7 @@ public final class OpenSubsClient {
         }
         try {
             String tok = loginWith(apiKey.trim(), user.trim(), pass);
-            Store.putAccountPref("os_token", tok);
+            StoreSession.putAccountPref("os_token", tok);
             return null;
         } catch (Exception e) {
             String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
@@ -329,7 +329,7 @@ public final class OpenSubsClient {
                     Guard.count("subs.fail"); Guard.log(Level.WARN, "subs", "fetch " + lang + " failed: " + m);
                     if (m.contains("401") && !triedRelogin) {
                         triedRelogin = true;
-                        Store.putAccountPref("os_token", "");
+                        StoreSession.putAccountPref("os_token", "");
                         try {
                             token = login();
                             SubtitleFetcher.Sub sub = downloadOne(dir, keyBase, p, lang, token, deadline);

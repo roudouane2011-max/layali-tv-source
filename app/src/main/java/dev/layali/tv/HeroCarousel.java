@@ -319,7 +319,7 @@ public final class HeroCarousel extends FrameLayout {
             // Honest placeholder: "add a source" only at truly zero sources;
             // with sources saved but content still loading, say loading.
             int sourceCount = 0;
-            try { sourceCount = Store.loadSources().size(); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
+            try { sourceCount = StoreSources.loadSources().size(); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
             // Honest purple fallback: small status line, no giant fake
             // title, no buttons, no scene until a backdrop is proven.
             hero.bind(getContext().getString(R.string.hero_featured_tonight), "",
@@ -379,7 +379,7 @@ public final class HeroCarousel extends FrameLayout {
     static boolean isWatched(Channel c) {
         try {
             String title = TmdbPolicy.cleanTitle(c.name).toLowerCase(java.util.Locale.ROOT);
-            for (Store.HistoryEntry e : Store.historyList()) {
+            for (StoreHistory.HistoryEntry e : StoreHistory.historyList()) {
                 if (e.url != null && !e.url.isEmpty() && e.url.equals(c.url)) return true;
                 if (TmdbPolicy.cleanTitle(e.name).toLowerCase(java.util.Locale.ROOT).equals(title))
                     return true;
@@ -685,10 +685,10 @@ public final class HeroCarousel extends FrameLayout {
         hero.bindRich(getContext().getString(R.string.hero_featured_tonight),
                 heading, metaLine.toString(),
                 meta.found ? HeroPolicy.truncateWords(meta.overview, 110) : "",
-                backdrop, poster, realBackdrop || focusPosterScene, Store.isFav(c),
+                backdrop, poster, realBackdrop || focusPosterScene, StoreFavourites.isFav(c),
                 v -> { if (actions != null) actions.onPlay(c); },
                 v -> {
-                    boolean added = Store.toggleFav(c);
+                    boolean added = StoreFavourites.toggleFav(c);
                     android.widget.Toast.makeText(getContext(),
                             added ? R.string.fav_added : R.string.fav_removed,
                             android.widget.Toast.LENGTH_SHORT).show();

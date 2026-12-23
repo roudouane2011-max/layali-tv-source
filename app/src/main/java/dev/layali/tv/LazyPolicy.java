@@ -23,7 +23,7 @@ public final class LazyPolicy {
     /** Hard cap on rows persisted per single source. */
     public static final int MAX_PER_SOURCE = 86_000;
 
-    /** Source states (Store.SourceStatus): 0 unknown, 1 connected,
+    /** Source states (StoreHealth.SourceStatus): 0 unknown, 1 connected,
      *  2 disconnected, 3 expired. */
     public static boolean isKnownDead(int state) {
         return state == 2 || state == 3;

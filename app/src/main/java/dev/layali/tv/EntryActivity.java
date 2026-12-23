@@ -155,12 +155,12 @@ public class EntryActivity extends LayaliActivity {
 
     private void route() {
         if (isFinishing()) return;
-        if (Store.loadSource() == null) {
+        if (StoreSources.loadSource() == null) {
             // Fresh signed-in device (TV after pairing): pull the account's
             // sources BEFORE showing setup choices, instead of dead-ending
             // on the welcome box.
             if (!entrySyncTried && SbSync.signedIn()
-                    && Store.sourcesWipedAt() <= 0) {
+                    && StoreSources.sourcesWipedAt() <= 0) {
                 entrySyncTried = true;
                 welcomeBox.setVisibility(View.GONE);
                 if (splashView != null) splashView.restart();
@@ -184,10 +184,10 @@ public class EntryActivity extends LayaliActivity {
         }
         // Old sync merges could leave a second, uuid-less copy of the same profile;
         // clean it before deciding whether the picker is needed.
-        Store.healProfiles();
+        StoreProfiles.healProfiles();
         routed = true;
         if (splashView != null) splashView.stop();
-        if (Store.profiles().size() > 1) {
+        if (StoreProfiles.profiles().size() > 1) {
             Intent i = new Intent(this, ProfilesActivity.class);
             i.putExtra("entry", true);
             startActivity(i);

@@ -1294,7 +1294,7 @@ public final class AppNav {
         // Owner decision: circle letter = first letter of the current
         // PROFILE (not the account email, not a fixed R).
         String profileName = "";
-        try { profileName = Store.currentProfileName(); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
+        try { profileName = StoreProfiles.currentProfileName(); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         if (profileName != null && !profileName.trim().isEmpty()) {
             String pn = profileName.trim();
             avatar.setText(pn.substring(0, pn.offsetByCodePoints(0, 1))
@@ -1318,7 +1318,7 @@ public final class AppNav {
         java.util.List<Integer> states = new ArrayList<>();
         try {
             for (Source s : Catalog.enabledSources()) {
-                Store.SourceStatus ss = Store.sourceStatus(Catalog.sourceKey(s));
+                StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
                 states.add(ss == null ? -1 : ss.state);
             }
         } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }

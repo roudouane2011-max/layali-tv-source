@@ -180,7 +180,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
         liveMode = AppNav.TAB_LIVE.equals(getIntent().getStringExtra("tab"))
-                || Store.settingInt("simplemode", 0) == 1; // simple/cafe mode: big live grid only
+                || StoreSettings.settingInt("simplemode", 0) == 1; // simple/cafe mode: big live grid only
         setContentView(build());
         // Reminder notification tap: play the matched channel once the
         // catalogue resolves it (same honest queue as snapshot Watch).
@@ -201,7 +201,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             }, 1500);
             // News row: cache paints first, fetch deferred past first
             // frame (owner 2026-12-20). Setting off = row never builds.
-            if (Store.settingInt("newsrow", 0) == 0) {
+            if (StoreSettings.settingInt("newsrow", 0) == 0) {
                 buildNewsRow(NewsClient.cached(this));
                 postDelayed(() -> {
                     if (isFinishing()) return;
@@ -220,7 +220,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             focusedOnce = true;
             postInitialFocus();
         }
-        if (Store.loadSource() == null) startActivity(new Intent(this, SourceActivity.class));
+        if (StoreSources.loadSource() == null) startActivity(new Intent(this, SourceActivity.class));
         else {
             Catalog.get().ensureLoaded(this);
             catalogDataSig = computeCatalogSig();
@@ -375,7 +375,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             netCallback = new ConnectivityManager.NetworkCallback() {
                 @Override public void onAvailable(Network network) {
                     HomeActivity.this.runOnUiThread(() -> {
-                        if (Store.syncDirty()) {
+                        if (StoreSync.syncDirty()) {
                             lastAutoSyncAttemptMs = 0;
                             maybeAutoSync();
                         }
@@ -923,7 +923,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         blp2.topMargin = dp(16);
         sb.addView(stateBtn, blp2);
         stateBtn.setOnClickListener(v -> {
-            if (Store.loadSources().isEmpty()) {
+            if (StoreSources.loadSources().isEmpty()) {
                 startActivity(new Intent(HomeActivity.this, SourceActivity.class));
             } else {
                 Catalog.get().refresh(HomeActivity.this, "");
@@ -1076,7 +1076,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private static int countSources() {
-        try { return Store.loadSources().size(); } catch (Exception e) { return -1; }
+        try { return StoreSources.loadSources().size(); } catch (Exception e) { return -1; }
     }
 
     private void postInitialFocus() {
@@ -1941,7 +1941,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (stateBtn != null) {
             stateBtn.setVisibility(loading ? View.GONE : View.VISIBLE);
             if (!loading) {
-                stateBtn.setText(Store.loadSources().isEmpty()
+                stateBtn.setText(StoreSources.loadSources().isEmpty()
                         ? getString(R.string.set_sources) : getString(R.string.player_retry));
                 if (UiAdaptive.capabilities(this).tv) {
                     final int gen = focusGen;
@@ -1962,7 +1962,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     private java.util.List<String> orderedCategories(java.util.List<String> groups,
             java.util.Map<String, Integer> counts) {
-        int mode = Store.settingInt("catorder", 0);
+        int mode = StoreSettings.settingInt("catorder", 0);
         if (mode == 1) return CategoryOrderPolicy.pinFirst(groups);
         if (mode == 2) {
             java.util.ArrayList<String> a = new java.util.ArrayList<>(groups);
@@ -1990,7 +1990,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         sb.append(favOnly ? 1 : 0).append('|')
                 .append(curGroup == null ? "" : curGroup).append('|')
                 .append(Locale.getDefault().getLanguage()).append('|')
-                .append(Store.settingInt("catorder", 0));
+                .append(StoreSettings.settingInt("catorder", 0));
         for (String g : categories) sb.append('\u0001').append(g);
         String sig = sb.toString();
         if (sig.equals(lastChipSig)) return;
@@ -2127,7 +2127,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     private void applyFilter() {
         final String q = search.getText().toString().trim()
                 .toLowerCase(Locale.ROOT);
-        final boolean hideBad = Store.hideUnavailable();
+        final boolean hideBad = StoreSettings.hideUnavailable();
         final boolean fav = favOnly;
         final String group = curGroup;
         final boolean live = liveMode;
@@ -2141,7 +2141,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             for (Channel c : all) {
                 if (live && c.kind() != Channel.KIND_LIVE) continue;
                 if (hideBad && Catalog.get().healthStateFor(c.url) >= 2) continue;
-                if (fav && !Store.isFav(c)) continue;
+                if (fav && !StoreFavourites.isFav(c)) continue;
                 if (group != null && !groupMatches(c.group, group)) continue;
                 if (!q.isEmpty() && !c.lname.contains(q)) continue;
                 out.add(c);
@@ -2544,9 +2544,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (all == lastDiscoveryAll) return;
         lastDiscoveryAll = all;
         final java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
-        final boolean hideBad = Store.hideUnavailable();
-        final boolean radioHome = SettingsPolicy.radioHomeOn(Store.settingInt("radiohome", 0));
-        final List<Store.HistoryEntry> history = new ArrayList<>(Store.historyList());
+        final boolean hideBad = StoreSettings.hideUnavailable();
+        final boolean radioHome = SettingsPolicy.radioHomeOn(StoreSettings.settingInt("radiohome", 0));
+        final List<StoreHistory.HistoryEntry> history = new ArrayList<>(StoreHistory.historyList());
         new Thread(() -> {
             final List<Channel> movies = new ArrayList<>();
             final List<Channel> series = new ArrayList<>();
@@ -2574,7 +2574,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     if (deepSeries.size() < 80) deepSeries.add(c);
                 }
                 else if (kind == Channel.KIND_LIVE && live.size() < 24) live.add(c);
-                if (favs.size() < 24 && Store.isFav(c)) favs.add(c);
+                if (favs.size() < 24 && StoreFavourites.isFav(c)) favs.add(c);
             }
             // Local discovery: same-group titles as the most recent history entry.
             final List<Channel> because = new ArrayList<>();
@@ -2582,7 +2582,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             {
                 String bGroup = null;
                 String bTitle = "";
-                for (Store.HistoryEntry e : history) {
+                for (StoreHistory.HistoryEntry e : history) {
                     if (e.group == null || e.group.isEmpty()) continue;
                     if (Catalog.get().isAdultBlocked(new Channel(e.name, e.url, e.group, e.logo), adultAllowed)) continue;
                     bGroup = e.group;
@@ -3015,7 +3015,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     /** Important-news row (owner 2026-12-20). Empty = hidden quietly. */
     private void buildNewsRow(List<NewsPolicy.Item> items) {
         if (newsBox == null || newsRow == null || liveMode) return;
-        if (Store.settingInt("newsrow", 0) != 0) {
+        if (StoreSettings.settingInt("newsrow", 0) != 0) {
             newsBox.setVisibility(View.GONE);
             return;
         }
@@ -3134,9 +3134,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 ? focusedRowCardIdx(getCurrentFocus()) : -1;
         cwRow.removeAllViews();
         final java.util.ArrayList<Channel> items = new java.util.ArrayList<>();
-        final java.util.ArrayList<Store.HistoryEntry> entries = new java.util.ArrayList<>();
+        final java.util.ArrayList<StoreHistory.HistoryEntry> entries = new java.util.ArrayList<>();
         java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
-        for (Store.HistoryEntry e : Store.historyList()) {
+        for (StoreHistory.HistoryEntry e : StoreHistory.historyList()) {
             if (e.url == null || e.url.isEmpty()) continue;
             Channel probe = new Channel(e.name, e.url, e.group, e.logo);
             // Live channels / short clips never fake a remaining time.
@@ -3170,7 +3170,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         final int cwPad = 7; // side padding: focus-scale headroom + half the gap
         for (int i = 0; i < entries.size(); i++) {
             final int idx = i;
-            final Store.HistoryEntry e = entries.get(i);
+            final StoreHistory.HistoryEntry e = entries.get(i);
             LinearLayout item = new LinearLayout(this);
             item.setTag(items.get(idx).key()); // stable focus-memory identity
             item.setOrientation(LinearLayout.VERTICAL);
@@ -3263,7 +3263,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             });
             item.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override public boolean onLongClick(View v) {
-                    Store.removeHistory(e.key);
+                    StoreHistory.removeHistory(e.key);
                     refreshContinue();
                     return true;
                 }
@@ -3570,7 +3570,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         @Override public void onBindViewHolder(final VH holder, int pos) {
             if (pos == 0) return; // header views are live-updated via their own fields
             final Channel c = shown.get(pos - 1);
-            holder.name.setText((Store.isFav(c) ? "\u2605 " : "")
+            holder.name.setText((StoreFavourites.isFav(c) ? "\u2605 " : "")
                     + TmdbPolicy.cleanTitle(c.name));
             int hs = Catalog.get().healthStateFor(c.url);
             String qb = qualityBadge(c.name);
@@ -3596,7 +3596,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             });
             holder.itemView.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override public boolean onLongClick(View v) {
-                    boolean now = Store.toggleFav(c);
+                    boolean now = StoreFavourites.toggleFav(c);
                     int p = holder.getBindingAdapterPosition();
                     if (now) {
                         Toast.makeText(HomeActivity.this, R.string.fav_on,
@@ -3605,7 +3605,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                         final FavUndo undo = new FavUndo(c.key(), p,
                                 System.currentTimeMillis());
                         favUndoBar.show(() -> {
-                            Store.toggleFav(c);
+                            StoreFavourites.toggleFav(c);
                             int at = undo.restoreIndex(shown.size());
                             if (at >= 0) {
                                 notifyItemChanged(at);
@@ -3637,8 +3637,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     /** Cheap signature of continue-watching history: entries count + url+position pairs. */
     private String computeContinueWatchSig() {
         StringBuilder sb = new StringBuilder();
-        sb.append(Store.historyList().size()).append('|');
-        for (Store.HistoryEntry e : Store.historyList()) {
+        sb.append(StoreHistory.historyList().size()).append('|');
+        for (StoreHistory.HistoryEntry e : StoreHistory.historyList()) {
             sb.append(e.url).append(':').append(e.positionMs).append('|');
         }
         return sb.toString();

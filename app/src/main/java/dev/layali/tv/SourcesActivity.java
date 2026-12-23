@@ -150,7 +150,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         } else {
             sb.append(" \u00B7 ").append(displayHost(s));
         }
-        Store.SourceStatus ss = Store.sourceStatus(Catalog.sourceKey(s));
+        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
         if (ss != null && ss.expMs > 0) {
             sb.append(" \u00B7 ").append(getString(R.string.src_expires,
                     new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(ss.expMs))));
@@ -164,7 +164,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     /** Ring color by persisted status (mirrors statusPill, incl. import-probe busy). */
     private int statusRingColor(Source s) {
         if (!s.enabled) return 0xFF71717A;
-        Store.SourceStatus ss = Store.sourceStatus(Catalog.sourceKey(s));
+        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
         if (ss == null || ss.state == 0) return 0xFF71717A;
         if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) return 0xFFD97706;
         if (ss.state == 1) return 0xFF22C55E;
@@ -180,7 +180,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     }
 
     private void configureStatusPill(TextView t, Source s) {
-        Store.SourceStatus ss = Store.sourceStatus(Catalog.sourceKey(s));
+        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
         int res;
         int bg;
         int fg = Color.WHITE;
@@ -330,12 +330,12 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             @Override public void run() { form.resetNew(); refresh(); if (!UiAdaptive.isTV(SourcesActivity.this)) showPhoneList(); }
         });
         right.addView(form, new LinearLayout.LayoutParams(MATCH, 0, 1f));
-        final TextView freeToggle = Theme.pill(this, "", Store.freeCatalogOn());
+        final TextView freeToggle = Theme.pill(this, "", StoreSettings.freeCatalogOn());
         Runnable paintFree = () -> freeToggle.setText(getString(
-                Store.freeCatalogOn() ? R.string.free_catalog_on : R.string.free_catalog_off));
+                StoreSettings.freeCatalogOn() ? R.string.free_catalog_on : R.string.free_catalog_off));
         paintFree.run();
         freeToggle.setOnClickListener(v -> {
-            boolean on = !Store.freeCatalogOn();
+            boolean on = !StoreSettings.freeCatalogOn();
             Catalog.get().setFreeCatalog(getApplicationContext(), on);
             paintFree.run();
             Toast.makeText(this, on ? R.string.free_catalog_on : R.string.free_catalog_off,
@@ -401,12 +401,12 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
 
     private void refresh() {
         allSources.clear();
-        allSources.addAll(Store.loadSources());
+        allSources.addAll(StoreSources.loadSources());
         visibleSources.clear();
         int connected = 0;
         for (Source s : allSources) {
             if (s.enabled) {
-                Store.SourceStatus ss = Store.sourceStatus(Catalog.sourceKey(s));
+                StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
                 if (ss != null && ss.state == 1) connected++;
             }
             if (!query.isEmpty()
@@ -444,7 +444,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     private void persistOrder() {
         if (!dirtyOrder) return;
         dirtyOrder = false;
-        int activeIdx = Store.activeSourceIndex();
+        int activeIdx = StoreSources.activeSourceIndex();
         Source activeSrc = activeIdx >= 0 && activeIdx < allSources.size() ? allSources.get(activeIdx) : null;
         int newActive = 0;
         if (activeSrc != null) {
@@ -459,7 +459,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                 }
             }
         }
-        Store.saveSources(new ArrayList<>(allSources), newActive);
+        StoreSources.saveSources(new ArrayList<>(allSources), newActive);
         Catalog.get().refresh(getApplicationContext(), "");
     }
 
@@ -621,10 +621,10 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             final Source s = visibleSources.get(position);
             holder.icon.setImageResource(typeIcon(s));
             holder.icon.setColorFilter(holder.itemView.hasFocus() ? Theme.GOLD : Theme.BRAND_SOFT);
-            boolean isActive = allSources.indexOf(s) == Store.activeSourceIndex();
+            boolean isActive = allSources.indexOf(s) == StoreSources.activeSourceIndex();
             holder.nm.setText(CategoryLabels.freeName(SourcesActivity.this, Catalog.safeSourceLabel(s)) + (isActive ? "  \u2713" : ""));
             holder.nm.setTextColor(holder.itemView.hasFocus() ? Theme.GOLD : Theme.TEXT);
-            Store.SourceStatus ss = Store.sourceStatus(Catalog.sourceKey(s));
+            StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
             String status = !s.enabled ? getString(R.string.status_disabled)
                     : ss == null || ss.state == 0 ? getString(R.string.status_unknown)
                     : ss.state == 3 ? getString(R.string.status_expired)
@@ -642,7 +642,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         if (idx < 0 || idx >= allSources.size()) return;
         final Source s = allSources.get(idx);
         boolean connected = isConnected(s);
-        boolean isActive = idx == Store.activeSourceIndex();
+        boolean isActive = idx == StoreSources.activeSourceIndex();
         final String[] items = new String[]{
                 connected ? getString(R.string.sources_use) : getString(R.string.sources_reconnect),
                 getString(R.string.sources_edit),
@@ -682,7 +682,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                         : TrustPolicy.SRC_DEGRADED;
                 // Probe success is not catalogue freshness: lastOk
                 // only advances on a real catalogue load.
-                Store.recordSourceStatus(Catalog.sourceKey(s), state,
+                StoreHealth.recordSourceStatus(Catalog.sourceKey(s), state,
                         0, state != 1 ? now : 0, out.expMs,
                         out.status == PU_IN_USE ? "in_use" : out.detail);
                 Toast.makeText(SourcesActivity.this,
@@ -704,7 +704,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     private void toggleSource(final int idx) {
         if (idx < 0 || idx >= allSources.size()) return;
         final Source cur = allSources.get(idx);
-        if (cur.enabled && idx == Store.activeSourceIndex()) {
+        if (cur.enabled && idx == StoreSources.activeSourceIndex()) {
             new android.app.AlertDialog.Builder(this)
                     .setMessage(R.string.src_toggle_active_confirm)
                     .setPositiveButton(android.R.string.ok, (d, w) -> doToggle(idx))
@@ -718,7 +718,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     private void doToggle(int idx) {
         Source cur = allSources.get(idx);
         cur.enabled = !cur.enabled;
-        Store.saveSources(allSources, Store.activeSourceIndex());
+        StoreSources.saveSources(allSources, StoreSources.activeSourceIndex());
         Catalog.get().refresh(getApplicationContext(), "");
         refresh();
     }
@@ -735,7 +735,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
 
     private void undoDelete() {
         if (undoSnapshot == null) return;
-        Store.saveSources(new ArrayList<>(undoSnapshot),
+        StoreSources.saveSources(new ArrayList<>(undoSnapshot),
                 undoActive >= 0 ? undoActive : 0);
         undoSnapshot = null;
         if (undoBar != null) undoBar.setVisibility(View.GONE);
@@ -755,7 +755,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
 
     private boolean isConnected(Source s) {
         if (!s.enabled) return false;
-        Store.SourceStatus ss = Store.sourceStatus(Catalog.sourceKey(s));
+        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
         return ss != null && ss.state == 1;
     }
 
@@ -858,7 +858,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                         : (out.status == PU_CONNECTED || out.status == PU_IN_USE) ? 1
                         : TrustPolicy.SRC_DEGRADED;
                 String err = out.status == PU_IN_USE ? "in_use" : out.detail;
-                Store.recordSourceStatus(Catalog.sourceKey(s), state,
+                StoreHealth.recordSourceStatus(Catalog.sourceKey(s), state,
                         0, state != 1 ? now : 0, out.expMs, err);
                 if (state == 1) {
                     Toast.makeText(SourcesActivity.this,
@@ -899,8 +899,8 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     }
 
     private void useSource(int idx) {
-        Store.setActiveSource(idx);
-        Source s = Store.loadSource();
+        StoreSources.setActiveSource(idx);
+        Source s = StoreSources.loadSource();
         if (s != null) Catalog.get().refresh(getApplicationContext(), s.playlistUrl());
         Toast.makeText(this, getString(R.string.sources_active), Toast.LENGTH_SHORT).show();
         refresh();
@@ -908,9 +908,9 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
 
     private void deleteSource(int idx) {
         undoSnapshot = new ArrayList<>(allSources);
-        undoActive = Store.activeSourceIndex();
-        boolean wasActive = idx == Store.activeSourceIndex();
-        Store.deleteSource(idx);
+        undoActive = StoreSources.activeSourceIndex();
+        boolean wasActive = idx == StoreSources.activeSourceIndex();
+        StoreSources.deleteSource(idx);
         if (undoBar != null) {
             undoBar.setVisibility(View.VISIBLE);
             postDelayed(new Runnable() {
@@ -921,7 +921,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             }, 6000);
         }
         if (wasActive) {
-            Source s = Store.loadSource();
+            Source s = StoreSources.loadSource();
             if (s != null) Catalog.get().refresh(getApplicationContext(), s.playlistUrl());
         }
         refresh();

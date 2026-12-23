@@ -55,7 +55,7 @@ public class SourceFormView extends android.widget.ScrollView {
     }
 
     public void loadForEdit(int idx) {
-        java.util.List<Source> all = Store.loadSources();
+        java.util.List<Source> all = StoreSources.loadSources();
         if (idx < 0 || idx >= all.size()) { resetNew(); return; }
         Source s = all.get(idx);
         editIndex = idx;
@@ -472,12 +472,12 @@ public class SourceFormView extends android.widget.ScrollView {
             err.setText(mode == Source.XTREAM || mode == Source.STALKER ? R.string.err_fields : R.string.err_url);
             return;
         }
-        boolean ok = editIndex == -2 ? Store.saveSource(s) : Store.saveSourceAt(s, editIndex, true);
+        boolean ok = editIndex == -2 ? StoreSources.saveSource(s) : StoreSources.saveSourceAt(s, editIndex, true);
         if (!ok) {
             err.setText(R.string.err_store);
             return;
         }
-        Source active = Store.loadSource();
+        Source active = StoreSources.loadSource();
         Catalog.get().refresh(getContext().getApplicationContext(), active != null ? active.playlistUrl() : s.playlistUrl());
         if (onSaved != null) onSaved.run();
     }

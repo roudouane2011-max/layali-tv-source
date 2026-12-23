@@ -4,11 +4,11 @@ package dev.layali.tv;
  * Kids-profile PIN attempt policy (pure, JVM-testable, no Android).
  *
  * Why: the PIN is the only thing standing between a child and the
- * adult catalogue, and Store.verifyPin had no attempt counter at all —
+ * adult catalogue, and StorePins.verifyPin had no attempt counter at all —
  * a 4-digit code could be tried until it opened, and the PBKDF2 hash
  * in SharedPreferences is offline-crackable in seconds. This is the
  * on-device half of the fix (the hash half is Keystore-bound in
- * Store.hashPin/verifyPin).
+ * StorePins.hashPin/verifyPin).
  *
  * Rules, pinned by PinPolicyTest:
  *  - the first {@link #MAX_ATTEMPTS} wrong tries are free (typos);

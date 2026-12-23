@@ -165,7 +165,7 @@ public class SbPairActivity extends LayaliActivity {
                         statusText.setText(R.string.pair_linked);
                     });
                     boolean ok = SbSync.syncNowInternal();
-                    int count = Store.loadSources().size();
+                    int count = StoreSources.loadSources().size();
                     ui.post(() -> {
                         if (!alive) return;
                         statusText.setText(getString(

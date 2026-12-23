@@ -53,7 +53,7 @@ public class SettingsTest {
         check("about/reset/update at very end", iAbout>0&&iAbout<iReset&&iReset<iUpd&&set.indexOf("out.add(disp);")<iAbout);
         check("compose proof page + rollback switch", set.contains("composeui")&&set.contains("renderCompose")&&set.contains("SettingsComposeKt"));
         check("compose screen shares cells", read(pkg+"settings/SettingsCompose.kt").contains("DesignTokens")&&read(pkg+"settings/SettingsCompose.kt").contains("SettingsActivity.Cell"));
-        String store=read(pkg+"Store.java"), comp=read(pkg+"settings/SettingsCompose.kt");
+        String store=read(pkg+"StoreSettings.java"), comp=read(pkg+"settings/SettingsCompose.kt");
         check("toggle single prefs apply", store.contains("putInt(\"sync_dirty\", 1).apply()"));
         check("no global compose refresh", !comp.contains("refresh++")&&comp.contains("mutableStateOf(valueText(cell))"));
         check("toggle timing logged", set.contains("toggleMs="));

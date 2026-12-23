@@ -62,7 +62,7 @@ public class DiagActivity extends LayaliActivity {
         root.addView(bar, new LinearLayout.LayoutParams(MATCH, WRAP));
         // Merged diagnostics (owner 2026-12-15): sending toggle + send-now +
         // last-sent live HERE; Settings keeps one Diagnostics entry only.
-        if (!Store.hasSetting("telemetry")) Store.putSetting("telemetry", 1);
+        if (!StoreSettings.hasSetting("telemetry")) StoreSettings.putSetting("telemetry", 1);
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.addView(diagRow(R.drawable.ic_nav_diag,
@@ -192,14 +192,14 @@ public class DiagActivity extends LayaliActivity {
     }
 
     private View telemetryRow() {
-        int cur = Store.settingInt("telemetry", 1);
+        int cur = StoreSettings.settingInt("telemetry", 1);
         return diagRow(R.drawable.ic_set_pulse, getString(R.string.set_telemetry),
                 telemetryLastLine(),
                 getString(cur == 1 ? R.string.val_on : R.string.val_off),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        int next = Store.settingInt("telemetry", 1) == 1 ? 0 : 1;
-                        Store.putSetting("telemetry", next);
+                        int next = StoreSettings.settingInt("telemetry", 1) == 1 ? 0 : 1;
+                        StoreSettings.putSetting("telemetry", next);
                         Guard.log(dev.layali.tv.guard.Level.INFO, "settings", "telemetry=" + next);
                         recreate();
                     }

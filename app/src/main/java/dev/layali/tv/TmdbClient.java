@@ -104,7 +104,7 @@ public final class TmdbClient {
     /** True when a personal TMDB key override is entered in Settings. */
     public static boolean hasOwnKey() {
         try {
-            String k = Store.accountPref("tmdb_token");
+            String k = StoreSession.accountPref("tmdb_token");
             return k != null && !k.trim().isEmpty();
         } catch (Throwable t) { return false; }
     }
@@ -113,7 +113,7 @@ public final class TmdbClient {
     public static boolean configured() { return true; }
 
     private static String key() {
-        try { return Store.accountPref("tmdb_token").trim(); }
+        try { return StoreSession.accountPref("tmdb_token").trim(); }
         catch (Throwable t) { return ""; }
     }
 

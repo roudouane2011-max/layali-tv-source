@@ -119,7 +119,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         String m = getIntent().getStringExtra("mode");
         if (m != null) mode = m;
         if (("movies".equals(mode) || "series".equals(mode))
-                && !LicencePolicy.premiumAllowed(Store.licenceState())) {
+                && !LicencePolicy.premiumAllowed(StoreLicence.licenceState())) {
             licenseDialog = new android.app.AlertDialog.Builder(this)
                     .setTitle(R.string.lic_title)
                     .setMessage(R.string.lic_expired)
@@ -1015,7 +1015,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     static boolean inMode(String mode, Channel c) {
-        if ("fav".equals(mode)) return Store.isFav(c);
+        if ("fav".equals(mode)) return StoreFavourites.isFav(c);
         if ("movies".equals(mode)) return c.kind() == Channel.KIND_MOVIE;
         if ("series".equals(mode)) return c.kind() == Channel.KIND_SERIES;
         if ("live".equals(mode)) return c.kind() == Channel.KIND_LIVE;
@@ -1047,7 +1047,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             if ("movies".equals(mode) && !xs.showMovies) { xtBatch = null; return; }
             if ("series".equals(mode) && !xs.showSeries) { xtBatch = null; return; }
         }
-        boolean hideAdult = Store.settingInt("hideadult", 0) == 1;
+        boolean hideAdult = StoreSettings.settingInt("hideadult", 0) == 1;
         if ("movies".equals(mode)) {
             String prefix = XtreamCatalog.moviePrefix(xs);
             HashMap<String, String> cats = new HashMap<>();
@@ -1088,7 +1088,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         List<Channel> src = (xtreamMode && xtBatch != null) ? xtBatch : Catalog.get().all();
         String stremioPrefix = null;
         try {
-            Source act = Store.loadSource();
+            Source act = StoreSources.loadSource();
             if (act != null && act.type == Source.STREMIO) {
                 stremioPrefix = "movies".equals(mode) ? "stremio://movie/" : "series".equals(mode) ? "stremio://series/" : null;
             }
@@ -1167,12 +1167,12 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         final List<Channel> srcPeek = (xtreamMode && xtBatch != null)
                 ? xtBatch : Catalog.get().all();
         final String key0 = PerfPolicy.filterKey(mode, q0, curGroup,
-                sortMode, Store.hideUnavailable(),
+                sortMode, StoreSettings.hideUnavailable(),
                 Catalog.adultFilterEnabled(),
                 Catalog.get().disconnectedLabels().keySet().hashCode(),
                 Catalog.get().generation(),
                 System.identityHashCode(srcPeek), srcPeek.size(),
-                "fav".equals(mode) ? Store.favouritesStamp() : 0L);
+                "fav".equals(mode) ? StoreFavourites.favouritesStamp() : 0L);
         if (PerfPolicy.sameFilter(lastFilterKey, key0, fullShown)
                 && (!rebuildChips || chipsBuiltForKey)) {
             perfLog(mode + " fullContentSkipped items=" + shown.size()
@@ -1202,7 +1202,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                     }
                 });
             }
-            boolean hideBad = Store.hideUnavailable();
+            boolean hideBad = StoreSettings.hideUnavailable();
             java.util.Set<String> disc = Catalog.get().disconnectedLabels().keySet();
             java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
             boolean adultOn = Catalog.adultFilterEnabled();
@@ -1210,7 +1210,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             List<Channel> src = (xtreamMode && xtBatch != null) ? xtBatch : Catalog.get().all();
             String stremioPrefix = null;
             try {
-                Source act = Store.loadSource();
+                Source act = StoreSources.loadSource();
                 if (act != null && act.type == Source.STREMIO)
                     stremioPrefix = "movies".equals(mode) ? "stremio://movie/"
                             : "series".equals(mode) ? "stremio://series/" : null;
@@ -1752,7 +1752,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             });
             holder.itemView.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override public boolean onLongClick(View v) {
-                    boolean now = Store.toggleFav(c);
+                    boolean now = StoreFavourites.toggleFav(c);
                     Toast.makeText(BrowseActivity.this, now ? R.string.fav_on : R.string.fav_off, Toast.LENGTH_SHORT).show();
                     int p = holder.getBindingAdapterPosition();
                     if (p != RecyclerView.NO_POSITION) notifyItemChanged(p);

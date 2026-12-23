@@ -385,7 +385,7 @@ public class SeriesDetailActivity extends LayaliActivity {
             final List<Channel> chans = new ArrayList<>();
             String err = null;
             try {
-                Source s = Store.loadSource();
+                Source s = StoreSources.loadSource();
                 if (s == null) throw new java.io.IOException("no-source");
                 for (StremioClient.MetaEpisode ep
                         : StremioClient.fetchMetaEpisodes(s, seriesId)) {
@@ -465,7 +465,7 @@ public class SeriesDetailActivity extends LayaliActivity {
         t.setMaxLines(2);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         mid.addView(t);
-        Store.HistoryEntry h = Store.historyFor(ch.key());
+        StoreHistory.HistoryEntry h = StoreHistory.historyFor(ch.key());
         if (h != null && h.durationMs > 0 && h.positionMs > 0) {
             ProgressBar bar = new ProgressBar(this, null,
                     android.R.attr.progressBarStyleHorizontal);
@@ -532,7 +532,7 @@ public class SeriesDetailActivity extends LayaliActivity {
         metaText.setText(meta.toString());
         plotText.setText(inf.plot == null ? "" : inf.plot);
         if (trailerBtn != null) {
-            if (Store.providerTrailersOn()
+            if (StoreSettings.providerTrailersOn()
                     && inf.trailer != null && !inf.trailer.trim().isEmpty()) {
                 final String link = inf.trailer.trim();
                 trailerBtn.setOnClickListener(v -> Trailers.open(SeriesDetailActivity.this, link));

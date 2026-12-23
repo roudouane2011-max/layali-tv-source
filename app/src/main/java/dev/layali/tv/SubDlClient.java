@@ -41,12 +41,12 @@ public final class SubDlClient {
     private SubDlClient() {}
 
     public static boolean configured() {
-        String k = Store.accountPref("subdl_key");
+        String k = StoreSession.accountPref("subdl_key");
         return k != null && !k.trim().isEmpty();
     }
 
     private static String key() {
-        String k = Store.accountPref("subdl_key");
+        String k = StoreSession.accountPref("subdl_key");
         return k == null ? "" : k.trim();
     }
 

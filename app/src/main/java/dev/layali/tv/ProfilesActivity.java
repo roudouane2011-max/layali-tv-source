@@ -50,7 +50,7 @@ public class ProfilesActivity extends LayaliActivity {
         super.onCreate(b);
         getWindow().setStatusBarColor(Theme.BG);
         getWindow().setNavigationBarColor(Theme.BG);
-        selectedId = Store.currentProfileId();
+        selectedId = StoreProfiles.currentProfileId();
         entryMode = getIntent().getBooleanExtra("entry", false);
         setContentView(build());
         refresh();
@@ -298,8 +298,8 @@ public class ProfilesActivity extends LayaliActivity {
 
     private void openForm(int mode) {
         editMode = mode;
-        List<Store.ProfileInfo> list = Store.profiles();
-        Store.ProfileInfo sel = findProfile(list, selectedId);
+        List<StoreProfiles.ProfileInfo> list = StoreProfiles.profiles();
+        StoreProfiles.ProfileInfo sel = findProfile(list, selectedId);
         if (mode == 1) {
             nameField.setText(sel == null ? "" : sel.name);
             formColor = sel == null ? 0 : sel.color;
@@ -309,7 +309,7 @@ public class ProfilesActivity extends LayaliActivity {
         }
         formKids = mode == 1 && sel != null && sel.kids;
         formLockedGroups = mode == 1 && sel != null
-                ? Store.lockedGroups(sel.id) : new java.util.HashSet<>();
+                ? StorePins.lockedGroups(sel.id) : new java.util.HashSet<>();
         if (pinField != null) pinField.setText("");
         refreshKidsToggle();
         deleteBtn.setVisibility(mode == 1 && list.size() > 1 ? View.VISIBLE : View.GONE);
@@ -318,8 +318,8 @@ public class ProfilesActivity extends LayaliActivity {
         nameField.requestFocus();
     }
 
-    private Store.ProfileInfo findProfile(List<Store.ProfileInfo> list, int id) {
-        for (Store.ProfileInfo p : list) if (p.id == id) return p;
+    private StoreProfiles.ProfileInfo findProfile(List<StoreProfiles.ProfileInfo> list, int id) {
+        for (StoreProfiles.ProfileInfo p : list) if (p.id == id) return p;
         return list.isEmpty() ? null : list.get(0);
     }
 
@@ -327,25 +327,25 @@ public class ProfilesActivity extends LayaliActivity {
         String name = nameField.getText().toString().trim();
         if (name.isEmpty()) name = getString(R.string.profile_default);
         if (editMode == 1) {
-            Store.renameProfile(selectedId, name);
-            Store.setProfileColor(selectedId, formColor);
+            StoreProfiles.renameProfile(selectedId, name);
+            StoreProfiles.setProfileColor(selectedId, formColor);
         } else {
-            selectedId = Store.addProfile(name, formColor);
+            selectedId = StoreProfiles.addProfile(name, formColor);
         }
-        Store.setProfileKids(selectedId, formKids);
+        StorePins.setProfileKids(selectedId, formKids);
         String pin = pinField == null ? "" : pinField.getText().toString().trim();
         // Any profile may keep a PIN (kids profile or channel/category lock).
-        if (!pin.isEmpty()) Store.setProfilePin(selectedId, pin);
-        Store.setLockedGroups(selectedId, formLockedGroups);
+        if (!pin.isEmpty()) StorePins.setProfilePin(selectedId, pin);
+        StorePins.setLockedGroups(selectedId, formLockedGroups);
         editMode = 0;
         formBox.setVisibility(View.GONE);
         refresh();
     }
 
     private void doDelete() {
-        Store.deleteProfile(selectedId);
+        StoreProfiles.deleteProfile(selectedId);
         SbSync.noteLocalChange(); // tombstone propagates (v1.44)
-        List<Store.ProfileInfo> list = Store.profiles();
+        List<StoreProfiles.ProfileInfo> list = StoreProfiles.profiles();
         selectedId = list.isEmpty() ? 0 : list.get(0).id;
         editMode = 0;
         formBox.setVisibility(View.GONE);
@@ -353,14 +353,14 @@ public class ProfilesActivity extends LayaliActivity {
     }
 
     private void doSwitch() {
-        if (selectedId == Store.currentProfileId()) {
+        if (selectedId == StoreProfiles.currentProfileId()) {
             if (entryMode) {
                 startActivity(new android.content.Intent(this, HomeActivity.class));
                 finish();
             }
             return;
         }
-        if (Store.profileHasPin(selectedId)) {
+        if (StorePins.profileHasPin(selectedId)) {
             showPinDialog(selectedId, () -> performSwitch());
             return;
         }
@@ -368,8 +368,8 @@ public class ProfilesActivity extends LayaliActivity {
     }
 
     private void performSwitch() {
-        Store.setCurrentProfile(selectedId);
-        Toast.makeText(this, Store.currentProfileName(), Toast.LENGTH_SHORT).show();
+        StoreProfiles.setCurrentProfile(selectedId);
+        Toast.makeText(this, StoreProfiles.currentProfileName(), Toast.LENGTH_SHORT).show();
         refresh();
         if (entryMode) {
             startActivity(new android.content.Intent(this, HomeActivity.class));
@@ -403,14 +403,14 @@ public class ProfilesActivity extends LayaliActivity {
         panel.addView(btns, blp2);
         cancel.setOnClickListener(v -> d.dismiss());
         ok.setOnClickListener(v -> {
-            long lockMs = Store.pinLockedMs(profileId);
+            long lockMs = StorePins.pinLockedMs(profileId);
             if (lockMs > 0) {
                 Toast.makeText(ProfilesActivity.this, getString(R.string.pin_locked,
                         PinPolicy.secondsToWait(lockMs)), Toast.LENGTH_SHORT).show();
                 pin.setText("");
                 return;
             }
-            if (Store.verifyPin(profileId, pin.getText().toString())) {
+            if (StorePins.verifyPin(profileId, pin.getText().toString())) {
                 d.dismiss();
                 onOk.run();
             } else {
@@ -432,14 +432,14 @@ public class ProfilesActivity extends LayaliActivity {
     }
 
     private void refresh() {
-        List<Store.ProfileInfo> list = Store.profiles();
+        List<StoreProfiles.ProfileInfo> list = StoreProfiles.profiles();
         if (findProfile(list, selectedId) == null || findIn(list, selectedId) == null) {
-            selectedId = Store.currentProfileId();
+            selectedId = StoreProfiles.currentProfileId();
         }
         avatarRow.removeAllViews();
         boolean first = true;
         View selectedHalo = null;
-        for (final Store.ProfileInfo p : list) {
+        for (final StoreProfiles.ProfileInfo p : list) {
             boolean sel = p.id == selectedId;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
@@ -468,7 +468,7 @@ public class ProfilesActivity extends LayaliActivity {
             item.addView(halo, new LinearLayout.LayoutParams(dp(haloSize), dp(haloSize)));
             TextView nm = Theme.text(this, displayName(this, p.name)
                     + (p.kids ? " \u00B7 " + getString(R.string.profile_kids) : "")
-                    + (p.id == Store.currentProfileId() ? "  \u2605" : ""), 12, sel ? Theme.TEXT : Theme.MUTED, sel);
+                    + (p.id == StoreProfiles.currentProfileId() ? "  \u2605" : ""), 12, sel ? Theme.TEXT : Theme.MUTED, sel);
             nm.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(WRAP, WRAP);
             nlp.topMargin = dp(8);
@@ -487,9 +487,9 @@ public class ProfilesActivity extends LayaliActivity {
                 @Override public void run() { if (getCurrentFocus() == null) target.requestFocus(); }
             });
         }
-        Store.ProfileInfo sel = findProfile(list, selectedId);
+        StoreProfiles.ProfileInfo sel = findProfile(list, selectedId);
         selectedName.setText(sel == null ? "" : sel.name);
-        boolean same = selectedId == Store.currentProfileId();
+        boolean same = selectedId == StoreProfiles.currentProfileId();
         // At launch the picker must never be a dead end: "Continue" always enters the
         // app, while inside Settings "Switch Profile" only applies to a different one.
         switchBtn.setText(entryMode ? R.string.profiles_continue : R.string.profiles_switch);
@@ -507,8 +507,8 @@ public class ProfilesActivity extends LayaliActivity {
         super.onBackPressed();
     }
 
-    private Store.ProfileInfo findIn(List<Store.ProfileInfo> list, int id) {
-        for (Store.ProfileInfo p : list) if (p.id == id) return p;
+    private StoreProfiles.ProfileInfo findIn(List<StoreProfiles.ProfileInfo> list, int id) {
+        for (StoreProfiles.ProfileInfo p : list) if (p.id == id) return p;
         return null;
     }
 }

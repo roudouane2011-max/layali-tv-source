@@ -16,8 +16,8 @@ public class SourceActivity extends LayaliActivity {
         int editIndex = getIntent().getIntExtra("editIndex", -2);
         if (editIndex >= 0) form.loadForEdit(editIndex);
         else if (editIndex == -2) {
-            Source active = Store.loadSource();
-            int idx = Store.activeSourceIndex();
+            Source active = StoreSources.loadSource();
+            int idx = StoreSources.activeSourceIndex();
             if (active != null && idx >= 0) form.loadForEdit(idx);
         }
         setContentView(form);

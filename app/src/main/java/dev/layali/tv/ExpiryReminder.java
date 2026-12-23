@@ -70,7 +70,7 @@ public final class ExpiryReminder {
     /** Re-probe enabled Xtream sources, store honest results, notify once per day. */
     public static void checkNow(Context ctx) {
         try {
-            List<Source> all = Store.loadSources();
+            List<Source> all = StoreSources.loadSources();
             long now = System.currentTimeMillis();
             SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
             StringBuilder body = new StringBuilder();
@@ -81,7 +81,7 @@ public final class ExpiryReminder {
                 Source eff = s.type == Source.M3U ? s.derivedXtream() : s;
                 if (eff == null || eff.type != Source.XTREAM) continue;
                 String key = Catalog.sourceKey(s);
-                Store.SourceStatus st = Store.sourceStatus(key);
+                StoreHealth.SourceStatus st = StoreHealth.sourceStatus(key);
                 long exp = st != null ? st.expMs : -1;
                 if (checked < MAX_CHECKS) {
                     checked++;
@@ -89,11 +89,11 @@ public final class ExpiryReminder {
                         XtreamCatalog.UserInfoFull u = XtreamCatalog.userInfoFull(eff, 5000, 8000);
                         if (u.auth == 1) {
                             exp = u.expMs > 0 ? u.expMs : -1;
-                            Store.recordSourceStatus(key, TrustPolicy.SRC_CONNECTED, 0, 0,
+                            StoreHealth.recordSourceStatus(key, TrustPolicy.SRC_CONNECTED, 0, 0,
                                     u.expMs > 0 ? u.expMs : -1, "");
                         } else if (u.expMs > 0 && u.expMs < now) {
                             exp = u.expMs;
-                            Store.recordSourceStatus(key, TrustPolicy.SRC_EXPIRED, 0, now,
+                            StoreHealth.recordSourceStatus(key, TrustPolicy.SRC_EXPIRED, 0, now,
                                     u.expMs, "expired");
                         }
                     } catch (Exception ignored) {

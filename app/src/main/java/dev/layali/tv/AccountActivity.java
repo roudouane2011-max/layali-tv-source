@@ -215,7 +215,7 @@ public class AccountActivity extends LayaliActivity {
 
     private View build() {
         try {
-            Store.putAccountPref("sb_app_version", getPackageManager()
+            StoreSession.putAccountPref("sb_app_version", getPackageManager()
                     .getPackageInfo(getPackageName(), 0).versionName);
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         ScrollView sv = new ScrollView(this);
@@ -444,8 +444,8 @@ public class AccountActivity extends LayaliActivity {
 
     private String kidsPinValue() {
         try {
-            for (Store.ProfileInfo p : Store.profiles())
-                if (p.kids) return Store.profileHasPin(p.id) ? getString(R.string.acct_on) : getString(R.string.acct_off);
+            for (StoreProfiles.ProfileInfo p : StoreProfiles.profiles())
+                if (p.kids) return StorePins.profileHasPin(p.id) ? getString(R.string.acct_on) : getString(R.string.acct_off);
         } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         return getString(R.string.acct_no_kids);
     }
@@ -496,10 +496,10 @@ public class AccountActivity extends LayaliActivity {
         if (profileRow == null) return;
         profileRow.removeAllViews();
         profileItems.clear();
-        List<Store.ProfileInfo> list = Store.profiles();
+        List<StoreProfiles.ProfileInfo> list = StoreProfiles.profiles();
         View currentItem = null;
-        for (final Store.ProfileInfo p : list) {
-            boolean cur = p.id == Store.currentProfileId();
+        for (final StoreProfiles.ProfileInfo p : list) {
+            boolean cur = p.id == StoreProfiles.currentProfileId();
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -577,11 +577,11 @@ public class AccountActivity extends LayaliActivity {
      *  and Diagnostics ask the kids PIN while a kids profile is active;
      *  every other profile opens directly. */
     private void kidsGate(Runnable action) {
-        if (!Store.isKidsProfile() || !Store.profileHasPin(Store.currentProfileId())) {
+        if (!StorePins.isKidsProfile() || !StorePins.profileHasPin(StoreProfiles.currentProfileId())) {
             action.run();
             return;
         }
-        final int pid = Store.currentProfileId();
+        final int pid = StoreProfiles.currentProfileId();
         final Dialog d = new Dialog(this);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout panel = new LinearLayout(this);
@@ -609,7 +609,7 @@ public class AccountActivity extends LayaliActivity {
         panel.addView(btns, blp);
         cancel.setOnClickListener(v -> d.dismiss());
         ok.setOnClickListener(v -> {
-            if (Store.verifyPin(pid, pin.getText().toString())) {
+            if (StorePins.verifyPin(pid, pin.getText().toString())) {
                 d.dismiss();
                 action.run();
             } else {
@@ -621,18 +621,18 @@ public class AccountActivity extends LayaliActivity {
         pin.requestFocus();
     }
 
-    private void switchTo(Store.ProfileInfo p) {
-        if (p.id == Store.currentProfileId()) return;
-        if (Store.profileHasPin(p.id)) {
+    private void switchTo(StoreProfiles.ProfileInfo p) {
+        if (p.id == StoreProfiles.currentProfileId()) return;
+        if (StorePins.profileHasPin(p.id)) {
             showPin(p);
             return;
         }
-        Store.setCurrentProfile(p.id);
+        StoreProfiles.setCurrentProfile(p.id);
         toast(getString(R.string.acct_switched_to, p.name));
         refreshProfiles(true);
     }
 
-    private void showPin(final Store.ProfileInfo p) {
+    private void showPin(final StoreProfiles.ProfileInfo p) {
         final Dialog d = new Dialog(this);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout panel = new LinearLayout(this);
@@ -662,9 +662,9 @@ public class AccountActivity extends LayaliActivity {
         panel.addView(btns, blp);
         cancel.setOnClickListener(v -> d.dismiss());
         ok.setOnClickListener(v -> {
-            if (Store.verifyPin(p.id, pin.getText().toString())) {
+            if (StorePins.verifyPin(p.id, pin.getText().toString())) {
                 d.dismiss();
-                Store.setCurrentProfile(p.id);
+                StoreProfiles.setCurrentProfile(p.id);
                 toast(getString(R.string.acct_switched_kids));
                 refreshProfiles(true);
             } else {

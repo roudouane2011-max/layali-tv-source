@@ -96,7 +96,7 @@ public class TrustTest {
                                 .contains("android:exported=\"false\""));
 
                 String store = new String(java.nio.file.Files.readAllBytes(new java.io.File(rootF,
-                        "app/src/main/java/dev/layali/tv/Store.java").toPath()), "UTF-8");
+                        "app/src/main/java/dev/layali/tv/StorePins.java").toPath()), "UTF-8");
                 String catalog = new String(java.nio.file.Files.readAllBytes(new java.io.File(rootF,
                         "app/src/main/java/dev/layali/tv/Catalog.java").toPath()), "UTF-8");
                 String account = new String(java.nio.file.Files.readAllBytes(new java.io.File(rootF,

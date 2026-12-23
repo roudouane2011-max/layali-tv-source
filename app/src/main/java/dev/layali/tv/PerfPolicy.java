@@ -158,7 +158,7 @@ public final class PerfPolicy {
      * promotes unknown to healthy; a disconnected catalogue with
      * mostly-successful playback is degraded, not dead.
      *
-     * @param sourceState Store.SourceStatus state (0 unknown,
+     * @param sourceState StoreHealth.SourceStatus state (0 unknown,
      *                    1 connected, 2 disconnected, 3 expired,
      *                    4 degraded)
      * @param verdict     HealthPolicy verdict from measured playback

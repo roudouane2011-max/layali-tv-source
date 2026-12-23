@@ -180,13 +180,13 @@ public class OpenSubsActivity extends LayaliActivity {
 
     /** Pre-fill every field from what is stored on this device (password stays masked). */
     private void fillFields() {
-        String k = Store.accountPref("os_api_key");
+        String k = StoreSession.accountPref("os_api_key");
         if (k != null && !k.isEmpty()) fKey.setText(k);
-        String u = Store.accountPref("os_user");
+        String u = StoreSession.accountPref("os_user");
         if (u != null && !u.isEmpty()) fUser.setText(u);
-        String p = Store.accountPref("os_pass");
+        String p = StoreSession.accountPref("os_pass");
         if (p != null && !p.isEmpty()) fPass.setText(p);
-        String sk = Store.accountPref("subdl_key");
+        String sk = StoreSession.accountPref("subdl_key");
         if (sk != null && !sk.isEmpty()) fSubdl.setText(sk);
     }
 
@@ -202,12 +202,12 @@ public class OpenSubsActivity extends LayaliActivity {
     }
 
     private boolean osHasToken() {
-        String t = Store.accountPref("os_token");
+        String t = StoreSession.accountPref("os_token");
         return t != null && !t.isEmpty();
     }
 
     private boolean subdlOk() {
-        return "1".equals(Store.accountPref("subdl_ok"));
+        return "1".equals(StoreSession.accountPref("subdl_ok"));
     }
 
     /**
@@ -225,7 +225,7 @@ public class OpenSubsActivity extends LayaliActivity {
         osDisconnectBtn.setVisibility(OpenSubsClient.configured() ? View.VISIBLE : View.GONE);
         if (card) {
             osPreview.setText(getString(R.string.subs_key_preview,
-                    maskedKey(Store.accountPref("os_api_key"))));
+                    maskedKey(StoreSession.accountPref("os_api_key"))));
             osPreview.setVisibility(View.VISIBLE);
         } else {
             osPreview.setVisibility(View.GONE);
@@ -242,7 +242,7 @@ public class OpenSubsActivity extends LayaliActivity {
         subdlDisconnectBtn.setVisibility(SubDlClient.configured() ? View.VISIBLE : View.GONE);
         if (card) {
             subdlPreview.setText(getString(R.string.subs_key_preview,
-                    maskedKey(Store.accountPref("subdl_key"))));
+                    maskedKey(StoreSession.accountPref("subdl_key"))));
             subdlPreview.setVisibility(View.VISIBLE);
         } else {
             subdlPreview.setVisibility(View.GONE);
@@ -292,8 +292,8 @@ public class OpenSubsActivity extends LayaliActivity {
             applyOsMode();
             return;
         }
-        String user = Store.accountPref("os_user");
-        String token = Store.accountPref("os_token");
+        String user = StoreSession.accountPref("os_user");
+        String token = StoreSession.accountPref("os_token");
         if (token != null && !token.isEmpty()) {
             statusText.setText(getString(R.string.os_connected, user == null ? "" : user));
             statusText.setTextColor(GREEN);
@@ -314,7 +314,7 @@ public class OpenSubsActivity extends LayaliActivity {
         setDot(Theme.MUTED);
         new Thread(() -> {
             final String err = OpenSubsClient.testConnection();
-            final String user = Store.accountPref("os_user");
+            final String user = StoreSession.accountPref("os_user");
             runOnUiThread(() -> {
                 testing = false;
                 if (isFinishing()) return;
@@ -344,7 +344,7 @@ public class OpenSubsActivity extends LayaliActivity {
         final String u = fUser.getText().toString().trim();
         String p = fPass.getText().toString();
         if (p.isEmpty()) {
-            String sp = Store.accountPref("os_pass");
+            String sp = StoreSession.accountPref("os_pass");
             p = sp == null ? "" : sp; // blank field = keep the stored password
         }
         final String fp = p;
@@ -365,9 +365,9 @@ public class OpenSubsActivity extends LayaliActivity {
                 if (isFinishing()) return;
                 if (err == null) {
                     // Proven: only now persist (token already stored by the test).
-                    Store.putAccountPref("os_api_key", k);
-                    Store.putAccountPref("os_user", u);
-                    Store.putAccountPref("os_pass", fp);
+                    StoreSession.putAccountPref("os_api_key", k);
+                    StoreSession.putAccountPref("os_user", u);
+                    StoreSession.putAccountPref("os_pass", fp);
                     osEditing = false;
                     Toast.makeText(OpenSubsActivity.this, R.string.acct_saved, Toast.LENGTH_SHORT).show();
                     refreshStatus(false);
@@ -412,12 +412,12 @@ public class OpenSubsActivity extends LayaliActivity {
                 subdlTesting = false;
                 if (isFinishing()) return;
                 if (err == null) {
-                    Store.putAccountPref("subdl_ok", "1");
+                    StoreSession.putAccountPref("subdl_ok", "1");
                     subdlStatus.setText(R.string.subdl_connected);
                     subdlStatus.setTextColor(GREEN);
                     subdlEditing = false;
                 } else {
-                    Store.putAccountPref("subdl_ok", "");
+                    StoreSession.putAccountPref("subdl_ok", "");
                     subdlStatus.setText(getString(R.string.subdl_failed, err));
                     subdlStatus.setTextColor(Theme.DANGER);
                     subdlEditing = true; // failed check: show the field so the key can be fixed
@@ -444,8 +444,8 @@ public class OpenSubsActivity extends LayaliActivity {
                 subdlTesting = false;
                 if (isFinishing()) return;
                 if (err == null) {
-                    Store.putAccountPref("subdl_key", cand);
-                    Store.putAccountPref("subdl_ok", "1");
+                    StoreSession.putAccountPref("subdl_key", cand);
+                    StoreSession.putAccountPref("subdl_ok", "1");
                     subdlEditing = false;
                     Toast.makeText(OpenSubsActivity.this, R.string.acct_saved, Toast.LENGTH_SHORT).show();
                     refreshSubdlStatus(false);
@@ -460,10 +460,10 @@ public class OpenSubsActivity extends LayaliActivity {
     }
 
     private void doDisconnectOs() {
-        Store.putAccountPref("os_api_key", "");
-        Store.putAccountPref("os_user", "");
-        Store.putAccountPref("os_pass", "");
-        Store.putAccountPref("os_token", "");
+        StoreSession.putAccountPref("os_api_key", "");
+        StoreSession.putAccountPref("os_user", "");
+        StoreSession.putAccountPref("os_pass", "");
+        StoreSession.putAccountPref("os_token", "");
         fKey.setText("");
         fUser.setText("");
         fPass.setText("");
@@ -473,8 +473,8 @@ public class OpenSubsActivity extends LayaliActivity {
     }
 
     private void doDisconnectSubdl() {
-        Store.putAccountPref("subdl_key", "");
-        Store.putAccountPref("subdl_ok", "");
+        StoreSession.putAccountPref("subdl_key", "");
+        StoreSession.putAccountPref("subdl_ok", "");
         fSubdl.setText("");
         subdlEditing = false;
         Toast.makeText(this, R.string.status_disconnected, Toast.LENGTH_SHORT).show();

@@ -240,7 +240,7 @@ public class SearchActivity extends LayaliActivity {
         }
         final String qn = normalize(q);
         final java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
-        final boolean hideBad = Store.hideUnavailable();
+        final boolean hideBad = StoreSettings.hideUnavailable();
         new Thread(() -> {
             ArrayList<Channel> movies = new ArrayList<>();
             ArrayList<Channel> series = new ArrayList<>();
@@ -343,7 +343,7 @@ public class SearchActivity extends LayaliActivity {
         for (Channel c : Catalog.get().all()) {
             if ("movies".equals(scope) && c.kind() != Channel.KIND_MOVIE) continue;
             if ("series".equals(scope) && c.kind() != Channel.KIND_SERIES) continue;
-            if (Store.isFav(c)) favs.add(c);
+            if (StoreFavourites.isFav(c)) favs.add(c);
             if (favs.size() >= 24) break;
         }
         if (!favs.isEmpty()) {
@@ -424,7 +424,7 @@ public class SearchActivity extends LayaliActivity {
             View card = live ? liveCard(c) : vodCard(c);
             card.setOnClickListener(v -> openResult(c, idx, items, liveRail));
             card.setOnLongClickListener(v -> {
-                boolean now = Store.toggleFav(c);
+                boolean now = StoreFavourites.toggleFav(c);
                 Toast.makeText(SearchActivity.this,
                         now ? R.string.fav_on : R.string.fav_off, Toast.LENGTH_SHORT).show();
                 return true;
@@ -538,7 +538,7 @@ public class SearchActivity extends LayaliActivity {
 
     private List<String> loadRecents() {
         ArrayList<String> out = new ArrayList<>();
-        String raw = Store.accountPref(RECENT_KEY);
+        String raw = StoreSession.accountPref(RECENT_KEY);
         if (raw != null && !raw.isEmpty()) {
             for (String s : raw.split("\u0001")) if (!s.isEmpty()) out.add(s);
         }
@@ -555,6 +555,6 @@ public class SearchActivity extends LayaliActivity {
         }
         recents.add(0, trimmed);
         while (recents.size() > 8) recents.remove(recents.size() - 1);
-        Store.putAccountPref(RECENT_KEY, TextUtils.join("\u0001", recents));
+        StoreSession.putAccountPref(RECENT_KEY, TextUtils.join("\u0001", recents));
     }
 }
