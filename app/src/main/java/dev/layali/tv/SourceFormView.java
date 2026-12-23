@@ -478,7 +478,7 @@ public class SourceFormView extends android.widget.ScrollView {
             return;
         }
         Source active = StoreSources.loadSource();
-        Catalog.get().refresh(getContext().getApplicationContext(), active != null ? active.playlistUrl() : s.playlistUrl());
+        CatalogSources.refresh(getContext().getApplicationContext(), active != null ? active.playlistUrl() : s.playlistUrl());
         if (onSaved != null) onSaved.run();
     }
 }

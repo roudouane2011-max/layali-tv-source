@@ -138,7 +138,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
      *  card replaces the Retry until READY/ERROR/EMPTY returns. */
     private void retryCatalog() {
         stateView.showLoading(getString(R.string.state_loading));
-        Catalog.get().refresh(this, "");
+        CatalogSources.refresh(this, "");
     }
 
     @Override protected void onStart() {
@@ -478,19 +478,19 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         previewName.setText(c.name);
         String qb = Theme.qualityBadge(c.name);
         boolean disc = disconnectedLabels.contains(c.sourceName);
-        int hs = Catalog.get().healthStateFor(c.url);
+        int hs = CatalogHealth.healthStateFor(c.url);
         String meta = CategoryLabels.display(this, c.group);
         if (!qb.isEmpty()) meta += "  \u00B7  " + qb;
         if (disc) meta += "  \u00B7  " + getString(R.string.channel_unavailable);
         else if (hs >= 2) meta += "  \u00B7  " + getString(R.string.channel_offline);
         previewMeta.setText(meta);
-        java.util.List<EpgProgramme> epgList = Catalog.get().epgFor(c);
+        java.util.List<EpgProgramme> epgList = CatalogEpg.epgFor(c);
         long nowMs = System.currentTimeMillis();
-        EpgProgramme cur = Catalog.currentProgramme(epgList, nowMs);
+        EpgProgramme cur = CatalogEpg.currentProgramme(epgList, nowMs);
         if (cur != null && cur.title != null && !cur.title.trim().isEmpty()) {
             previewEpg.setText(getString(R.string.epg_now) + ": "
                     + cur.title.trim());
-            EpgProgramme nxt = Catalog.nextProgramme(epgList, nowMs);
+            EpgProgramme nxt = CatalogEpg.nextProgramme(epgList, nowMs);
             previewEpgNext.setText(nxt != null && nxt.title != null
                     && !nxt.title.trim().isEmpty()
                     ? getString(R.string.epg_next) + " "
@@ -716,10 +716,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         chipsBg.execute(() -> {
             Map<String, Integer> counts = new java.util.LinkedHashMap<>(); // first-appearance order, not hash order
             java.util.Set<String> adultAllowed =
-                    Catalog.get().adultAllowedLabels();
+                    CatalogAlternatives.adultAllowedLabels();
             for (Channel c : all) {
                 if (c.kind() != Channel.KIND_LIVE) continue;
-                if (Catalog.get().isAdultBlocked(c, adultAllowed)) continue;
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
                 if (c.group.isEmpty()) continue;
                 Integer n = counts.get(c.group);
                 counts.put(c.group, n == null ? 1 : n + 1);
@@ -840,14 +840,14 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         final int gen = ++filterGen;
         bg.execute(() -> {
             java.util.Set<String> disc =
-                    Catalog.get().disconnectedLabels().keySet();
+                    CatalogHealth.disconnectedLabels().keySet();
             java.util.Set<String> adultAllowed =
-                    Catalog.get().adultAllowedLabels();
+                    CatalogAlternatives.adultAllowedLabels();
             ArrayList<Channel> out = new ArrayList<>();
             for (Channel c : all) {
                 if (c.kind() != Channel.KIND_LIVE) continue;
-                if (Catalog.get().isAdultBlocked(c, adultAllowed)) continue;
-                if (hideBad && Catalog.get().healthStateFor(c.url) >= 2) continue;
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
+                if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
                 if (fav && !StoreFavourites.isFav(c)) continue;
                 if (group != null && !group.equals(c.group)) continue;
                 if (!q.isEmpty() && !c.lname.contains(q)) continue;
@@ -1220,7 +1220,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                     .replaceAll("\\s+", " ").trim();
             holder.name.setText((StoreFavourites.isFav(c) ? "\u2605 " : "")
                     + (disp.isEmpty() ? c.name : disp));
-            int hs = Catalog.get().healthStateFor(c.url);
+            int hs = CatalogHealth.healthStateFor(c.url);
             String qb = Theme.qualityBadge(c.name);
             boolean disc = disconnectedLabels.contains(c.sourceName);
             holder.sub.setText((c.group.isEmpty() ? "\u2014" : c.group)
@@ -1228,12 +1228,12 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                     + (disc ? " \u00B7 " + getString(R.string.channel_unavailable)
                             : (hs >= 2 ? " \u00B7 " + getString(R.string.channel_offline) : "")));
             holder.sub.setTextColor(disc ? 0xFFFCA5A5 : Theme.MUTED);
-            java.util.List<EpgProgramme> epgList = Catalog.get().epgFor(c);
+            java.util.List<EpgProgramme> epgList = CatalogEpg.epgFor(c);
             long nowMs = System.currentTimeMillis();
-            EpgProgramme cur = Catalog.currentProgramme(epgList, nowMs);
+            EpgProgramme cur = CatalogEpg.currentProgramme(epgList, nowMs);
             if (cur != null && cur.title != null && !cur.title.trim().isEmpty()) {
                 StringBuilder et = new StringBuilder("\u25B6 " + cur.title.trim());
-                EpgProgramme nxt = Catalog.nextProgramme(epgList, nowMs);
+                EpgProgramme nxt = CatalogEpg.nextProgramme(epgList, nowMs);
                 if (nxt != null && nxt.title != null && !nxt.title.trim().isEmpty()) {
                     et.append("\n").append(epgTime(nxt.startMs)).append("  ").append(nxt.title.trim());
                 }

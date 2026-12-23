@@ -1317,8 +1317,8 @@ public final class AppNav {
         // (state 1); any unchecked = amber, any bad/expired = red.
         java.util.List<Integer> states = new ArrayList<>();
         try {
-            for (Source s : Catalog.enabledSources()) {
-                StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
+            for (Source s : CatalogSources.enabledSources()) {
+                StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(s));
                 states.add(ss == null ? -1 : ss.state);
             }
         } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }

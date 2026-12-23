@@ -150,7 +150,7 @@ public class DetailActivity extends LayaliActivity {
         if (!qb2.isEmpty()) chipLabels.add(qb2);
         String yr = yearOf(channel.name);
         if (!yr.isEmpty()) chipLabels.add(yr);
-        String sourceLabel = Catalog.displayLabel(channel.sourceName);
+        String sourceLabel = CatalogSources.displayLabel(channel.sourceName);
         if (!sourceLabel.isEmpty()) chipLabels.add(sourceLabel);
         for (int ci = 0; ci < chipLabels.size(); ci++) {
             TextView chip = Theme.pill(this, chipLabels.get(ci), false);
@@ -246,7 +246,7 @@ public class DetailActivity extends LayaliActivity {
         actions.addView(trailerBtn, trlp);
 
         // Stream alternatives of this unified content (best measured first).
-        final java.util.List<Channel> alts = Catalog.get().alternativesFor(channel);
+        final java.util.List<Channel> alts = CatalogAlternatives.alternativesFor(channel);
         if (alts.size() > 1) {
             TextView altTitle = Theme.text(this, getString(R.string.detail_streams, alts.size()), 17, Theme.TEXT, true);
             LinearLayout.LayoutParams atlp = new LinearLayout.LayoutParams(MATCH, WRAP);
@@ -261,7 +261,7 @@ public class DetailActivity extends LayaliActivity {
                 arow.setPadding(dp(14), dp(10), dp(14), dp(10));
                 arow.setFocusable(true);
                 Theme.focusFx(arow, abg);
-                String altLabel = Catalog.displayLabel(alt.sourceName);
+                String altLabel = CatalogSources.displayLabel(alt.sourceName);
                 if (altLabel.isEmpty()) altLabel = alt.group;
                 TextView src = Theme.text(this, (i == 0 ? "\u2605 " : "") + altLabel, 14, Theme.TEXT, false);
                 arow.addView(src, new LinearLayout.LayoutParams(0, WRAP, 1f));
@@ -490,21 +490,21 @@ public class DetailActivity extends LayaliActivity {
 
     private void refreshEpg() {
         if (!isLiveContent()) return; // VOD: no programme lookup at all
-        if (Catalog.get().epgMode() == 0 || StoreSettings.settingInt("epgauto", 0) == 1) {
+        if (CatalogEpg.epgMode() == 0 || StoreSettings.settingInt("epgauto", 0) == 1) {
             epgText.setText(R.string.epg_none);
             return;
         }
         renderEpg();
-        Catalog.get().ensureEpgFor(this, channel, new Runnable() {
+        CatalogEpg.ensureEpgFor(this, channel, new Runnable() {
             @Override public void run() { renderEpg(); }
         });
     }
 
     private void renderEpg() {
-        List<EpgProgramme> l = Catalog.get().epgFor(channel);
+        List<EpgProgramme> l = CatalogEpg.epgFor(channel);
         long now = System.currentTimeMillis();
-        EpgProgramme cur = Catalog.currentProgramme(l, now);
-        EpgProgramme nxt = Catalog.nextProgramme(l, now);
+        EpgProgramme cur = CatalogEpg.currentProgramme(l, now);
+        EpgProgramme nxt = CatalogEpg.nextProgramme(l, now);
         StringBuilder sb = new StringBuilder();
         if (cur != null) {
             sb.append(getString(R.string.epg_now)).append(": ").append(cur.title)
@@ -517,7 +517,7 @@ public class DetailActivity extends LayaliActivity {
                     .append(" · ").append(timeFmt(nxt.startMs));
         }
         epgText.setText(sb.length() == 0
-                ? getString(Catalog.get().epgKnown(channel) ? R.string.epg_none : R.string.epg_loading)
+                ? getString(CatalogEpg.epgKnown(channel) ? R.string.epg_none : R.string.epg_loading)
                 : sb.toString());
     }
 }

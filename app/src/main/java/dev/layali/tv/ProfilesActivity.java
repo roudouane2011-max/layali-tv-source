@@ -260,7 +260,7 @@ public class ProfilesActivity extends LayaliActivity {
 
     /** Multi-choice dialog of live categories; the picked ones are locked for this profile. */
     private void openGroupLocks() {
-        Catalog.get().ensureLoaded(this);
+        CatalogSources.ensureLoaded(this);
         final List<String> groups = new java.util.ArrayList<>();
         for (Channel c : Catalog.get().all()) {
             if (c == null || c.kind() != Channel.KIND_LIVE || c.group.isEmpty()) continue;

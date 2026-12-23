@@ -268,7 +268,7 @@ public class SettingsActivity extends LayaliActivity
                 "autorefresh", 0, vs(R.string.v_6h, R.string.v_12h, R.string.v_daily, R.string.v_manual)));
         out.add(act(R.drawable.ic_refresh, R.string.m_updatenow, R.string.d_updatenow, G3, 0xFFE3D3A8,
                 s(R.string.v_updatenow), () -> {
-                    Catalog.get().refresh(getApplicationContext(), "");
+                    CatalogSources.refresh(getApplicationContext(), "");
                     Toast.makeText(this, R.string.set_refresh_started, Toast.LENGTH_LONG).show();
                 }));
         Cell lang = new Cell(R.drawable.ic_set_lang, R.string.set_app_lang, R.string.d_applang, G4, 0xFFE8C766);
@@ -733,14 +733,14 @@ public class SettingsActivity extends LayaliActivity
             return;
         }
         if ("freecat".equals(c.key)) {
-            Catalog.get().setFreeCatalog(getApplicationContext(), next == 1);
+            CatalogSources.setFreeCatalog(getApplicationContext(), next == 1);
             Guard.log(dev.layali.tv.guard.Level.INFO, "settings", "freecat=" + next);
             return;
         }
         StoreSettings.putSetting(c.key, next);
         SbSync.noteLocalChange(); // settings sync field-by-field (v1.44)
         if ("buffer".equals(c.key)) Guard.watchdog().setLevel(next);
-        if ("hidebad".equals(c.key) || "hideadult".equals(c.key)) Catalog.get().republishFromDb();
+        if ("hidebad".equals(c.key) || "hideadult".equals(c.key)) CatalogPublish.republishFromDb();
         Guard.log(dev.layali.tv.guard.Level.INFO, "settings", c.key + "=" + next
                 + " toggleMs=" + (System.nanoTime() - t0) / 1000000);
     }

@@ -40,7 +40,7 @@ public class DataGuardTest {
 
     public static void main(String[] a) throws Exception {
         String store = read("Store.java") + read("StoreSources.java");
-        String catalog = read("Catalog.java");
+        String catalog = read("Catalog.java") + read("CatalogSources.java") + read("CatalogPublish.java") + read("CatalogEpg.java") + read("CatalogHealth.java") + read("CatalogAlternatives.java");
         String db = read("CatalogDb.java");
         String xt = read("XtreamCatalog.java");
 
@@ -96,8 +96,8 @@ public class DataGuardTest {
         // P0-6: validators/fingerprint only after parse+persist.
         check("p6 pending validators", catalog.contains("pendingValidatorsTl"));
         check("p6 commit after persist", catalog.contains("commitPendingValidators(key)"));
-        int dl = catalog.indexOf("private int downloadConditional");
-        int dlEnd = catalog.indexOf("private static long crcOf", dl);
+        int dl = catalog.indexOf("static int downloadConditional");
+        int dlEnd = catalog.indexOf("static long crcOf", dl);
         check("p6 download does not record validators", dl >= 0 && dlEnd > dl
                 && !catalog.substring(dl, dlEnd).contains("recordSourceValidators"));
         check("p6 fingerprint committed in one place",
@@ -110,7 +110,7 @@ public class DataGuardTest {
 
         // P0-8: listener owner guard.
         check("p8 clearListener owner guard",
-                catalog.contains("public void clearListener(Listener l)")
+                catalog.contains("public static void clearListener(Listener l)")
                         && catalog.contains("if (listener == l) listener = null;"));
 
         System.out.println("DataGuardTest: " + pass + " passed, " + fail + " failed");

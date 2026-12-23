@@ -194,7 +194,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
      *  card replaces the Retry until READY/ERROR/EMPTY returns. */
     private void retryCatalog() {
         showLoading();
-        Catalog.get().refresh(this, "");
+        CatalogSources.refresh(this, "");
     }
 
     @Override protected void onPause() {
@@ -615,7 +615,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 int kind = "series".equals(mode) ? Channel.KIND_SERIES
                         : Channel.KIND_MOVIE;
                 java.util.List<Channel> dbPage =
-                        Catalog.get().dbPageByKind(kind, 72);
+                        CatalogPublish.dbPageByKind(kind, 72);
                 if (!dbPage.isEmpty()) {
                     src = dbPage;
                 } else {
@@ -1168,8 +1168,8 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 ? xtBatch : Catalog.get().all();
         final String key0 = PerfPolicy.filterKey(mode, q0, curGroup,
                 sortMode, StoreSettings.hideUnavailable(),
-                Catalog.adultFilterEnabled(),
-                Catalog.get().disconnectedLabels().keySet().hashCode(),
+                CatalogAlternatives.adultFilterEnabled(),
+                CatalogHealth.disconnectedLabels().keySet().hashCode(),
                 Catalog.get().generation(),
                 System.identityHashCode(srcPeek), srcPeek.size(),
                 "fav".equals(mode) ? StoreFavourites.favouritesStamp() : 0L);
@@ -1203,9 +1203,9 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 });
             }
             boolean hideBad = StoreSettings.hideUnavailable();
-            java.util.Set<String> disc = Catalog.get().disconnectedLabels().keySet();
-            java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
-            boolean adultOn = Catalog.adultFilterEnabled();
+            java.util.Set<String> disc = CatalogHealth.disconnectedLabels().keySet();
+            java.util.Set<String> adultAllowed = CatalogAlternatives.adultAllowedLabels();
+            boolean adultOn = CatalogAlternatives.adultFilterEnabled();
             ArrayList<Channel> base = new ArrayList<>();
             List<Channel> src = (xtreamMode && xtBatch != null) ? xtBatch : Catalog.get().all();
             String stremioPrefix = null;
@@ -1237,8 +1237,8 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                     counts.put(c.group, n == null ? 1 : n + 1);
                 }
                 if (!q.isEmpty() && !c.lname.contains(q)) continue;
-                if (adultOn && Catalog.get().isAdultBlocked(c, adultAllowed, true)) continue;
-                if (hideBad && Catalog.get().healthStateFor(c.url) >= 2) continue;
+                if (adultOn && CatalogAlternatives.isAdultBlocked(c, adultAllowed, true)) continue;
+                if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
                 if (group != null && !group.equals(c.group)) continue;
                 base.add(c);
             }
@@ -1700,7 +1700,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 holder.itemView.setForeground(null);
             }
             final Channel c = shown.get(pos);
-            int hs = Catalog.get().healthStateFor(c.url);
+            int hs = CatalogHealth.healthStateFor(c.url);
             String qb = Theme.qualityBadge(c.name);
             // What a screen reader needs is title + the facts a sighted
             // viewer reads off the card: quality badge, rating, category

@@ -614,7 +614,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 ins.bindString(7, c.ua == null ? "" : c.ua);
                 ins.bindString(8, c.referrer == null ? "" : c.referrer);
                 ins.bindString(9, c.cookie == null ? "" : c.cookie);
-                ins.bindString(10, Catalog.unifiedKey(c));
+                ins.bindString(10, CatalogAlternatives.unifiedKey(c));
                 ins.bindLong(11, c.kind());
                 ins.executeInsert();
                 ins.clearBindings();
@@ -652,7 +652,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
             for (Channel c : list) {
                 if ((c.kind() == Channel.KIND_LIVE) != (pass == 0)) continue;
                 if (rows >= cap) break;
-                String k = Catalog.unifiedKey(c);
+                String k = CatalogAlternatives.unifiedKey(c);
                 Integer n = counts.get(k);
                 if (n != null && n >= 4) continue;
                 counts.put(k, n == null ? 1 : n + 1);

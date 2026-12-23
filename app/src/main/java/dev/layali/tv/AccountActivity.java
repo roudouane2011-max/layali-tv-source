@@ -1074,7 +1074,7 @@ public class AccountActivity extends LayaliActivity {
                 toast(getString(ok ? R.string.acct_import_done
                         : R.string.acct_import_failed));
                 if (ok) {
-                    Catalog.get().refresh(this, "");
+                    CatalogSources.refresh(this, "");
                     recreate();
                 }
             });
@@ -1135,7 +1135,7 @@ public class AccountActivity extends LayaliActivity {
     private void doSync() {
         SbSync.syncNow((ok, msg) -> {
             toast(SbMessages.describe(this, msg));
-            if (ok && SbSync.lastSyncChanged()) Catalog.get().refresh(this, "");
+            if (ok && SbSync.lastSyncChanged()) CatalogSources.refresh(this, "");
             recreate();
         });
     }

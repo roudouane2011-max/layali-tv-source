@@ -35,7 +35,7 @@ public class EntryActivity extends LayaliActivity {
         // Instant-reopen Hero: decode the pinned backdrop during the
         // splash so Home's first frame is the scene, 0 delay (TV).
         if (UiAdaptive.isTV(this)) HeroSnapshotStore.warm(this);
-        Catalog.get().ensureLoaded(this);
+        CatalogSources.ensureLoaded(this);
         // Owner-approved splash as-is (2026-12-15): full 3000ms design,
         // catalogue/fast-load freshness work runs behind it.
         postDelayed(new Runnable() {

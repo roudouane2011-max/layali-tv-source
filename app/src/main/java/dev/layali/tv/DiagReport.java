@@ -43,14 +43,14 @@ public final class DiagReport {
         Map<String, Integer> c = new java.util.HashMap<>(
                 Guard.events().counters());
         try {
-            int[] st = Catalog.get().sourceStateCounts();
+            int[] st = CatalogHealth.sourceStateCounts();
             c.put("app.sourceConnected", st[0]);
             c.put("app.sourceDegraded", st[1]);
             c.put("app.sourceDisconnected", st[2]);
             c.put("app.sourceExpired", st[3]);
             c.put("app.sourceUnknown", st[4]);
-            int dbRows = Catalog.get().dbRowCount();
-            int[] res = Catalog.get().residentCounts();
+            int dbRows = CatalogPublish.dbRowCount();
+            int[] res = CatalogHealth.residentCounts();
             int resident = res[0] + res[1] + res[2];
             if (dbRows < 0) c.put("app.catalogUnknown", 1);
             if ((dbRows > 0 && resident == 0)
@@ -170,7 +170,7 @@ public final class DiagReport {
                     case Source.FREE: free++; break;
                     default: m3u++;
                 }
-                int[] stats = Catalog.get().sourceStatsFor(s);
+                int[] stats = CatalogHealth.sourceStatsFor(s);
                 if (stats != null && stats.length >= 3) {
                     live += stats[0]; movies += stats[1]; series += stats[2];
                 }
@@ -183,17 +183,17 @@ public final class DiagReport {
                     .append(" | stremio ").append(sr)
                     .append(" | free ").append(free)
                     .append(" | disconnected ")
-                    .append(Catalog.get().disconnectedLabels().size())
+                    .append(CatalogHealth.disconnectedLabels().size())
                     .append(" | refreshing ").append(Catalog.get().isRefreshing())
                     .append('\n');
-            int[] res = Catalog.get().residentCounts();
-            int[] stc = Catalog.get().sourceStateCounts();
+            int[] res = CatalogHealth.residentCounts();
+            int[] stc = CatalogHealth.sourceStateCounts();
             sb.append("sourcesState connected ").append(stc[0])
                     .append(" | degraded ").append(stc[1])
                     .append(" | disconnected ").append(stc[2])
                     .append(" | expired ").append(stc[3])
                     .append(" | unknown ").append(stc[4]).append('\n');
-            int[] hc = Catalog.get().sourceHealthCounts();
+            int[] hc = CatalogHealth.sourceHealthCounts();
             sb.append("sourceHealth healthy ").append(hc[0])
                     .append(" | degraded ").append(hc[1])
                     .append(" | dead ").append(hc[2])
@@ -203,13 +203,13 @@ public final class DiagReport {
                     .append(" | syncUnpushed ")
                     .append(SbSync.hasUnpushedChange())
                     .append('\n');
-            long[] scan = Catalog.get().dbScanStats();
+            long[] scan = CatalogPublish.dbScanStats();
             sb.append("catalogueScan rows ").append(scan[0])
                     .append(" | scanMs ").append(scan[1])
                     .append(" | kindIndexed ").append(scan[2] == 1)
                     .append(" | sourceMeta ").append(scan[3])
                     .append('\n');
-            sb.append("catalogueDb rows ").append(Catalog.get().dbRowCount())
+            sb.append("catalogueDb rows ").append(CatalogPublish.dbRowCount())
                     .append(" | residentLive ").append(res[0])
                     .append(" | residentMovies ").append(res[1])
                     .append(" | residentSeries ").append(res[2])
@@ -219,7 +219,7 @@ public final class DiagReport {
                     .append(" | sessionMovies ").append(movies)
                     .append(" | sessionSeries ").append(series)
                     .append(" | lastUpdatedAgeMin ")
-                    .append(ageMin(Catalog.get().lastUpdatedAt())).append('\n');
+                    .append(ageMin(CatalogHealth.lastUpdatedAt())).append('\n');
             sb.append("imageCache bytes ").append(ImageLoader.cacheBytes())
                     .append(" | max ").append(ImageLoader.cacheMaxBytes())
                     .append('\n');

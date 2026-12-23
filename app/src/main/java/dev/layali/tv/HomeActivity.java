@@ -222,7 +222,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         }
         if (StoreSources.loadSource() == null) startActivity(new Intent(this, SourceActivity.class));
         else {
-            Catalog.get().ensureLoaded(this);
+            CatalogSources.ensureLoaded(this);
             catalogDataSig = computeCatalogSig();
             // Prefetch Movies/Series catalogues in background so first open
             // is warm (disk-cache parse off the section-open path).
@@ -277,13 +277,13 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     @Override protected void onResume() {
         super.onResume();
-        Catalog.get().refreshHealthSnapshot();
+        CatalogHealth.refreshHealthSnapshot();
         // Sources may have arrived while this screen was paused (account sync from
         // the Account page): reload then, so pulled channels actually appear.
         int sourcesNow = countSources();
         if (sourcesNow >= 0 && lastKnownSourceCount >= 0 && sourcesNow != lastKnownSourceCount) {
             lastKnownSourceCount = sourcesNow;
-            Catalog.get().refreshStale(this);
+            CatalogSources.refreshStale(this);
         }
         // Only rebuild UI if catalog content actually changed — avoids re-downloading
         // and re-decoding all poster images every time the user returns to Home.
@@ -576,7 +576,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             refreshIcon.setPadding(dp(8), dp(8), dp(8), dp(8));
             Theme.focusFxIcon(refreshIcon, refreshIcon, null, null);
             refreshIcon.setOnClickListener(v -> {
-                Catalog.get().refresh(HomeActivity.this, "");
+                CatalogSources.refresh(HomeActivity.this, "");
                 Toast.makeText(HomeActivity.this, R.string.catalog_refreshing, Toast.LENGTH_SHORT).show();
             });
             bar.addView(refreshIcon, new LinearLayout.LayoutParams(dp(44), dp(44)));
@@ -608,7 +608,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             refreshIcon.setPadding(dp(8), dp(6), dp(8), dp(6));
             Theme.focusFxIcon(refreshIcon, refreshIcon, null, null);
             refreshIcon.setOnClickListener(v -> {
-                Catalog.get().refresh(HomeActivity.this, "");
+                CatalogSources.refresh(HomeActivity.this, "");
                 Toast.makeText(HomeActivity.this, R.string.catalog_refreshing, Toast.LENGTH_SHORT).show();
             });
             freshRow.addView(refreshIcon, new LinearLayout.LayoutParams(dp(40), dp(36)));
@@ -926,7 +926,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             if (StoreSources.loadSources().isEmpty()) {
                 startActivity(new Intent(HomeActivity.this, SourceActivity.class));
             } else {
-                Catalog.get().refresh(HomeActivity.this, "");
+                CatalogSources.refresh(HomeActivity.this, "");
             }
         });
         stateBox = sb;
@@ -1019,7 +1019,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 break;
             case READY:
                 stateBox.setVisibility(View.GONE);
-                Catalog.get().refreshHealthSnapshot();
+                CatalogHealth.refreshHealthSnapshot();
                 refreshSourceHealthRing();
                 AppNav.refreshChrome(this);
                 if (pendingHeroKey != null) {
@@ -1070,7 +1070,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         lastAutoSyncAttemptMs = now;
         SbSync.syncNow((ok, msg) -> {
             if (ok && SbSync.lastSyncChanged()) {
-                Catalog.get().refreshStale(HomeActivity.this);
+                CatalogSources.refreshStale(HomeActivity.this);
             }
         });
     }
@@ -2100,7 +2100,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     /** Source health is signalled only by the avatar ring (green/red/amber). */
     private void refreshFreshnessLine() {
         if (freshText == null) return;
-        long at = Catalog.get().lastUpdatedAt();
+        long at = CatalogHealth.lastUpdatedAt();
         long now = System.currentTimeMillis();
         int bucket = FreshnessPolicy.ageBucket(at, now);
         if (bucket < 0) {
@@ -2136,11 +2136,11 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (homeBg.isShutdown()) return;
         homeBg.execute(() -> {
             java.util.Set<String> disc =
-                    Catalog.get().disconnectedLabels().keySet();
+                    CatalogHealth.disconnectedLabels().keySet();
             ArrayList<Channel> out = new ArrayList<>();
             for (Channel c : all) {
                 if (live && c.kind() != Channel.KIND_LIVE) continue;
-                if (hideBad && Catalog.get().healthStateFor(c.url) >= 2) continue;
+                if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
                 if (fav && !StoreFavourites.isFav(c)) continue;
                 if (group != null && !groupMatches(c.group, group)) continue;
                 if (!q.isEmpty() && !c.lname.contains(q)) continue;
@@ -2324,17 +2324,17 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         homeBg.execute(() -> {
             List<Channel> pool = new ArrayList<>();
             java.util.Set<String> adultAllowed =
-                    Catalog.get().adultAllowedLabels();
+                    CatalogAlternatives.adultAllowedLabels();
             for (Channel c : all) {
                 if (c.kind() != Channel.KIND_LIVE) continue;
-                if (Catalog.get().isAdultBlocked(c, adultAllowed)) continue;
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
                 pool.add(c);
             }
             List<Channel> picked = MatchPolicy.pickChannels(
                     pool, fixture.league, 8);
             List<Channel> healthy = new ArrayList<>();
             for (Channel c : picked)
-                if (Catalog.get().healthStateFor(c.url) < 2) healthy.add(c);
+                if (CatalogHealth.healthStateFor(c.url) < 2) healthy.add(c);
             List<Channel> chosen = healthy.isEmpty() ? picked : healthy;
             final List<Channel> capped = new ArrayList<>(chosen.subList(0,
                     Math.min(4, chosen.size())));
@@ -2494,10 +2494,10 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             card.setOnClickListener(v -> {
                 List<Channel> pool = new ArrayList<>();
                 java.util.Set<String> adultAllowed =
-                        Catalog.get().adultAllowedLabels();
+                        CatalogAlternatives.adultAllowedLabels();
                 for (Channel c : Catalog.get().all()) {
                     if (c.kind() != Channel.KIND_LIVE) continue;
-                    if (Catalog.get().isAdultBlocked(c, adultAllowed)) continue;
+                    if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
                     pool.add(c);
                 }
                 List<Channel> chans = MatchPolicy.pickChannels(pool, f.league, 4);
@@ -2543,7 +2543,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // discovery scan (re-publishes during a refresh cycle re-ran it).
         if (all == lastDiscoveryAll) return;
         lastDiscoveryAll = all;
-        final java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
+        final java.util.Set<String> adultAllowed = CatalogAlternatives.adultAllowedLabels();
         final boolean hideBad = StoreSettings.hideUnavailable();
         final boolean radioHome = SettingsPolicy.radioHomeOn(StoreSettings.settingInt("radiohome", 0));
         final List<StoreHistory.HistoryEntry> history = new ArrayList<>(StoreHistory.historyList());
@@ -2559,8 +2559,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             final List<Channel> favs = new ArrayList<>();
             for (Channel c : all) {
                 if (!radioHome && SettingsPolicy.isRadioChannel(c.group, c.sourceName)) continue;
-                if (hideBad && Catalog.get().healthStateFor(c.url) >= 2) continue;
-                if (Catalog.get().isAdultBlocked(c, adultAllowed)) continue;
+                if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
                 int kind = c.kind();
                 // A live channel misfiled as VOD never enters movie/
                 // series rails (audit: rails showed live channels only).
@@ -2584,7 +2584,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 String bTitle = "";
                 for (StoreHistory.HistoryEntry e : history) {
                     if (e.group == null || e.group.isEmpty()) continue;
-                    if (Catalog.get().isAdultBlocked(new Channel(e.name, e.url, e.group, e.logo), adultAllowed)) continue;
+                    if (CatalogAlternatives.isAdultBlocked(new Channel(e.name, e.url, e.group, e.logo), adultAllowed)) continue;
                     bGroup = e.group;
                     bTitle = e.name == null ? "" : e.name;
                     break;
@@ -2597,8 +2597,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                         // Because-row is VOD discovery, never live logos.
                         if (c.kind() == Channel.KIND_LIVE
                                 || Channel.looksLive(c.name, c.group)) continue;
-                        if (hideBad && Catalog.get().healthStateFor(c.url) >= 2) continue;
-                        if (Catalog.get().isAdultBlocked(c, adultAllowed)) continue;
+                        if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
+                        if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
                         if (c.name != null && c.name.equals(bTitle)) continue;
                         because.add(c);
                     }
@@ -2657,7 +2657,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 for (Channel c : all) {
                     if (c.key().equals(curKey)) {
                         found = true;
-                        gone = Catalog.get().isAdultBlocked(c, adultAllowed);
+                        gone = CatalogAlternatives.isAdultBlocked(c, adultAllowed);
                         break;
                     }
                 }
@@ -3135,7 +3135,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         cwRow.removeAllViews();
         final java.util.ArrayList<Channel> items = new java.util.ArrayList<>();
         final java.util.ArrayList<StoreHistory.HistoryEntry> entries = new java.util.ArrayList<>();
-        java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
+        java.util.Set<String> adultAllowed = CatalogAlternatives.adultAllowedLabels();
         for (StoreHistory.HistoryEntry e : StoreHistory.historyList()) {
             if (e.url == null || e.url.isEmpty()) continue;
             Channel probe = new Channel(e.name, e.url, e.group, e.logo);
@@ -3144,7 +3144,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                     Channel.looksLive(e.name, e.group),
                     e.durationMs, e.positionMs)) continue;
             // Adult filter also covers history: previously watched +18 must not resurface here.
-            if (Catalog.get().isAdultBlocked(new Channel(e.name, e.url, e.group, e.logo), adultAllowed)) continue;
+            if (CatalogAlternatives.isAdultBlocked(new Channel(e.name, e.url, e.group, e.logo), adultAllowed)) continue;
             entries.add(e);
             items.add(new Channel(e.name, e.url, e.group, e.logo));
             if (entries.size() >= 12) break;
@@ -3572,7 +3572,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             final Channel c = shown.get(pos - 1);
             holder.name.setText((StoreFavourites.isFav(c) ? "\u2605 " : "")
                     + TmdbPolicy.cleanTitle(c.name));
-            int hs = Catalog.get().healthStateFor(c.url);
+            int hs = CatalogHealth.healthStateFor(c.url);
             String qb = qualityBadge(c.name);
             boolean disc = disconnectedLabels.contains(c.sourceName);
             String groupLabel = CategoryLabels.display(HomeActivity.this, c.group);

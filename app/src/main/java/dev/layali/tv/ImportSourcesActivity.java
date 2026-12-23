@@ -398,7 +398,7 @@ public class ImportSourcesActivity extends LayaliActivity {
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, WRAP, 1f);
         mlp.setMarginStart(dp(12));
         top.addView(mid, mlp);
-        TextView host = Theme.text(this, Catalog.safeSourceLabel(row.source), 15, Theme.TEXT, true);
+        TextView host = Theme.text(this, CatalogSources.safeSourceLabel(row.source), 15, Theme.TEXT, true);
         host.setMaxLines(1);
         host.setEllipsize(TextUtils.TruncateAt.END);
         mid.addView(host);
@@ -483,27 +483,27 @@ public class ImportSourcesActivity extends LayaliActivity {
     private void addSelected() {
         List<Source> merged = new ArrayList<>(StoreSources.loadSources());
         Set<String> keys = new HashSet<>();
-        for (Source s : merged) keys.add(Catalog.sourceKey(s) + "|" + (s.url == null ? "" : s.url.trim()));
+        for (Source s : merged) keys.add(CatalogHealth.sourceKey(s) + "|" + (s.url == null ? "" : s.url.trim()));
         int added = 0;
         long now = System.currentTimeMillis();
         for (Row row : rows) {
             if (!row.selected) continue;
             Source s = row.source;
-            String k = Catalog.sourceKey(s) + "|" + (s.url == null ? "" : s.url.trim());
+            String k = CatalogHealth.sourceKey(s) + "|" + (s.url == null ? "" : s.url.trim());
             if (!keys.add(k)) continue;
             s.enabled = true;
             merged.add(s);
             added++;
             int state = row.status == ST_EXPIRED ? 3
                     : (row.status == ST_USABLE || row.status == ST_CONNECTED || row.status == ST_IN_USE) ? 1 : 2;
-            StoreHealth.recordSourceStatus(Catalog.sourceKey(s), state,
+            StoreHealth.recordSourceStatus(CatalogHealth.sourceKey(s), state,
                     state == 1 ? now : 0, state != 1 ? now : 0, row.expMs,
                     row.status == ST_IN_USE ? "in_use" : "");
         }
         int active = StoreSources.activeSourceIndex();
         if (active < 0) active = 0;
         StoreSources.saveSources(merged, active);
-        if (added > 0) Catalog.get().refresh(getApplicationContext(), "");
+        if (added > 0) CatalogSources.refresh(getApplicationContext(), "");
         ExpiryReminder.ensureScheduled(getApplicationContext());
         Toast.makeText(this, getString(R.string.import_done, added), Toast.LENGTH_LONG).show();
         finish();

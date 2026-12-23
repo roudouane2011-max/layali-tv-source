@@ -52,10 +52,10 @@ public class GuideActivity extends LayaliActivity {
         Store.init(this);
         winStart = GuidePolicy.windowStart(System.currentTimeMillis());
         setContentView(build());
-        Catalog.get().ensureLoaded(this);
+        CatalogSources.ensureLoaded(this);
         rebuildAsync();
-        if (Catalog.get().epgMode() == 2) {
-            Catalog.get().ensureBulkEpg(this::rebuildAsync);
+        if (CatalogEpg.epgMode() == 2) {
+            CatalogEpg.ensureBulkEpg(this::rebuildAsync);
         }
     }
 
@@ -112,7 +112,7 @@ public class GuideActivity extends LayaliActivity {
             // EPG belongs to the active source: its channels first (free
             // catalogue rows have tvg-id slugs the panel cannot answer),
             // then numeric-id channels, then the rest.
-            String active = Catalog.get().activeSourceLabel();
+            String active = CatalogSources.activeSourceLabel();
             List<Channel> mine = new ArrayList<>();
             List<Channel> numeric = new ArrayList<>();
             List<Channel> rest = new ArrayList<>();
@@ -143,13 +143,13 @@ public class GuideActivity extends LayaliActivity {
                 if (sel >= rows.size()) sel = Math.max(0, rows.size() - 1);
                 boolean anyBlock = false;
                 for (Channel c : rows) {
-                    if (!Catalog.get().epgFor(c).isEmpty()) { anyBlock = true; break; }
+                    if (!CatalogEpg.epgFor(c).isEmpty()) { anyBlock = true; break; }
                 }
                 if (rows.isEmpty()) {
                     stateText.setText(R.string.guide_empty);
                     stateText.setVisibility(View.VISIBLE);
-                } else if (!anyBlock && (Catalog.get().epgMode() == 0
-                        || Catalog.get().isEpgBulkLoaded())) {
+                } else if (!anyBlock && (CatalogEpg.epgMode() == 0
+                        || CatalogEpg.isEpgBulkLoaded())) {
                     // Honest empty state: no EPG source, or EPG arrived empty.
                     stateText.setText(R.string.guide_empty);
                     stateText.setVisibility(View.VISIBLE);
@@ -171,7 +171,7 @@ public class GuideActivity extends LayaliActivity {
      * first) — rows stay visible meanwhile, never a stuck loading screen.
      */
     private void fetchVisibleEpg() {
-        if (rows.isEmpty() || Catalog.get().epgMode() != 1) return;
+        if (rows.isEmpty() || CatalogEpg.epgMode() != 1) return;
         int visible = guide.getHeight() > 0
                 ? Math.max(1, (guide.getHeight() - dp(30)) / dp(54)) : 12;
         int[] range = GuidePolicy.fetchRange(sel, visible, rows.size());
@@ -179,18 +179,18 @@ public class GuideActivity extends LayaliActivity {
         final boolean[] any = {false};
         for (int i = range[0]; i < range[1]; i++) {
             final Channel c = rows.get(i);
-            if (!Catalog.get().epgFor(c).isEmpty()) any[0] = true;
-            if (c.epgId.isEmpty() || Catalog.get().epgKnown(c)) continue;
+            if (!CatalogEpg.epgFor(c).isEmpty()) any[0] = true;
+            if (c.epgId.isEmpty() || CatalogEpg.epgKnown(c)) continue;
             pending[0]++;
-            Catalog.get().ensureEpgFor(this, c, () -> {
+            CatalogEpg.ensureEpgFor(this, c, () -> {
                 if (isFinishing()) return;
-                if (!Catalog.get().epgFor(c).isEmpty()) any[0] = true;
+                if (!CatalogEpg.epgFor(c).isEmpty()) any[0] = true;
                 guide.invalidate();
                 if (--pending[0] <= 0 && !any[0] && !bulkFallbackTried) {
                     bulkFallbackTried = true;
                     stateText.setText(R.string.guide_loading);
                     stateText.setVisibility(View.VISIBLE);
-                    Catalog.get().ensureBulkEpg(() -> {
+                    CatalogEpg.ensureBulkEpg(() -> {
                         stateText.setVisibility(View.GONE);
                         rebuildAsync();
                     });
@@ -300,7 +300,7 @@ public class GuideActivity extends LayaliActivity {
                         nameW - dp(16), TextUtils.TruncateAt.END).toString();
                 cv.drawText(name, w - dp(8), top + rowH / 2 + dp(5), paint);
 
-                for (EpgProgramme p : Catalog.get().epgFor(c)) {
+                for (EpgProgramme p : CatalogEpg.epgFor(c)) {
                     float[] blk = GuidePolicy.block(p.startMs, p.endMs, winStart, gridW);
                     if (blk == null) continue;
                     RectF r = new RectF(blk[0] + dp(2), top + dp(5),

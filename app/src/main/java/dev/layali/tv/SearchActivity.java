@@ -239,7 +239,7 @@ public class SearchActivity extends LayaliActivity {
             return;
         }
         final String qn = normalize(q);
-        final java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
+        final java.util.Set<String> adultAllowed = CatalogAlternatives.adultAllowedLabels();
         final boolean hideBad = StoreSettings.hideUnavailable();
         new Thread(() -> {
             ArrayList<Channel> movies = new ArrayList<>();
@@ -247,8 +247,8 @@ public class SearchActivity extends LayaliActivity {
             ArrayList<Channel> live = new ArrayList<>();
             int mCount = 0, sCount = 0, lCount = 0;
             for (Channel c : Catalog.get().all()) {
-                if (Catalog.get().isAdultBlocked(c, adultAllowed)) continue;
-                if (hideBad && Catalog.get().healthStateFor(c.url) >= 2) continue;
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
+                if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
                 boolean match;
                 if (hasArabic(qn)) {
                     match = normalize(c.name).contains(qn) || normalize(c.group).contains(qn);

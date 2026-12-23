@@ -136,7 +136,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             sb.append(" \u00B7 ").append(displayHost(s));
             return sb.toString();
         }
-        int[] st = Catalog.get().sourceStatsFor(s);
+        int[] st = CatalogHealth.sourceStatsFor(s);
         if (st != null) {
             sb.append(" \u00B7 ").append(getString(R.string.count_channels, st[0]));
             if (st[1] > 0) {
@@ -150,7 +150,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         } else {
             sb.append(" \u00B7 ").append(displayHost(s));
         }
-        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
+        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(s));
         if (ss != null && ss.expMs > 0) {
             sb.append(" \u00B7 ").append(getString(R.string.src_expires,
                     new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(ss.expMs))));
@@ -164,7 +164,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     /** Ring color by persisted status (mirrors statusPill, incl. import-probe busy). */
     private int statusRingColor(Source s) {
         if (!s.enabled) return 0xFF71717A;
-        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
+        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(s));
         if (ss == null || ss.state == 0) return 0xFF71717A;
         if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) return 0xFFD97706;
         if (ss.state == 1) return 0xFF22C55E;
@@ -180,7 +180,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     }
 
     private void configureStatusPill(TextView t, Source s) {
-        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
+        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(s));
         int res;
         int bg;
         int fg = Color.WHITE;
@@ -242,7 +242,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             }
             SbSync.syncNow((ok, msg) -> {
                 Toast.makeText(SourcesActivity.this, SbMessages.describe(SourcesActivity.this, msg), Toast.LENGTH_LONG).show();
-                if (ok) Catalog.get().refresh(getApplicationContext(), "");
+                if (ok) CatalogSources.refresh(getApplicationContext(), "");
                 refresh();
             });
         });
@@ -336,7 +336,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         paintFree.run();
         freeToggle.setOnClickListener(v -> {
             boolean on = !StoreSettings.freeCatalogOn();
-            Catalog.get().setFreeCatalog(getApplicationContext(), on);
+            CatalogSources.setFreeCatalog(getApplicationContext(), on);
             paintFree.run();
             Toast.makeText(this, on ? R.string.free_catalog_on : R.string.free_catalog_off,
                     Toast.LENGTH_SHORT).show();
@@ -406,11 +406,11 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         int connected = 0;
         for (Source s : allSources) {
             if (s.enabled) {
-                StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
+                StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(s));
                 if (ss != null && ss.state == 1) connected++;
             }
             if (!query.isEmpty()
-                    && !Catalog.safeSourceLabel(s).toLowerCase(Locale.ROOT).contains(query)
+                    && !CatalogSources.safeSourceLabel(s).toLowerCase(Locale.ROOT).contains(query)
                     && !displayHost(s).toLowerCase(Locale.ROOT).contains(query)) continue;
             visibleSources.add(s);
         }
@@ -448,11 +448,11 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         Source activeSrc = activeIdx >= 0 && activeIdx < allSources.size() ? allSources.get(activeIdx) : null;
         int newActive = 0;
         if (activeSrc != null) {
-            String ak = Catalog.sourceKey(activeSrc);
+            String ak = CatalogHealth.sourceKey(activeSrc);
             String au = activeSrc.url == null ? "" : activeSrc.url.trim();
             for (int i = 0; i < allSources.size(); i++) {
                 Source c = allSources.get(i);
-                if (Catalog.sourceKey(c).equals(ak)
+                if (CatalogHealth.sourceKey(c).equals(ak)
                         && au.equals(c.url == null ? "" : c.url.trim())) {
                     newActive = i;
                     break;
@@ -460,7 +460,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             }
         }
         StoreSources.saveSources(new ArrayList<>(allSources), newActive);
-        Catalog.get().refresh(getApplicationContext(), "");
+        CatalogSources.refresh(getApplicationContext(), "");
     }
 
     private void setLifted(View card, boolean lifted) {
@@ -622,9 +622,9 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             holder.icon.setImageResource(typeIcon(s));
             holder.icon.setColorFilter(holder.itemView.hasFocus() ? Theme.GOLD : Theme.BRAND_SOFT);
             boolean isActive = allSources.indexOf(s) == StoreSources.activeSourceIndex();
-            holder.nm.setText(CategoryLabels.freeName(SourcesActivity.this, Catalog.safeSourceLabel(s)) + (isActive ? "  \u2713" : ""));
+            holder.nm.setText(CategoryLabels.freeName(SourcesActivity.this, CatalogSources.safeSourceLabel(s)) + (isActive ? "  \u2713" : ""));
             holder.nm.setTextColor(holder.itemView.hasFocus() ? Theme.GOLD : Theme.TEXT);
-            StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
+            StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(s));
             String status = !s.enabled ? getString(R.string.status_disabled)
                     : ss == null || ss.state == 0 ? getString(R.string.status_unknown)
                     : ss.state == 3 ? getString(R.string.status_expired)
@@ -633,7 +633,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             holder.sub.setText("\u25CF " + status + " \u00B7 " + statsLine(s));
             holder.sub.setTextColor(statusRingColor(s) == 0xFF22C55E ? 0xFF86EFAC
                     : statusRingColor(s) == 0xFFEF4444 ? 0xFFFCA5A5 : Theme.MUTED);
-            holder.itemView.setContentDescription(CategoryLabels.freeName(SourcesActivity.this, Catalog.safeSourceLabel(s)) + ": " + status);
+            holder.itemView.setContentDescription(CategoryLabels.freeName(SourcesActivity.this, CatalogSources.safeSourceLabel(s)) + ": " + status);
         }
     }
 
@@ -651,7 +651,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                 getString(s.enabled ? R.string.src_disable : R.string.src_enable),
                 getString(R.string.sources_delete)};
         new android.app.AlertDialog.Builder(this)
-                .setTitle(CategoryLabels.freeName(this, Catalog.safeSourceLabel(s)))
+                .setTitle(CategoryLabels.freeName(this, CatalogSources.safeSourceLabel(s)))
                 .setItems(items, (d, which) -> {
                     switch (which) {
                         case 0:
@@ -682,7 +682,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                         : TrustPolicy.SRC_DEGRADED;
                 // Probe success is not catalogue freshness: lastOk
                 // only advances on a real catalogue load.
-                StoreHealth.recordSourceStatus(Catalog.sourceKey(s), state,
+                StoreHealth.recordSourceStatus(CatalogHealth.sourceKey(s), state,
                         0, state != 1 ? now : 0, out.expMs,
                         out.status == PU_IN_USE ? "in_use" : out.detail);
                 Toast.makeText(SourcesActivity.this,
@@ -698,7 +698,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         if (idx < 0 || idx >= allSources.size()) return;
         // One writer only: catalogue refresh decides status; a
         // parallel probe raced it and overwrote the truth.
-        Catalog.get().refresh(getApplicationContext(), "");
+        CatalogSources.refresh(getApplicationContext(), "");
     }
 
     private void toggleSource(final int idx) {
@@ -719,7 +719,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         Source cur = allSources.get(idx);
         cur.enabled = !cur.enabled;
         StoreSources.saveSources(allSources, StoreSources.activeSourceIndex());
-        Catalog.get().refresh(getApplicationContext(), "");
+        CatalogSources.refresh(getApplicationContext(), "");
         refresh();
     }
 
@@ -727,7 +727,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         if (idx < 0 || idx >= allSources.size()) return;
         new android.app.AlertDialog.Builder(this)
                 .setMessage(getString(R.string.src_delete_confirm,
-                        Catalog.safeSourceLabel(allSources.get(idx))))
+                        CatalogSources.safeSourceLabel(allSources.get(idx))))
                 .setPositiveButton(R.string.sources_delete, (d, w) -> deleteSource(idx))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -739,7 +739,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                 undoActive >= 0 ? undoActive : 0);
         undoSnapshot = null;
         if (undoBar != null) undoBar.setVisibility(View.GONE);
-        Catalog.get().refresh(getApplicationContext(), "");
+        CatalogSources.refresh(getApplicationContext(), "");
         refresh();
     }
 
@@ -755,7 +755,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
 
     private boolean isConnected(Source s) {
         if (!s.enabled) return false;
-        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(s));
+        StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(s));
         return ss != null && ss.state == 1;
     }
 
@@ -858,7 +858,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                         : (out.status == PU_CONNECTED || out.status == PU_IN_USE) ? 1
                         : TrustPolicy.SRC_DEGRADED;
                 String err = out.status == PU_IN_USE ? "in_use" : out.detail;
-                StoreHealth.recordSourceStatus(Catalog.sourceKey(s), state,
+                StoreHealth.recordSourceStatus(CatalogHealth.sourceKey(s), state,
                         0, state != 1 ? now : 0, out.expMs, err);
                 if (state == 1) {
                     Toast.makeText(SourcesActivity.this,
@@ -901,7 +901,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     private void useSource(int idx) {
         StoreSources.setActiveSource(idx);
         Source s = StoreSources.loadSource();
-        if (s != null) Catalog.get().refresh(getApplicationContext(), s.playlistUrl());
+        if (s != null) CatalogSources.refresh(getApplicationContext(), s.playlistUrl());
         Toast.makeText(this, getString(R.string.sources_active), Toast.LENGTH_SHORT).show();
         refresh();
     }
@@ -922,7 +922,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         }
         if (wasActive) {
             Source s = StoreSources.loadSource();
-            if (s != null) Catalog.get().refresh(getApplicationContext(), s.playlistUrl());
+            if (s != null) CatalogSources.refresh(getApplicationContext(), s.playlistUrl());
         }
         refresh();
     }

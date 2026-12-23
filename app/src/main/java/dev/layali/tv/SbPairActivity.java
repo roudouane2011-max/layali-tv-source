@@ -170,7 +170,7 @@ public class SbPairActivity extends LayaliActivity {
                         if (!alive) return;
                         statusText.setText(getString(
                             R.string.pair_linked_count, count));
-                        if (ok) Catalog.get().refresh(this, "");
+                        if (ok) CatalogSources.refresh(this, "");
                     });
                     return;
                 }

@@ -174,6 +174,7 @@ docs/                             BUILD · ARCHITECTURE · PRIVACY · SYNC-E2E �
 
 ## تعديلات من المساعد
 
+* **2026-12-23 — تعديل تم من طرف Buffy (Freebuff):** تقسيم `Catalog` (1,967 سطرًا) إلى `Catalog` كأساس للحالة والمستمعين والمهام، وخمسة أصناف مجالات: `CatalogSources`، `CatalogHealth`، `CatalogAlternatives`، `CatalogEpg`، `CatalogPublish`، بنفس مفاتيح التفضيلات وقفل `Catalog.get()` كما كان، وحُدّث المستدعون واختبارات قراءة المصدر. البوابة 61/61 والبناء أخضر.
 * **2026-12-23 — تعديل تم من طرف Buffy (Freebuff):** تقسيم `Store` (2,108 أسطر) إلى `Store` كأساس للتخزين (`init`/`sp`/المساعدات) و12 صنفًا حسب المجال: `StoreSources`، `StoreProfiles`، `StoreHistory`، `StorePins`، `StoreFavourites`، `StoreSettings`، `StoreTracks`، `StoreHealth`، `StoreFocus`، `StoreSession`، `StoreLicence`، `StoreSync`، بنفس مفاتيح التفضيلات وقفل `Store.class` كما كان، وحُدّث المستدعون والاختبارات التي تقرأ المصدر. البوابة 61/61 والبناء أخضر.
 * **2026-12-23 — تعديل تم من طرف Buffy (Freebuff):** سبع تحسينات بند 1–7 من
   القائمة المقترحة: (1) تغطية مسار جهازين لتشفير المزامنة باختبار نقي

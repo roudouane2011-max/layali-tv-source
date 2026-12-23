@@ -21,7 +21,7 @@ import dev.layali.tv.guard.Guard;
  * honestly.
  *
  * v1.103 fix: resolution is asynchronous with a deadline. The old
- * implementation called Catalog.get().ensureLoaded() (which only
+ * implementation called CatalogSources.ensureLoaded() (which only
  * *posts* the load) and then walked Catalog.get().all() on the same
  * UI frame — on a cold start that list is empty, so every external
  * Watch-Next tap showed "missing" and dumped the user on Home. Now:
@@ -65,7 +65,7 @@ public class DeepLinkActivity extends LayaliActivity {
         Store.init(this);
         final String key = WatchNextPolicy.keyFrom(getIntent() == null ? null
                 : String.valueOf(getIntent().getData()));
-        Catalog.get().ensureLoaded(this);
+        CatalogSources.ensureLoaded(this);
         final Context app = getApplicationContext();
         new Thread(new Runnable() {
             @Override public void run() {
@@ -116,7 +116,7 @@ public class DeepLinkActivity extends LayaliActivity {
             }
         }
         // v1.93: deep link must not bypass the kids/adult gate.
-        if (found != null && Catalog.get().isAdultBlocked(found)) return null;
+        if (found != null && CatalogAlternatives.isAdultBlocked(found)) return null;
         return found;
     }
 

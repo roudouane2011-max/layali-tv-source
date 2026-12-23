@@ -80,7 +80,7 @@ public final class ExpiryReminder {
                 if (s == null || !s.enabled) continue;
                 Source eff = s.type == Source.M3U ? s.derivedXtream() : s;
                 if (eff == null || eff.type != Source.XTREAM) continue;
-                String key = Catalog.sourceKey(s);
+                String key = CatalogHealth.sourceKey(s);
                 StoreHealth.SourceStatus st = StoreHealth.sourceStatus(key);
                 long exp = st != null ? st.expMs : -1;
                 if (checked < MAX_CHECKS) {
@@ -108,7 +108,7 @@ public final class ExpiryReminder {
                     body.append(ctx.getString(
                             lv == ExpiryPolicy.EXPIRED
                                     ? R.string.expiry_line_expired : R.string.expiry_line_soon,
-                            Catalog.safeSourceLabel(s), fmt.format(new Date(exp))));
+                            CatalogSources.safeSourceLabel(s), fmt.format(new Date(exp))));
                     lines++;
                 } else {
                     extra++;

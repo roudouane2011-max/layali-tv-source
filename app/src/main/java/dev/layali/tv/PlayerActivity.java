@@ -1138,15 +1138,15 @@ public class PlayerActivity extends LayaliActivity {
         Channel c = list.get(pos);
         // Adult filter gate: covers zapping into, or opening from history, a +18 channel
         // that predates the filter. Skip forward to the next allowed channel, or exit.
-        java.util.Set<String> adultAllowed = Catalog.get().adultAllowedLabels();
-        if (Catalog.get().isAdultBlocked(c, adultAllowed)) {
+        java.util.Set<String> adultAllowed = CatalogAlternatives.adultAllowedLabels();
+        if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) {
             Guard.log(Level.WARN, "player", "adult blocked by filter");
             Toast.makeText(this, R.string.adult_blocked, Toast.LENGTH_SHORT).show();
             int n = list.size();
             int next = -1;
             for (int step = 1; step < n; step++) {
                 int np = (pos + step) % n;
-                if (!Catalog.get().isAdultBlocked(list.get(np), adultAllowed)) { next = np; break; }
+                if (!CatalogAlternatives.isAdultBlocked(list.get(np), adultAllowed)) { next = np; break; }
             }
             if (next < 0) { finish(); return; }
             pos = next;
@@ -1235,9 +1235,9 @@ public class PlayerActivity extends LayaliActivity {
         postDelayed(() -> {
             if (epgGen != playGen || isFinishing()) return;
             updateEpgInfo();
-            if ("live".equals(contentModeStr) && Catalog.get().epgMode() != 0
+            if ("live".equals(contentModeStr) && CatalogEpg.epgMode() != 0
                     && StoreSettings.settingInt("epgauto", 0) == 0) {
-                Catalog.get().ensureEpgFor(this, epgChannel,
+                CatalogEpg.ensureEpgFor(this, epgChannel,
                         () -> { if (epgGen == playGen) updateEpgInfo(); });
             }
         }, 4000);
@@ -1444,7 +1444,7 @@ public class PlayerActivity extends LayaliActivity {
                     // Resolve through the record's ORIGIN source (its label), not the
                     // active source — a stremio:// rep from a non-active addon must
                     // fetch its manifest from that addon, otherwise HTTP 404.
-                    Source s = Catalog.sourceByLabel(ch.sourceName);
+                    Source s = CatalogHealth.sourceByLabel(ch.sourceName);
                     boolean wantStalker = marker.startsWith("stalker://");
                     if (s == null || (wantStalker && s.type != Source.STALKER)
                             || (!wantStalker && s.type != Source.STREMIO)) {
@@ -2117,20 +2117,20 @@ public class PlayerActivity extends LayaliActivity {
             if (epgBar != null && epgBar.getVisibility() == View.VISIBLE) epgBar.setVisibility(View.GONE);
             return;
         }
-        if (Catalog.get().epgMode() == 0 || StoreSettings.settingInt("epgauto", 0) == 1) return;
+        if (CatalogEpg.epgMode() == 0 || StoreSettings.settingInt("epgauto", 0) == 1) return;
         Channel c = list.get(pos);
         long now = System.currentTimeMillis();
-        java.util.List<EpgProgramme> l = Catalog.get().epgFor(c);
-        EpgProgramme cur = Catalog.currentProgramme(l, now);
-        EpgProgramme nxt = Catalog.nextProgramme(l, now);
+        java.util.List<EpgProgramme> l = CatalogEpg.epgFor(c);
+        EpgProgramme cur = CatalogEpg.currentProgramme(l, now);
+        EpgProgramme nxt = CatalogEpg.nextProgramme(l, now);
         String text;
         if (cur != null) {
             text = getString(R.string.epg_now) + ": " + cur.title + " · " + timeFmt(cur.endMs);
             if (nxt != null) text += "    " + getString(R.string.epg_next) + ": " + nxt.title + " " + timeFmt(nxt.startMs);
         } else if (nxt != null) {
             text = getString(R.string.epg_next) + ": " + nxt.title + " " + timeFmt(nxt.startMs);
-        } else if (!Catalog.get().epgKnown(c)
-                || (Catalog.get().epgMode() == 1 && !Catalog.get().isEpgBulkLoaded())) {
+        } else if (!CatalogEpg.epgKnown(c)
+                || (CatalogEpg.epgMode() == 1 && !CatalogEpg.isEpgBulkLoaded())) {
             text = getString(R.string.epg_loading);
         } else {
             text = "";
@@ -2378,11 +2378,11 @@ public class PlayerActivity extends LayaliActivity {
             StringBuilder text = new StringBuilder();
             text.append(ZapPolicy.number(idx)).append("  ").append(name);
             if (StoreFavourites.isFav(c)) text.append("  \u2605");
-            java.util.List<EpgProgramme> epg = Catalog.get().epgFor(c);
+            java.util.List<EpgProgramme> epg = CatalogEpg.epgFor(c);
             if (epg != null && !epg.isEmpty()) {
                 long now = System.currentTimeMillis();
-                EpgProgramme cur = Catalog.currentProgramme(epg, now);
-                EpgProgramme nxt = Catalog.nextProgramme(epg, now);
+                EpgProgramme cur = CatalogEpg.currentProgramme(epg, now);
+                EpgProgramme nxt = CatalogEpg.nextProgramme(epg, now);
                 if (cur != null) {
                     text.append("\n").append(getString(R.string.epg_now)).append(": ").append(cur.title);
                     if (nxt != null) text.append("  \u00B7  ").append(getString(R.string.epg_next)).append(": ").append(nxt.title);
@@ -2547,11 +2547,11 @@ public class PlayerActivity extends LayaliActivity {
         hidePlayerSettings();
         guideList.removeAllViews();
         final Channel c = list.get(pos);
-        java.util.List<EpgProgramme> l = Catalog.get().epgFor(c);
+        java.util.List<EpgProgramme> l = CatalogEpg.epgFor(c);
         long now = System.currentTimeMillis();
         if (l.isEmpty()) {
-            boolean bulkPending = Catalog.get().epgMode() == 1 && !Catalog.get().isEpgBulkLoaded();
-            boolean known = (Catalog.get().epgKnown(c) || Catalog.get().epgMode() == 0) && !bulkPending;
+            boolean bulkPending = CatalogEpg.epgMode() == 1 && !CatalogEpg.isEpgBulkLoaded();
+            boolean known = (CatalogEpg.epgKnown(c) || CatalogEpg.epgMode() == 0) && !bulkPending;
             TextView none = Theme.text(this, getString(known ? R.string.epg_none : R.string.epg_loading), 14, Theme.MUTED, false);
             none.setPadding(dp(12), dp(10), dp(12), dp(10));
             guideList.addView(none);
@@ -2565,8 +2565,8 @@ public class PlayerActivity extends LayaliActivity {
                         if (guidePanel != null && guidePanel.getVisibility() == View.VISIBLE) showGuide();
                     }
                 };
-                if (bulkPending) Catalog.get().ensureBulkEpg(redisplay);
-                else Catalog.get().ensureEpgFor(this, c, redisplay);
+                if (bulkPending) CatalogEpg.ensureBulkEpg(redisplay);
+                else CatalogEpg.ensureEpgFor(this, c, redisplay);
             }
             return;
         }
@@ -2586,7 +2586,7 @@ public class PlayerActivity extends LayaliActivity {
         java.util.List<EpgProgramme> rows = new java.util.ArrayList<>(
                 past.subList(pastFrom, past.size()));
         rows.addAll(window);
-        final Source srcForCatchup = Catalog.sourceByLabel(c.sourceName);
+        final Source srcForCatchup = CatalogHealth.sourceByLabel(c.sourceName);
         int shown = 0;
         for (final EpgProgramme p : rows) {
             if (++shown > 52) break;
@@ -2716,12 +2716,11 @@ public class PlayerActivity extends LayaliActivity {
         // Rank copies of the same unified channel by MEASURED StreamScore:
         // healthy/unknown first, suspect next, dead last; tried URLs skipped.
         Channel cur = list.get(pos);
-        Catalog cat = Catalog.get();
         List<FallbackPolicy.Candidate> cands = new ArrayList<>();
-        for (Channel alt : cat.alternativesFor(cur)) {
+        for (Channel alt : CatalogAlternatives.alternativesFor(cur)) {
             if (alt == null || alt.url == null || alt.url.isEmpty()) continue;
-            cands.add(new FallbackPolicy.Candidate(alt, cat.scoreForUrl(alt.url),
-                    cat.healthStateFor(alt.url)));
+            cands.add(new FallbackPolicy.Candidate(alt, CatalogHealth.scoreForUrl(alt.url),
+                    CatalogHealth.healthStateFor(alt.url)));
         }
         List<Channel> ordered = FallbackPolicy.order(cands, currentPlayKey(), triedUrls,
                 differentSourceOnly, cur.sourceName);
@@ -2739,7 +2738,7 @@ public class PlayerActivity extends LayaliActivity {
             recovery.reset();
             qualityDowngraded = false;
             playbackStartedAt = SystemClock.elapsedRealtime();
-            String altLabel = Catalog.displayLabel(alt.sourceName);
+            String altLabel = CatalogSources.displayLabel(alt.sourceName);
             String shown = altLabel.isEmpty() ? alt.group : altLabel;
             Guard.log(Level.INFO, "player", "failover to alternative (source type only)");
             if (status != null && shown != null && !shown.isEmpty()) {

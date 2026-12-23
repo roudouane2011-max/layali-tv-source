@@ -17,7 +17,7 @@ public class LiveFixTest {
     }
     public static void main(String[] args) {
         String pkg = "app/src/main/java/dev/layali/tv/";
-        String catalog = read(pkg + "Catalog.java");
+        String catalog = read(pkg + "Catalog.java") + read(pkg + "CatalogSources.java") + read(pkg + "CatalogPublish.java") + read(pkg + "CatalogEpg.java") + read(pkg + "CatalogHealth.java") + read(pkg + "CatalogAlternatives.java");
         String db = read(pkg + "CatalogDb.java");
         String account = read(pkg + "AccountActivity.java");
         String appNav = read(pkg + "AppNav.java");
@@ -53,7 +53,7 @@ public class LiveFixTest {
 
         // R ring + account honesty: free sources counted, no 4-source cap,
         // no hard-coded free "connected", failing source named.
-        check("ring counts free", appNav.contains("Catalog.enabledSources()"));
+        check("ring counts free", appNav.contains("CatalogSources.enabledSources()"));
         check("account no 4 cap", !account.contains("shown >= 4"));
         check("account free honest", !account.contains("acct_sources_status"));
         check("account names failing", account.contains("DiagActivity.class"));

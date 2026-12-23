@@ -157,9 +157,9 @@ public final class XtreamCatalog {
         for (Source raw : ordered) {
             Source eff = raw.type == Source.XTREAM ? raw : raw.derivedXtream();
             if (eff == null) continue;
-            if (!seen.add(Catalog.sourceKey(raw))) continue;
+            if (!seen.add(CatalogHealth.sourceKey(raw))) continue;
             if (fallback == null) fallback = eff;
-            StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(Catalog.sourceKey(raw));
+            StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(raw));
             if (ss == null || ss.state == 0 || ss.state == 1) return eff;
         }
         return fallback;
