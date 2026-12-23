@@ -6,7 +6,7 @@
 **Java نقيّ** بلا أي `import android.*`. الغلاف (`*Activity`, `AppNav`,
 `ImageLoader`, `PlayerActivity`) يقرأ الحالة من النواة وينفّذ فقط.
 
-الفائدة العملية: 82 صنفًا نقيًّا تُترجم وتُختبر على JVM عادي في ثوانٍ، و55
+الفائدة العملية: 87 صنفًا نقيًّا تُترجم وتُختبر على JVM عادي في ثوانٍ، و61
 مجموعة اختبار لا تحتاج محاكيًا ولا جهازًا. `test/ApiLevelTest.java` يضمن أن
 أي صنف نقيّ جديد يدخل البوابة تلقائيًا.
 
@@ -16,7 +16,9 @@ app/src/main/java/dev/layali/tv/
 │                       StreamScore, CatalogMerge, SourceHealth, EpgParser,
 │                       ResolveRules, UpdatePolicy, WatchNextPolicy,
 │                       PinPolicy, IoUtil, SbCrypto, SbJson, SbMerge,
-│                       SyncKeyEnvelope, SyncCipher, SyncKeyPolicy …
+│                       SyncKeyEnvelope, SyncCipher, SyncKeyPolicy,
+│                       FallbackPolicy, RecoveryPolicy, ChannelPanelPolicy,
+│                       ProfileLockPolicy, ProgrammeReminderPolicy …
 ├── navigation (pure)   NavPolicy, FocusDirectionPolicy, RailFocusPolicy,
 │                       BrowseFocusPolicy, TopBarPolicy, FocusLanding,
 │                       HomePolicy, PlayerKeysPolicy, SearchFocusPolicy …
@@ -60,8 +62,9 @@ app/src/main/java/dev/layali/tv/
 `SbSync` يدفع/يسحب صفوف `layali_sync_records` لكل ملف شخصي، والدمج
 last-write-wins في `SbMerge` (نقيّ، مختبَر). الحمولة مشفّرة `l1:` بمفتاح
 مشتق من معرّف الحساب (PBKDF2) — حماية ضد انكشاف جدول المزامنة، وليست
-E2E بمفتاح مستخدم. تشفير E2E (`l2:`) مخطط للمرحلة 5 من دمج فرع Arena
-ولم يُفعَّل بعد؛ لا يُدَّعى هنا قبل إصلاح موانعه وإثباته على جهازين.
+E2E بمفتاح مستخدم. تشفير E2E (`l2:`) كامل في الكود ويغطي مسار الجهازين
+اختبار نقي (`SyncTwoDeviceTest`)، لكنه ما زال مطفأً افتراضيًا حتى إنشاء
+جدول `layali_account_keys` في Supabase وتفعيله صراحةً من صفحة الحساب.
 التلفاز يبدأ جلسة حقرنة (`SbPairing` + `SbClient.createPairing`) برمز
 6 أرقام، والهاتف يؤكّد عبر RPC، ثم يستبدل التلفاز الرمز بجلسة حقيقية
 **مرة واحدة**.

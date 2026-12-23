@@ -94,3 +94,13 @@ phone/PhonePolicy
 ZapPolicy
 
 TrailerPolicy
+
+FallbackPolicy
+
+RecoveryPolicy
+
+ChannelPanelPolicy
+
+ProfileLockPolicy
+
+ProgrammeReminderPolicy

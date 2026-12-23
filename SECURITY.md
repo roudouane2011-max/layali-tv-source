@@ -5,7 +5,7 @@
 Write to **security@elgoleadevl.com** (or open a *private* security advisory on
 this repository). Do not open a public issue for anything that can be
 exploited. Please include the app version (Settings → About shows
-`1.112 (113)`), the Android version and, if you can, the redacted diagnostic
+`1.113 (114)`), the Android version and, if you can, the redacted diagnostic
 bundle from **Settings → Diagnostics** (the export runs
 `guard/Redactor` over every line, so credentials are already masked).
 

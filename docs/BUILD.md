@@ -32,14 +32,31 @@
 ### التوقيع
 
 `app/build.gradle` يقرأ `../layali-keys/signing.properties` (خارج المشروع، غير
-مُتتبَّع) أو متغيّرات البيئة `LAYALI_KS_PASS` / `LAYALI_KEY_PASS`. لا يوجد أي
-مسار أو كلمة سر داخل المستودع، و`build.gradle` لا يولّد مفتاحًا بصمت أبدًا.
+مُتتبَّع) أو متغيّرات البيئة `LAYALI_KS_FILE` (مسار المفتاح) و`LAYALI_KS_PASS` /
+`LAYALI_KEY_PASS`. يُطبَّق `signingConfig` تلقائيًا فقط عندما يوجد ملف المفتاح
+وتُقدَّم كلمتا السر؛ بدونهما يبقى `assembleRelease` غير موقّع ولا يفشل البناء.
+لا يوجد أي مسار أو كلمة سر داخل المستودع، و`build.gradle` لا يولّد مفتاحًا
+بصمت أبدًا.
 
 ```
 storeFile=../layali-keys/layali-release.keystore
 storePassword=...
 keyAlias=layali
 keyPassword=...
+```
+
+```bash
+# مثال: مفتاح في أي مسار خارج الشجرة
+export LAYALI_KS_FILE=/secure/path/layali-release.keystore
+export LAYALI_KS_PASS=... LAYALI_KEY_PASS=...
+./gradlew --no-daemon :app:assembleRelease
+```
+
+بعد البناء تحقّق من التوقيع ثم ثبّت على جهاز حقيقي:
+
+```bash
+apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 ### R8
@@ -82,8 +99,8 @@ tools/run-tests.sh          # Linux / macOS / Git Bash / CI
 ./run_tests.ps1             # Windows PowerShell
 ```
 
-* `test/sources.txt` — الأصناف التي تُترجم (82 صنفًا، منها `StalkerClient` و`StremioClient`).
-* `test/suites.txt` — المجموعات بالترتيب (55 مجموعة).
+* `test/sources.txt` — الأصناف التي تُترجم (87 صنفًا، منها `StalkerClient` و`StremioClient`).
+* `test/suites.txt` — المجموعات بالترتيب (61 مجموعة).
 
 `tools/run-tests.sh` و`run_tests.ps1` يقرآن الملفين نفسهما، فلا انحراف بينهما
 مرة أخرى (كان `run_tests.ps1` يشغّل 37 مجموعة من مسار JDK مثبّت داخل السكربت،
@@ -103,7 +120,7 @@ tools/run-tests.sh          # Linux / macOS / Git Bash / CI
 ## 5) قائمة ما قبل الإصدار
 
 1. ارفع `versionCode` و`versionName` في `version.properties`.
-2. `tools/run-tests.sh` → `TEST GATE OK 55/55`.
+2. `tools/run-tests.sh` → `TEST GATE OK 61/61`.
 3. `./gradlew :app:lintDebug` بلا أخطاء `NewApi`.
 4. `./build-win.sh` وثبّت على جهاز Android 7 حقيقي (minSdk 24) — لا يكفي المحاكي.
 5. انشر `layali-version.json` + APK على `elgoleadevl.com/layali/` إن أردت

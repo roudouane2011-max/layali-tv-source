@@ -792,6 +792,9 @@ public class AccountActivity extends LayaliActivity {
                 d.dismiss();
                 toast(getString(R.string.e2e_exists));
                 recreate();
+            } else if ("e2e_key_fetch_failed".equals(msg)) {
+                // Server table layali_account_keys not created yet: say so honestly.
+                toast(getString(R.string.e2e_not_ready));
             } else {
                 toast(getString(R.string.e2e_activate_failed));
             }
@@ -823,6 +826,8 @@ public class AccountActivity extends LayaliActivity {
                         d.dismiss();
                         toast(getString(R.string.e2e_unlocked));
                         recreate();
+                    } else if ("e2e_key_fetch_failed".equals(msg)) {
+                        toast(getString(R.string.e2e_not_ready));
                     } else {
                         toast(getString("e2e_wrong_code".equals(msg)
                                 || "e2e_bad_code".equals(msg)

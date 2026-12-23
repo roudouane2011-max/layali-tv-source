@@ -49,7 +49,9 @@ android {
             def signProps = new Properties()
             def signFile = rootProject.file('../layali-keys/signing.properties')
             if (signFile.exists()) signFile.withInputStream { signProps.load(it) }
-            storeFile file(signProps.getProperty('storeFile', '../layali-keys/layali-release.keystore'))
+            // LAYALI_KS_FILE lets the owner point at a keystore anywhere outside the tree.
+            def ksPath = System.getenv('LAYALI_KS_FILE') ?: signProps.getProperty('storeFile', '../layali-keys/layali-release.keystore')
+            storeFile rootProject.file(ksPath)
             storePassword System.getenv('LAYALI_KS_PASS') ?: signProps.getProperty('storePassword', '')
             keyAlias signProps.getProperty('keyAlias', 'layali')
             keyPassword System.getenv('LAYALI_KEY_PASS') ?: signProps.getProperty('keyPassword', '')
@@ -70,11 +72,16 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'),
                     'r8-manual.pro', 'proguard-rules.pro'
-            // Sign only when the owner's keystore is present (his PC).
+            // Sign only when the owner's keystore is present AND both
+            // passwords are supplied (signing.properties or env vars).
             // CI / this VM have no key: assembleRelease stays unsigned
             // instead of failing, and the key never leaves his PC.
-            def ks = rootProject.file('../layali-keys/layali-release.keystore')
-            if (ks.exists()) signingConfig signingConfigs.release
+            def ks = signingConfigs.release.storeFile
+            if (ks != null && ks.exists()
+                    && signingConfigs.release.storePassword
+                    && signingConfigs.release.keyPassword) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 

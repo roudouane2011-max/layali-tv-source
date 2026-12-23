@@ -13,6 +13,7 @@ public final class MatchBootReceiver extends BroadcastReceiver {
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction()))) return; // v1.93: update kills alarms
         try { Store.init(ctx); } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
         MatchReminder.rescheduleAll(ctx);
+        ProgrammeReminder.rescheduleAll(ctx);
         ExpiryReminder.ensureScheduled(ctx);
     }
 }

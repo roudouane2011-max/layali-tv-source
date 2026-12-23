@@ -55,3 +55,9 @@ SourceListParserTest
 ExpiryPolicyTest
 ZapPolicyTest
 TrailerPolicyTest
+FallbackPolicyTest
+RecoveryPolicyTest
+ChannelPanelPolicyTest
+ProfileLockPolicyTest
+ProgrammeReminderPolicyTest
+SyncTwoDeviceTest

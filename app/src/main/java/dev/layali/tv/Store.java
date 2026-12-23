@@ -212,6 +212,9 @@ public final class Store {
     // ---- favourites / last played (per current profile) ----
     public static boolean isFav(Channel c) { return favs.contains(c.key()); }
 
+    /** Copy of the current profile's favourite keys (channel list filter). */
+    public static synchronized Set<String> favoriteKeys() { return new HashSet<>(favs); }
+
     /** Cheap favourites change stamp for browse filter keys
      *  (v1.109): size + key hash; any toggle changes it. */
     public static synchronized long favouritesStamp() {
@@ -1400,7 +1403,8 @@ public final class Store {
         for (int i = 0; i < list.size(); i++) if (list.get(i).id == id) list.remove(i);
         writeProfiles(list);
         sp.edit().remove(favKey(id)).remove(favStampKey(id))
-                .remove(historyKeyFor(id)).remove("hist_tombs_" + id).apply();
+                .remove(historyKeyFor(id)).remove("hist_tombs_" + id)
+                .remove(lockKey(id, "ch")).remove(lockKey(id, "grp")).apply();
         if (currentProfile == id) setCurrentProfile(list.get(0).id);
     }
 
@@ -1588,6 +1592,51 @@ public final class Store {
         for (ProfileInfo p : list) if (p.id == id) p.pinHash = h;
         writeProfiles(list);
         clearPinFails(id); // a new PIN (or a cleared one) forgets old failures
+    }
+
+    // ---- per-profile PIN lock lists (channels + categories, device-local) ----
+    // A locked channel asks for the profile PIN before the player plays it.
+    // Keys are per profile id, so switching profiles never shares locks.
+
+    private static String lockKey(int id, String kind) { return "lock_" + kind + "_" + id; }
+
+    public static synchronized Set<String> lockedChannels(int id) {
+        Set<String> s = sp == null ? null : sp.getStringSet(lockKey(id, "ch"), null);
+        return s == null ? new HashSet<String>() : new HashSet<>(s);
+    }
+
+    public static synchronized Set<String> lockedGroups(int id) {
+        Set<String> s = sp == null ? null : sp.getStringSet(lockKey(id, "grp"), null);
+        return s == null ? new HashSet<String>() : new HashSet<>(s);
+    }
+
+    public static synchronized void setLockedChannels(int id, Set<String> keys) {
+        if (sp == null) return;
+        if (keys == null || keys.isEmpty()) sp.edit().remove(lockKey(id, "ch")).apply();
+        else sp.edit().putStringSet(lockKey(id, "ch"), new HashSet<>(keys)).apply();
+    }
+
+    public static synchronized void setLockedGroups(int id, Set<String> groups) {
+        if (sp == null) return;
+        if (groups == null || groups.isEmpty()) sp.edit().remove(lockKey(id, "grp")).apply();
+        else sp.edit().putStringSet(lockKey(id, "grp"), new HashSet<>(groups)).apply();
+    }
+
+    /** True when the current profile locks this channel by key or by category. */
+    public static synchronized boolean isChannelLocked(Channel c) {
+        if (c == null || sp == null) return false;
+        int pid = currentProfile;
+        Set<String> ch = lockedChannels(pid);
+        Set<String> gr = lockedGroups(pid);
+        if (!ProfileLockPolicy.hasAny(ch, gr)) return false;
+        return ProfileLockPolicy.locked(ch, gr, c.key(), c.group);
+    }
+
+    /** Flip the current profile's lock on this channel key. */
+    public static synchronized void toggleChannelLock(Channel c) {
+        if (c == null || sp == null) return;
+        setLockedChannels(currentProfile,
+                ProfileLockPolicy.toggle(lockedChannels(currentProfile), c.key()));
     }
 
     // ---- sources (encrypted list; legacy single "src" migrates on first read) ----

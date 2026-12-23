@@ -165,6 +165,13 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name=".ProgrammeReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="dev.layali.tv.PROG_REMINDER" />
+            </intent-filter>
+        </receiver>
+        <receiver
             android:name=".ExpiryCheckReceiver"
             android:exported="false">
             <intent-filter>

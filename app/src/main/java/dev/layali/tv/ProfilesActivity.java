@@ -41,6 +41,8 @@ public class ProfilesActivity extends LayaliActivity {
     private int selectedId, formColor, editMode; // 0 none, 1 edit, 2 add
     private TextView kidsToggle;
     private EditText pinField;
+    private TextView lockGroupsBtn;
+    private java.util.Set<String> formLockedGroups = new java.util.HashSet<>();
     private boolean formKids;
     private boolean entryMode;
 
@@ -187,6 +189,16 @@ public class ProfilesActivity extends LayaliActivity {
         pflp.topMargin = dp(10);
         box.addView(pinField, pflp);
 
+        // Per-profile PIN lock for categories (channels are locked inside the player).
+        lockGroupsBtn = Theme.pill(this, "", false);
+        lockGroupsBtn.setTextSize(13);
+        LinearLayout.LayoutParams lglp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        lglp.topMargin = dp(10);
+        box.addView(lockGroupsBtn, lglp);
+        lockGroupsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openGroupLocks(); }
+        });
+
         TextView save = Theme.pill(this, getString(R.string.profiles_save), true);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(MATCH, WRAP);
         slp.topMargin = dp(16);
@@ -236,7 +248,43 @@ public class ProfilesActivity extends LayaliActivity {
                     + getString(formKids ? R.string.val_on : R.string.val_off));
             Theme.setPillActive(kidsToggle, formKids);
         }
-        if (pinField != null) pinField.setVisibility(formKids ? View.VISIBLE : View.GONE);
+        refreshLockGroupsLabel();
+    }
+
+    /** Label for the locked-categories pill: count of locked categories. */
+    private void refreshLockGroupsLabel() {
+        if (lockGroupsBtn == null) return;
+        lockGroupsBtn.setText(getString(R.string.lock_groups) + ": " + formLockedGroups.size());
+        Theme.setPillActive(lockGroupsBtn, !formLockedGroups.isEmpty());
+    }
+
+    /** Multi-choice dialog of live categories; the picked ones are locked for this profile. */
+    private void openGroupLocks() {
+        Catalog.get().ensureLoaded(this);
+        final List<String> groups = new java.util.ArrayList<>();
+        for (Channel c : Catalog.get().all()) {
+            if (c == null || c.kind() != Channel.KIND_LIVE || c.group.isEmpty()) continue;
+            if (!groups.contains(c.group)) groups.add(c.group);
+            if (groups.size() >= 120) break;
+        }
+        if (groups.isEmpty()) {
+            Toast.makeText(this, R.string.lock_groups_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final boolean[] checked = new boolean[groups.size()];
+        for (int i = 0; i < groups.size(); i++) checked[i] = formLockedGroups.contains(groups.get(i));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.lock_groups)
+                .setMultiChoiceItems(groups.toArray(new String[0]), checked,
+                        (d, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton(R.string.profiles_save, (d, w) -> {
+                    java.util.Set<String> picked = new java.util.HashSet<>();
+                    for (int i = 0; i < groups.size(); i++) if (checked[i]) picked.add(groups.get(i));
+                    formLockedGroups = picked;
+                    refreshLockGroupsLabel();
+                })
+                .setNegativeButton(R.string.profiles_cancel, null)
+                .show();
     }
 
     private void applySwatch() {
@@ -260,6 +308,8 @@ public class ProfilesActivity extends LayaliActivity {
             formColor = list.size() % COLORS.length;
         }
         formKids = mode == 1 && sel != null && sel.kids;
+        formLockedGroups = mode == 1 && sel != null
+                ? Store.lockedGroups(sel.id) : new java.util.HashSet<>();
         if (pinField != null) pinField.setText("");
         refreshKidsToggle();
         deleteBtn.setVisibility(mode == 1 && list.size() > 1 ? View.VISIBLE : View.GONE);
@@ -284,8 +334,9 @@ public class ProfilesActivity extends LayaliActivity {
         }
         Store.setProfileKids(selectedId, formKids);
         String pin = pinField == null ? "" : pinField.getText().toString().trim();
-        if (formKids && !pin.isEmpty()) Store.setProfilePin(selectedId, pin);
-        else if (!formKids) Store.setProfilePin(selectedId, "");
+        // Any profile may keep a PIN (kids profile or channel/category lock).
+        if (!pin.isEmpty()) Store.setProfilePin(selectedId, pin);
+        Store.setLockedGroups(selectedId, formLockedGroups);
         editMode = 0;
         formBox.setVisibility(View.GONE);
         refresh();

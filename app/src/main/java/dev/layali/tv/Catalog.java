@@ -129,6 +129,11 @@ public final class Catalog {
         }
     }
 
+    /** Measured StreamScore (0..100) for a stream URL; 50 when never measured. */
+    public double scoreForUrl(String url) {
+        return scoreOf(healthSnapshot, url);
+    }
+
     /** 0 healthy/unknown, 1 suspect, 2 dead — from measured playback outcomes only. */
     public int healthStateFor(String url) {
         if (url == null) return 0;

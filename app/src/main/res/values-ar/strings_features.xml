@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alert_downgrade">خُفّضت جودة الفيديو بعد انقطاع</string>
+    <string name="channels_all">الكل</string>
+    <string name="channels_favs">المفضلة</string>
+    <string name="channels_prev">القناة السابقة: %1$s</string>
+    <string name="channels_empty">لا توجد قنوات في هذا العرض</string>
+    <string name="channel_locked_title">القناة مقفلة</string>
+    <string name="channel_locked_msg">أدخل رمز الملف الشخصي لمشاهدة %1$s</string>
+    <string name="channel_locked_no_pin">هذه القناة مقفلة لكن الملف الشخصي بلا رمز.</string>
+    <string name="lock_channel">قفل القناة</string>
+    <string name="lock_groups">الفئات المقفلة</string>
+    <string name="lock_groups_empty">لم تُحمَّل الفئات بعد. افتح قائمة البث أولًا.</string>
+    <string name="profile_pin_required">اضبط رمز الملف الشخصي أولًا</string>
+    <string name="prog_remind">ذكّرني</string>
+    <string name="prog_remind_set">تم التذكير</string>
+    <string name="prog_remind_on">تم ضبط التذكير</string>
+    <string name="prog_remind_off">أُلغي التذكير</string>
+    <string name="prog_remind_past">بدأ هذا البرنامج بالفعل</string>
+    <string name="prog_remind_body">يبدأ %1$s</string>
+    <string name="prog_remind_channel">تذكيرات البرامج</string>
+    <string name="e2e_not_ready">المزامنة المشفّرة غير مفعّلة على الخادم بعد. لم يتغيّر شيء.</string>
+</resources>

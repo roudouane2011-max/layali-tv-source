@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for source-fallback, smart recovery, channel list upgrade,
+     per-profile PIN locks and EPG programme reminders. -->
+<resources>
+    <string name="alert_downgrade">Video quality lowered after a stall</string>
+    <string name="channels_all">All</string>
+    <string name="channels_favs">Favorites</string>
+    <string name="channels_prev">Previous channel: %1$s</string>
+    <string name="channels_empty">No channels in this view</string>
+    <string name="channel_locked_title">Channel is locked</string>
+    <string name="channel_locked_msg">Enter the profile PIN to watch %1$s</string>
+    <string name="channel_locked_no_pin">This channel is locked, but the profile has no PIN.</string>
+    <string name="lock_channel">Lock channel</string>
+    <string name="lock_groups">Locked categories</string>
+    <string name="lock_groups_empty">No categories loaded yet. Open the live list first.</string>
+    <string name="profile_pin_required">Set a profile PIN first</string>
+    <string name="prog_remind">Remind me</string>
+    <string name="prog_remind_set">Reminder set</string>
+    <string name="prog_remind_on">Reminder set</string>
+    <string name="prog_remind_off">Reminder removed</string>
+    <string name="prog_remind_past">This programme already started</string>
+    <string name="prog_remind_body">Starts %1$s</string>
+    <string name="prog_remind_channel">Programme reminders</string>
+    <string name="e2e_not_ready">Encrypted sync is not enabled on the server yet. Nothing changed.</string>
+</resources>

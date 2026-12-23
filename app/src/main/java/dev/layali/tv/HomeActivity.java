@@ -196,6 +196,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             postDelayed(() -> {
                 if (isFinishing()) return;
                 MatchReminder.rescheduleAll(this);
+                ProgrammeReminder.rescheduleAll(this);
                 refreshMatch();
             }, 1500);
             // News row: cache paints first, fetch deferred past first

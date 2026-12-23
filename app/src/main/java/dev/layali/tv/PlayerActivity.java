@@ -45,6 +45,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -105,6 +106,18 @@ public class PlayerActivity extends LayaliActivity {
     private View infoBar, controls, errorBox, spinner, trackPanel, guidePanel, playerSettingsPanel;
     private RecyclerView channelsPanel;
     private ChannelsAdapter channelsAdapter;
+    /** Channel list container (filter chips + lazy rows), shown/hidden as one panel. */
+    private View channelsWrap;
+    private LinearLayout channelsHeader;
+    private int channelsTab = ChannelPanelPolicy.TAB_ALL;
+    private String channelsCategory = "";
+    private final List<Integer> channelShown = new ArrayList<>();
+    private final List<Integer> prevChannels = new ArrayList<>();
+    /** Smart recovery ladder for stalls/freezes + quality downgrade flag. */
+    private final RecoveryPolicy recovery = new RecoveryPolicy();
+    private boolean qualityDowngraded;
+    /** Channels unlocked with the profile PIN in this player session. */
+    private final Set<String> unlockedChannels = new HashSet<>();
     private TextView zapView;
     private LinearLayout seekRow, centerRow;
     private LinearLayout playerSettingsList;
@@ -178,7 +191,7 @@ public class PlayerActivity extends LayaliActivity {
                 && player.getPlaybackState() == Player.STATE_READY
                 && stableSinceMs > 0
                 && SystemClock.elapsedRealtime() - stableSinceMs >= 45_000L) {
-            retries = 0; streamEnds = 0; flap.reset();
+            retries = 0; streamEnds = 0; flap.reset(); recovery.reset();
             Guard.log(Level.INFO, "player", "stable playback: incident budget reset");
         }
     };
@@ -390,7 +403,7 @@ public class PlayerActivity extends LayaliActivity {
         });
         channelsBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (channelsPanel != null && channelsPanel.getVisibility() == View.VISIBLE) hideChannels();
+                if (channelsWrap != null && channelsWrap.getVisibility() == View.VISIBLE) hideChannels();
                 else showChannels();
             }
         });
@@ -406,7 +419,10 @@ public class PlayerActivity extends LayaliActivity {
             @Override public void onClick(View v) { finish(); }
         });
         prev.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { navigate(-1); showControls(); }
+            @Override public void onClick(View v) {
+                if ("live".equals(contentModeStr)) goPreviousChannel(); else navigate(-1);
+                showControls();
+            }
         });
         nextBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { navigate(1); showControls(); }
@@ -504,16 +520,29 @@ public class PlayerActivity extends LayaliActivity {
         guidePanel = gsv;
         root.addView(gsv, new FrameLayout.LayoutParams(Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(32)), panelH + dp(30), Gravity.CENTER));
 
-        // live channel list panel, filled by showChannels() (RecyclerView: big lists stay lazy)
+        // live channel list panel, filled by showChannels() (RecyclerView: big lists stay lazy).
+        // Header chips (All / Favorites / categories / previous channel) sit above the lazy rows.
+        LinearLayout cwrap = new LinearLayout(this);
+        cwrap.setOrientation(LinearLayout.VERTICAL);
+        cwrap.setBackground(Theme.rounded(this, 0xE6141311, 20));
+        cwrap.setPadding(dp(8), dp(10), dp(8), dp(10));
+        cwrap.setVisibility(View.GONE);
+        android.widget.HorizontalScrollView chsv = new android.widget.HorizontalScrollView(this);
+        chsv.setHorizontalScrollBarEnabled(false);
+        channelsHeader = new LinearLayout(this);
+        channelsHeader.setOrientation(LinearLayout.HORIZONTAL);
+        channelsHeader.setPadding(dp(4), 0, dp(4), dp(4));
+        chsv.addView(channelsHeader, new ViewGroup.LayoutParams(WRAP, WRAP));
+        cwrap.addView(chsv, new LinearLayout.LayoutParams(MATCH, WRAP));
         channelsPanel = new RecyclerView(this);
         channelsPanel.setLayoutManager(new LinearLayoutManager(this));
-        channelsPanel.setBackground(Theme.rounded(this, 0xE6141311, 20));
         channelsPanel.setClipToPadding(false);
-        channelsPanel.setPadding(dp(8), dp(12), dp(8), dp(12));
-        channelsPanel.setVisibility(View.GONE);
+        channelsPanel.setPadding(dp(4), dp(6), dp(4), dp(4));
         channelsAdapter = new ChannelsAdapter();
         channelsPanel.setAdapter(channelsAdapter);
-        root.addView(channelsPanel, new FrameLayout.LayoutParams(Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(32)), panelH + dp(30), Gravity.CENTER));
+        cwrap.addView(channelsPanel, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        channelsWrap = cwrap;
+        root.addView(cwrap, new FrameLayout.LayoutParams(Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(32)), panelH + dp(30), Gravity.CENTER));
 
         // ---- movie/series transport: big center buttons + seek bar (hidden in live mode)
         centerRow = new LinearLayout(this);
@@ -914,6 +943,12 @@ public class PlayerActivity extends LayaliActivity {
         if (decoderCap1080) pb.setMaxVideoSize(1920, 1080);
         else pb.setMaxVideoSize(3840, 2160);
         pb.setMaxVideoFrameRate(60);
+        // Smart recovery: after a stall/freeze the first step lowers
+        // quality (lower bitrate + 720p ceiling) before the reconnect.
+        if (qualityDowngraded) {
+            pb.setMaxVideoBitrate(700_000);
+            pb.setMaxVideoSize(1280, 720);
+        }
         trackSelector = new DefaultTrackSelector(this, pb.build());
         // One shared meter feeds the track selector's ABR estimates and our own readings.
         bandwidthMeter = new DefaultBandwidthMeter.Builder(this).setInitialBitrateEstimate(1_500_000L).build();
@@ -1118,6 +1153,13 @@ public class PlayerActivity extends LayaliActivity {
             startPlayback();
             return;
         }
+        // Per-profile PIN lock: a locked channel needs the profile PIN first.
+        if (Store.isChannelLocked(c) && !unlockedChannels.contains(c.key())) {
+            stopOldSource();
+            spinner.setVisibility(View.GONE);
+            showChannelPinPrompt(c);
+            return;
+        }
         contentModeStr = contentModeOf(c);
         applyModeUi();
         Guard.watchdog().onChannelChanged();
@@ -1152,6 +1194,8 @@ public class PlayerActivity extends LayaliActivity {
         retries = 0;
         streamEnds = 0;
         flap.reset();
+        recovery.reset();
+        qualityDowngraded = false;
         triedUrls.clear();
         forcedUrl = null;
         successRecorded = false;
@@ -1632,7 +1676,7 @@ public class PlayerActivity extends LayaliActivity {
     private boolean anyPanelVisible() {
         return (trackPanel != null && trackPanel.getVisibility() == View.VISIBLE)
                 || (guidePanel != null && guidePanel.getVisibility() == View.VISIBLE)
-                || (channelsPanel != null && channelsPanel.getVisibility() == View.VISIBLE)
+                || (channelsWrap != null && channelsWrap.getVisibility() == View.VISIBLE)
                 || (playerSettingsPanel != null && playerSettingsPanel.getVisibility() == View.VISIBLE);
     }
 
@@ -1831,7 +1875,9 @@ public class PlayerActivity extends LayaliActivity {
         saveHistoryAsync();
         hideChannels();
         int n = list.size();
+        int from = pos;
         pos = ((pos + delta) % n + n) % n;
+        ChannelPanelPolicy.pushPrev(prevChannels, from, pos, ChannelPanelPolicy.PREV_MAX);
         resumePosMs = -1;
         cancelDelayed(retryTask);
         startPlayback();
@@ -2155,6 +2201,7 @@ public class PlayerActivity extends LayaliActivity {
         hideChannels();
         if (idx != pos) {
             saveHistoryAsync();
+            ChannelPanelPolicy.pushPrev(prevChannels, pos, idx, ChannelPanelPolicy.PREV_MAX);
             pos = idx;
             resumePosMs = -1;
             cancelDelayed(retryTask);
@@ -2164,29 +2211,127 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     private void hideChannels() {
-        if (channelsPanel != null) channelsPanel.setVisibility(View.GONE);
+        if (channelsWrap != null) channelsWrap.setVisibility(View.GONE);
     }
 
-    /** Full live channel list inside the player, numbered like typed channel numbers. */
+    /** Full live channel list inside the player: numbered like typed channel numbers,
+     *  with All / Favorites / category chips, EPG now/next per row and a previous-channel entry. */
     private void showChannels() {
-        if (!"live".equals(contentModeStr) || list == null || list.isEmpty() || channelsPanel == null) return;
+        if (!"live".equals(contentModeStr) || list == null || list.isEmpty() || channelsWrap == null) return;
         hideTracks();
         hideGuide();
         hidePlayerSettings();
-        if (channelsAdapter != null) channelsAdapter.notifyDataSetChanged();
-        channelsPanel.setVisibility(View.VISIBLE);
+        refreshChannels();
+        channelsWrap.setVisibility(View.VISIBLE);
         cancelDelayed(hideControlsTask);
         postDelayed(hideControlsTask, 15000);
-        channelsPanel.scrollToPosition(pos);
+        final int at = Math.max(0, channelShown.indexOf(pos));
+        channelsPanel.scrollToPosition(at);
         channelsPanel.post(new Runnable() {
             @Override public void run() {
-                if (channelsPanel == null || channelsPanel.getVisibility() != View.VISIBLE || list == null
-                        || pos < 0 || pos >= list.size()) return;
-                RecyclerView.ViewHolder vh = channelsPanel.findViewHolderForAdapterPosition(pos);
+                if (channelsWrap == null || channelsWrap.getVisibility() != View.VISIBLE || list == null) return;
+                RecyclerView.ViewHolder vh = channelsPanel.findViewHolderForAdapterPosition(at);
                 if (vh != null) vh.itemView.requestFocus();
                 else channelsPanel.requestFocus();
             }
         });
+    }
+
+    /** Rebuild the visible slice + filter chips (called on open and on every chip tap). */
+    private void refreshChannels() {
+        if (list == null || channelsHeader == null) return;
+        channelShown.clear();
+        channelShown.addAll(ChannelPanelPolicy.filter(list, Store.favoriteKeys(),
+                channelsTab, channelsCategory));
+        channelsHeader.removeAllViews();
+        if (!prevChannels.isEmpty()) {
+            int pp = prevChannels.get(0);
+            if (pp >= 0 && pp < list.size()) {
+                TextView prevPillRow = channelChip(getString(R.string.channels_prev,
+                        list.get(pp).name), false);
+                prevPillRow.setOnClickListener(v -> goPreviousChannel());
+                channelsHeader.addView(prevPillRow, margin(dp(4)));
+            }
+        }
+        TextView allChip = channelChip(getString(R.string.channels_all),
+                channelsTab == ChannelPanelPolicy.TAB_ALL && channelsCategory.isEmpty());
+        allChip.setOnClickListener(v -> { channelsTab = ChannelPanelPolicy.TAB_ALL; channelsCategory = ""; refreshChannels(); });
+        channelsHeader.addView(allChip, margin(dp(4)));
+        TextView favChip = channelChip(getString(R.string.channels_favs),
+                channelsTab == ChannelPanelPolicy.TAB_FAV);
+        favChip.setOnClickListener(v -> { channelsTab = ChannelPanelPolicy.TAB_FAV; refreshChannels(); });
+        channelsHeader.addView(favChip, margin(dp(4)));
+        for (final String cat : ChannelPanelPolicy.categories(list, 24)) {
+            boolean active = channelsTab == ChannelPanelPolicy.TAB_ALL
+                    && cat.equals(channelsCategory);
+            TextView chip = channelChip(cat, active);
+            chip.setOnClickListener(v -> {
+                channelsTab = ChannelPanelPolicy.TAB_ALL;
+                channelsCategory = cat.equals(channelsCategory) ? "" : cat;
+                refreshChannels();
+            });
+            channelsHeader.addView(chip, margin(dp(4)));
+        }
+        if (channelsAdapter != null) channelsAdapter.notifyDataSetChanged();
+    }
+
+    private TextView channelChip(String label, boolean active) {
+        TextView chip = Theme.pill(this, label, active);
+        chip.setSingleLine(true);
+        chip.setFocusable(true);
+        return chip;
+    }
+
+    /** Jump to the last watched live channel (bounded ring, current skipped). */
+    private void goPreviousChannel() {
+        if (list == null || list.isEmpty()) return;
+        int p = ChannelPanelPolicy.popPrev(prevChannels, pos);
+        if (p < 0 || p >= list.size()) {
+            Toast.makeText(this, R.string.channels_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        saveHistoryAsync();
+        hideChannels();
+        pos = p;
+        resumePosMs = -1;
+        cancelDelayed(retryTask);
+        startPlayback();
+        flashInfo();
+    }
+
+    /** Per-profile PIN gate for a locked channel: correct PIN unlocks it for this session. */
+    private void showChannelPinPrompt(final Channel c) {
+        final int pid = Store.currentProfileId();
+        if (!Store.profileHasPin(pid)) {
+            Toast.makeText(this, R.string.channel_locked_no_pin, Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        final android.widget.EditText pin = Theme.field(this,
+                getString(R.string.profile_pin_hint), Theme.INPUT_PASSWORD);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.channel_locked_title)
+                .setMessage(getString(R.string.channel_locked_msg, c.name))
+                .setView(pin)
+                .setCancelable(false)
+                .setPositiveButton(R.string.profiles_save, (d, w) -> {
+                    long lockMs = Store.pinLockedMs(pid);
+                    if (lockMs > 0) {
+                        Toast.makeText(this, getString(R.string.pin_locked,
+                                PinPolicy.secondsToWait(lockMs)), Toast.LENGTH_SHORT).show();
+                        finish();
+                        return;
+                    }
+                    if (Store.verifyPin(pid, pin.getText().toString())) {
+                        unlockedChannels.add(c.key());
+                        startPlayback();
+                    } else {
+                        Toast.makeText(this, R.string.profile_pin_wrong, Toast.LENGTH_SHORT).show();
+                        finish();
+                    }
+                })
+                .setNegativeButton(R.string.profiles_cancel, (d, w) -> finish())
+                .show();
     }
 
     private void pickChannel(int idx) {
@@ -2194,6 +2339,7 @@ public class PlayerActivity extends LayaliActivity {
         if (list == null || idx < 0 || idx >= list.size()) return;
         if (idx != pos) {
             saveHistoryAsync();
+            ChannelPanelPolicy.pushPrev(prevChannels, pos, idx, ChannelPanelPolicy.PREV_MAX);
             pos = idx;
             resumePosMs = -1;
             cancelDelayed(retryTask);
@@ -2202,7 +2348,7 @@ public class PlayerActivity extends LayaliActivity {
         flashInfo();
     }
 
-    /** Lazy rows for the live channel list: number + name, current channel highlighted. */
+    /** Lazy rows for the live channel list: number + name + EPG now/next, current channel highlighted. */
     private final class ChannelsAdapter extends RecyclerView.Adapter<ChannelsAdapter.Holder> {
         final class Holder extends RecyclerView.ViewHolder {
             final TextView row;
@@ -2212,7 +2358,8 @@ public class PlayerActivity extends LayaliActivity {
         @Override public Holder onCreateViewHolder(ViewGroup parent, int viewType) {
             TextView row = Theme.pill(PlayerActivity.this, "", false);
             row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            row.setSingleLine(true);
+            row.setSingleLine(false);
+            row.setMaxLines(2);
             row.setEllipsize(android.text.TextUtils.TruncateAt.END);
             row.setFocusable(true);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
@@ -2223,19 +2370,35 @@ public class PlayerActivity extends LayaliActivity {
         }
 
         @Override public void onBindViewHolder(final Holder holder, int position) {
-            if (list == null || position < 0 || position >= list.size()) return;
-            Channel c = list.get(position);
+            if (list == null || position < 0 || position >= channelShown.size()) return;
+            final int idx = channelShown.get(position);
+            if (idx < 0 || idx >= list.size()) return;
+            Channel c = list.get(idx);
             String name = c.name == null || c.name.trim().isEmpty() ? "?" : c.name.trim();
-            holder.row.setText(ZapPolicy.number(position) + "  " + name);
-            Theme.setPillActive(holder.row, position == pos);
-            final int idx = position;
+            StringBuilder text = new StringBuilder();
+            text.append(ZapPolicy.number(idx)).append("  ").append(name);
+            if (Store.isFav(c)) text.append("  \u2605");
+            java.util.List<EpgProgramme> epg = Catalog.get().epgFor(c);
+            if (epg != null && !epg.isEmpty()) {
+                long now = System.currentTimeMillis();
+                EpgProgramme cur = Catalog.currentProgramme(epg, now);
+                EpgProgramme nxt = Catalog.nextProgramme(epg, now);
+                if (cur != null) {
+                    text.append("\n").append(getString(R.string.epg_now)).append(": ").append(cur.title);
+                    if (nxt != null) text.append("  \u00B7  ").append(getString(R.string.epg_next)).append(": ").append(nxt.title);
+                } else if (nxt != null) {
+                    text.append("\n").append(getString(R.string.epg_next)).append(": ").append(nxt.title);
+                }
+            }
+            holder.row.setText(text.toString());
+            Theme.setPillActive(holder.row, idx == pos);
             holder.row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { pickChannel(idx); }
             });
         }
 
         @Override public int getItemCount() {
-            return list == null ? 0 : list.size();
+            return channelShown.size();
         }
     }
 
@@ -2305,6 +2468,25 @@ public class PlayerActivity extends LayaliActivity {
         } else {
             String sel = selectedTrackLabel(C.TRACK_TYPE_VIDEO);
             qv = "\u2014".equals(sel) ? getString(R.string.tracks_auto) : getString(R.string.tracks_auto) + " (" + sel + ")";
+        }
+        final Channel lockCh = list != null && pos >= 0 && pos < list.size() ? list.get(pos) : null;
+        if (lockCh != null) {
+            boolean lockedNow = Store.isChannelLocked(lockCh);
+            addSettingRow(getString(R.string.lock_channel),
+                    getString(lockedNow ? R.string.val_on : R.string.val_off),
+                    new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            if (!Store.profileHasPin(Store.currentProfileId())) {
+                                Toast.makeText(PlayerActivity.this,
+                                        R.string.profile_pin_required, Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            Store.toggleChannelLock(lockCh);
+                            unlockedChannels.remove(lockCh.key());
+                            hidePlayerSettings();
+                            showPlayerSettings();
+                        }
+                    });
         }
         addSettingRow(getString(R.string.player_quality), qv, new View.OnClickListener() {
             @Override public void onClick(View v) { hidePlayerSettings(); showTracks(C.TRACK_TYPE_VIDEO); }
@@ -2411,22 +2593,37 @@ public class PlayerActivity extends LayaliActivity {
             boolean isPast = p.endMs <= now;
             boolean canCatchup = isPast
                     && Catchup.available(srcForCatchup, c, p, now);
+            boolean futureRemind = !isPast && p.startMs > now
+                    && ProgrammeReminderPolicy.canSet(p.startMs, now);
+            boolean remSet = futureRemind && ProgrammeReminder.isSet(c, p);
             String label = timeFmt(p.startMs) + "-" + timeFmt(p.endMs)
                     + "  " + p.title
-                    + (canCatchup ? "  " + getString(R.string.catchup_play) : "");
+                    + (canCatchup ? "  " + getString(R.string.catchup_play) : "")
+                    + (futureRemind ? "  \u00B7  " + getString(remSet
+                            ? R.string.prog_remind_set : R.string.prog_remind) : "");
             if (!p.desc.isEmpty()) label += "\n" + p.desc;
             TextView row = Theme.pill(this, label, p.covers(now));
             row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             row.setSingleLine(false);
             if (p.covers(now)) {
                 if (currentRow == null) currentRow = row;
-            } else if (!isPast) {
-                row.setFocusable(false);
             }
             row.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    if (p.endMs <= System.currentTimeMillis()) {
+                    long now2 = System.currentTimeMillis();
+                    if (p.endMs <= now2) {
                         playCatchup(srcForCatchup, c, p);
+                    } else if (p.startMs > now2) {
+                        if (!ProgrammeReminderPolicy.canSet(p.startMs, now2)) {
+                            Toast.makeText(PlayerActivity.this,
+                                    R.string.prog_remind_past, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        boolean on = ProgrammeReminder.toggle(PlayerActivity.this, c, p);
+                        Toast.makeText(PlayerActivity.this,
+                                on ? R.string.prog_remind_on : R.string.prog_remind_off,
+                                Toast.LENGTH_SHORT).show();
+                        showGuide(); // redraw with the new reminder label
                     } else {
                         hideGuide();
                     }
@@ -2516,12 +2713,19 @@ public class PlayerActivity extends LayaliActivity {
     private boolean switchToAlternative(boolean differentSourceOnly) {
         if (list == null || pos < 0 || pos >= list.size()) return false;
         if (!flap.allow(SystemClock.elapsedRealtime())) return false;
-        for (Channel alt : Catalog.get().alternativesFor(list.get(pos))) {
-            if (alt.url == null || alt.url.isEmpty()) continue;
-            if (differentSourceOnly && alt.sourceName != null
-                    && alt.sourceName.equals(list.get(pos).sourceName))
-                continue; // same account: same connection limit
-            if (alt.url.equals(currentPlayKey()) || triedUrls.contains(alt.url)) continue;
+        // Rank copies of the same unified channel by MEASURED StreamScore:
+        // healthy/unknown first, suspect next, dead last; tried URLs skipped.
+        Channel cur = list.get(pos);
+        Catalog cat = Catalog.get();
+        List<FallbackPolicy.Candidate> cands = new ArrayList<>();
+        for (Channel alt : cat.alternativesFor(cur)) {
+            if (alt == null || alt.url == null || alt.url.isEmpty()) continue;
+            cands.add(new FallbackPolicy.Candidate(alt, cat.scoreForUrl(alt.url),
+                    cat.healthStateFor(alt.url)));
+        }
+        List<Channel> ordered = FallbackPolicy.order(cands, currentPlayKey(), triedUrls,
+                differentSourceOnly, cur.sourceName);
+        for (Channel alt : ordered) {
             forcedUrl = alt.url;
             uaFallback = false;
             currentUa = UA_DEFAULT;
@@ -2532,6 +2736,8 @@ public class PlayerActivity extends LayaliActivity {
             audioTrackDisabled = false;
             textTrackDisabled = false;
             pendingSubs = null;
+            recovery.reset();
+            qualityDowngraded = false;
             playbackStartedAt = SystemClock.elapsedRealtime();
             String altLabel = Catalog.displayLabel(alt.sourceName);
             String shown = altLabel.isEmpty() ? alt.group : altLabel;
@@ -2575,38 +2781,57 @@ public class PlayerActivity extends LayaliActivity {
             return;
         }
         final PlayerGuard guard = pg;
-        Watchdog.Action a = Guard.watchdog().onStall(SystemClock.elapsedRealtime(), cause);
-        if ((a == Watchdog.Action.BUMP_BUFFER || a == Watchdog.Action.RECONNECT)
-                && !flap.allow(SystemClock.elapsedRealtime())) {
+        boolean deviceSide = cause == Diagnosis.Cause.DECODER || cause == Diagnosis.Cause.AUDIO
+                || cause == Diagnosis.Cause.MEMORY || cause == Diagnosis.Cause.UI;
+        if (deviceSide) {
+            // A smaller stream cannot fix a device-side cause: only alert.
+            Watchdog.Action a = Guard.watchdog().onStall(SystemClock.elapsedRealtime(), cause);
+            if (a == Watchdog.Action.ALERT_DEVICE) {
+                Guard.log(Level.WARN, "guard", "stalls are device-side (" + cause + ")");
+                Guard.alert(Level.WARN, getString(R.string.alert_device,
+                        guard != null ? guard.causeLabel(cause) : cause.name()));
+            }
+            return;
+        }
+        RecoveryPolicy.Action act = recovery.onIncident(false);
+        if (!flap.allow(SystemClock.elapsedRealtime())) {
             Guard.log(Level.WARN, "guard", "stall incident budget exhausted");
             showStreamError(getString(R.string.err_flap), "STALL");
             return;
         }
-        switch (a) {
-            case BUMP_BUFFER: {
-                BufferProfile bp = Guard.watchdog().profile();
-                Guard.log(Level.WARN, "guard", "repeated stalls -> buffer level " + Guard.watchdog().level()
-                        + " (" + (bp.minMs / 1000) + "s)");
-                Guard.alert(Level.WARN, getString(R.string.alert_bump, bp.minMs / 1000));
-                final int genBump = playGen;
+        Guard.watchdog().onStall(SystemClock.elapsedRealtime(), cause); // health bookkeeping
+        Guard.count("player.recovery.step" + recovery.incidents());
+        switch (act) {
+            case DOWNGRADE: {
+                qualityDowngraded = true;
+                Guard.log(Level.WARN, "guard", "stall/freeze #" + recovery.incidents()
+                        + " -> lower video quality");
+                Guard.alert(Level.WARN, getString(R.string.alert_downgrade));
+                final int genD = playGen;
                 h.post(new Runnable() { @Override public void run() {
-                    if (genBump == playGen) rebuildPlayer();
+                    if (genD == playGen) rebuildPlayer();
                 } });
                 break;
             }
-            case RECONNECT:
-                Guard.log(Level.WARN, "guard", "stalls continue at the largest buffer -> reconnecting");
+            case RECONNECT: {
+                Guard.log(Level.WARN, "guard", "stall/freeze #" + recovery.incidents()
+                        + " -> reconnecting");
                 Guard.alert(Level.WARN, getString(R.string.alert_reconnect));
                 final int genRec = playGen;
                 h.post(new Runnable() { @Override public void run() {
                     if (genRec == playGen) rebuildPlayer();
                 } });
                 break;
-            case ALERT_DEVICE:
-                Guard.log(Level.WARN, "guard", "stalls are device-side (" + cause + ")");
-                Guard.alert(Level.WARN, getString(R.string.alert_device, guard != null ? guard.causeLabel(cause) : cause.name()));
+            }
+            case FAILOVER:
+                Guard.log(Level.WARN, "guard", "stall/freeze #" + recovery.incidents()
+                        + " -> another source copy");
+                if (!switchToAlternative()) {
+                    showStreamError(getString(R.string.err_flap), "STALL");
+                }
                 break;
             default:
+                showStreamError(getString(R.string.err_flap), "STALL");
                 break;
         }
     }
