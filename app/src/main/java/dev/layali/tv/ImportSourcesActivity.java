@@ -9,17 +9,13 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -32,10 +28,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Bulk source import: pick a .txt/.m3u file, probe every link lightly
- * (Xtream get_user_info / short playlist sample), classify each source
- * (usable / busy / expired / wrong credentials / unreachable), then add
- * only the selected ones. Credentials are never logged or shown.
+ * Bulk source import: pick a .txt/.m3u file, paste a list from the clipboard,
+ * or fetch a list URL; probe every link lightly (Xtream get_user_info / short
+ * playlist sample), classify each source (usable / busy / expired / wrong
+ * credentials / unreachable), then add only the selected ones. Credentials
+ * are never logged or shown.
  */
 public class ImportSourcesActivity extends LayaliActivity {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -63,8 +60,10 @@ public class ImportSourcesActivity extends LayaliActivity {
     private final ExecutorService probePool = Executors.newFixedThreadPool(5);
     private final List<Row> rows = new ArrayList<>();
     private final AtomicInteger doneCount = new AtomicInteger(0);
+    private final AtomicInteger parseGen = new AtomicInteger(0);
 
     private LinearLayout listBox;
+    private EditText urlField;
     private TextView progressText, emptyText, addBtn, selectBtn;
 
     @Override protected void onCreate(Bundle b) {
@@ -80,6 +79,14 @@ public class ImportSourcesActivity extends LayaliActivity {
     }
 
     private int dp(float v) { return Theme.dp(this, v); }
+
+    private void addPill(LinearLayout card, int textRes, int topDp, Runnable onClick) {
+        TextView b = Theme.pill(this, getString(textRes), false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        lp.topMargin = dp(topDp);
+        card.addView(b, lp);
+        b.setOnClickListener(v -> onClick.run());
+    }
 
     private View build() {
         ScrollView sv = new ScrollView(this);
@@ -107,6 +114,13 @@ public class ImportSourcesActivity extends LayaliActivity {
         plp.topMargin = dp(14);
         card.addView(pick, plp);
         pick.setOnClickListener(v -> pickFile());
+
+        addPill(card, R.string.import_paste, 10, this::pasteFromClipboard);
+        urlField = Theme.field(this, getString(R.string.import_url_hint), Theme.INPUT_URL);
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        ulp.topMargin = dp(10);
+        card.addView(urlField, ulp);
+        addPill(card, R.string.import_fetch, 8, this::fetchFromUrl);
 
         progressText = Theme.text(this, "", 12, Theme.MUTED, false);
         progressText.setVisibility(View.GONE);
@@ -169,7 +183,7 @@ public class ImportSourcesActivity extends LayaliActivity {
         new Thread(() -> {
             List<Source> parsed;
             try {
-                parsed = parseUri(uri);
+                parsed = SourceListFetcher.parseUri(getContentResolver(), uri);
             } catch (Exception e) {
                 parsed = new ArrayList<>();
             }
@@ -178,34 +192,68 @@ public class ImportSourcesActivity extends LayaliActivity {
         }).start();
     }
 
-    private List<Source> parseUri(Uri uri) throws Exception {
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) return new ArrayList<>();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) != -1) {
-                if (bo.size() + n > 3_000_000) break;
-                bo.write(buf, 0, n);
-            }
-        }
-        return parseSources(new String(bo.toByteArray(), StandardCharsets.UTF_8));
-    }
-
     /**
-     * Reads the picked .txt/.m3u file. Handles raw URLs, "name|url",
-     * "name,url", #EXTINF entries, and credential lists
-     * (host / Username / Password blocks, one-line host user pass,
-     * Xtream player_api.php and get.php links). Logic lives in the pure
+     * Reads a picked .txt/.m3u file, a pasted list, or a fetched list. Handles
+     * raw URLs, "name|url", "name,url", #EXTINF entries, and credential lists
+     * (host / Username / Password blocks, one-line host user pass, Xtream
+     * player_api.php and get.php links). Logic lives in the pure
      * SourceListParser so the JVM gate covers every format.
      */
     static List<Source> parseSources(String text) {
         return SourceListParser.parse(text);
     }
 
+    private void pasteFromClipboard() {
+        String text = SourceListFetcher.clipboardText(this);
+        if (text.trim().isEmpty()) {
+            Toast.makeText(this, R.string.import_clip_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        parseInBackground(text);
+    }
+
+    private void fetchFromUrl() {
+        String url = urlField == null ? "" : urlField.getText().toString().trim();
+        if (!SourceListFetcher.isHttpUrl(url)) {
+            Toast.makeText(this, R.string.import_url_invalid, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        progressText.setVisibility(View.VISIBLE);
+        progressText.setText(R.string.import_url_fetching);
+        new Thread(() -> {
+            List<Source> parsed;
+            try {
+                parsed = SourceListFetcher.fetchAndParse(url);
+            } catch (Exception e) {
+                parsed = null;
+            }
+            final List<Source> out = parsed;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (out == null) {
+                    progressText.setVisibility(View.GONE);
+                    Toast.makeText(this, R.string.import_url_failed, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                onParsed(out);
+            });
+        }).start();
+    }
+
+    private void parseInBackground(final String text) {
+        new Thread(() -> {
+            final List<Source> parsed = parseSources(text);
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                onParsed(parsed);
+            });
+        }).start();
+    }
+
     // ------------------------------------------------------------------ probing
 
     private void onParsed(List<Source> parsed) {
+        final int gen = parseGen.incrementAndGet();
         rows.clear();
         listBox.removeAllViews();
         doneCount.set(0);
@@ -230,9 +278,10 @@ public class ImportSourcesActivity extends LayaliActivity {
         for (final Row row : rows) {
             probePool.execute(() -> {
                 probe(row);
+                if (gen != parseGen.get()) return;
                 int done = doneCount.incrementAndGet();
                 runOnUiThread(() -> {
-                    if (isFinishing()) return;
+                    if (isFinishing() || gen != parseGen.get()) return;
                     refreshRow(row);
                     progressText.setText(getString(R.string.import_progress, done, parsed.size()));
                     if (done >= parsed.size()) onProbingFinished();
@@ -291,8 +340,8 @@ public class ImportSourcesActivity extends LayaliActivity {
         }
         // Plain M3U: sample the playlist head and count entries.
         try {
-            String body = httpGetLimited(raw.playlistUrl(), 5000, 8000, 262144);
-            int count = countOccurrences(body, "#EXTINF");
+            String body = SourceListFetcher.httpGet(raw.playlistUrl(), 5000, 8000, 262144);
+            int count = SourceListFetcher.countOccurrences(body, "#EXTINF");
             if (count > 0) complete(row, ST_CONNECTED, getString(R.string.count_channels, count));
             else complete(row, ST_DEAD, "0");
         } catch (Exception e) {
@@ -315,39 +364,6 @@ public class ImportSourcesActivity extends LayaliActivity {
 
     private String expiresStr(long expMs) {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(expMs));
-    }
-
-    private static int countOccurrences(String hay, String needle) {
-        int count = 0, i = 0;
-        while ((i = hay.indexOf(needle, i)) >= 0) {
-            count++;
-            i += needle.length();
-        }
-        return count;
-    }
-
-    private static String httpGetLimited(String url, int connectTimeoutMs, int readTimeoutMs, int cap) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(connectTimeoutMs);
-        c.setReadTimeout(readTimeoutMs);
-        c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent", "LayaliTV/1.0 (Android)");
-        try {
-            int code = c.getResponseCode();
-            if (code != 200) throw new java.io.IOException("HTTP " + code);
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            try (InputStream in = c.getInputStream()) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) != -1) {
-                    if (bo.size() + n > cap) break;
-                    bo.write(buf, 0, n);
-                }
-            }
-            return new String(bo.toByteArray(), StandardCharsets.UTF_8);
-        } finally {
-            c.disconnect();
-        }
     }
 
     // ------------------------------------------------------------------ rows UI
@@ -487,6 +503,8 @@ public class ImportSourcesActivity extends LayaliActivity {
         int active = Store.activeSourceIndex();
         if (active < 0) active = 0;
         Store.saveSources(merged, active);
+        if (added > 0) Catalog.get().refresh(getApplicationContext(), "");
+        ExpiryReminder.ensureScheduled(getApplicationContext());
         Toast.makeText(this, getString(R.string.import_done, added), Toast.LENGTH_LONG).show();
         finish();
     }
