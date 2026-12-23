@@ -98,20 +98,20 @@ public class PlayerActivity extends LayaliActivity {
         }
     };
 
-    private List<Channel> list;
-    private int pos;
+    List<Channel> list;
+    int pos;
     private ExoPlayer player;
     private PlayerGuard pg;
     private PlayerView pv;
     private View infoBar, controls, errorBox, spinner, trackPanel, guidePanel, playerSettingsPanel;
     private RecyclerView channelsPanel;
-    private ChannelsAdapter channelsAdapter;
+    PlayerChannelsAdapter channelsAdapter;
     /** Channel list container (filter chips + lazy rows), shown/hidden as one panel. */
     private View channelsWrap;
     private LinearLayout channelsHeader;
     private int channelsTab = ChannelPanelPolicy.TAB_ALL;
     private String channelsCategory = "";
-    private final List<Integer> channelShown = new ArrayList<>();
+    final List<Integer> channelShown = new ArrayList<>();
     private final List<Integer> prevChannels = new ArrayList<>();
     /** Smart recovery ladder for stalls/freezes + quality downgrade flag. */
     private final RecoveryPolicy recovery = new RecoveryPolicy();
@@ -246,7 +246,7 @@ public class PlayerActivity extends LayaliActivity {
         list = Catalog.get().playlist();
         pos = getIntent().getIntExtra("pos", 0);
         if (list.isEmpty() || pos < 0 || pos >= list.size()) { finish(); return; }
-        contentModeStr = contentModeOf(list.get(pos));
+        contentModeStr = PlayerFormats.contentModeOf(list.get(pos));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(build());
     }
@@ -303,7 +303,7 @@ public class PlayerActivity extends LayaliActivity {
 
     // ------------------------------------------------------------------ UI
 
-    private int dp(float v) { return Theme.dp(this, v); }
+    int dp(float v) { return Theme.dp(this, v); }
 
     private View build() {
         FrameLayout root = new FrameLayout(this);
@@ -538,7 +538,7 @@ public class PlayerActivity extends LayaliActivity {
         channelsPanel.setLayoutManager(new LinearLayoutManager(this));
         channelsPanel.setClipToPadding(false);
         channelsPanel.setPadding(dp(4), dp(6), dp(4), dp(4));
-        channelsAdapter = new ChannelsAdapter();
+        channelsAdapter = new PlayerChannelsAdapter(this);
         channelsPanel.setAdapter(channelsAdapter);
         cwrap.addView(channelsPanel, new LinearLayout.LayoutParams(MATCH, 0, 1f));
         channelsWrap = cwrap;
@@ -590,7 +590,7 @@ public class PlayerActivity extends LayaliActivity {
         seekBar.setLayoutParams(new LinearLayout.LayoutParams(0, WRAP, 1f));
         seekBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser && timeText != null) timeText.setText(fmt(progress) + " / " + fmt(sb.getMax()));
+                if (fromUser && timeText != null) timeText.setText(PlayerFormats.fmt(progress) + " / " + PlayerFormats.fmt(sb.getMax()));
             }
             @Override public void onStartTrackingTouch(android.widget.SeekBar sb) { seekDragging = true; }
             @Override public void onStopTrackingTouch(android.widget.SeekBar sb) {
@@ -821,7 +821,7 @@ public class PlayerActivity extends LayaliActivity {
                 return true;
             }
             if ("live".equals(contentModeStr) && !anyPanelVisible()) {
-                int digit = zapDigit(e.getKeyCode());
+                int digit = PlayerFormats.zapDigit(e.getKeyCode());
                 if (digit >= 0) { typeZapDigit(digit); return true; }
             }
             boolean ctl = controls.getVisibility() == View.VISIBLE;
@@ -918,11 +918,11 @@ public class PlayerActivity extends LayaliActivity {
                 .build();
         // Track selection: prefer the device language (then Arabic, then English) and the
         // widely-decodable AAC audio; subtitles stay off until the user picks one.
-        String[] langs = preferredLangs();
+        String[] langs = PlayerFormats.preferredLangs();
         DefaultTrackSelector.Parameters.Builder pb = new DefaultTrackSelector.Parameters.Builder(this);
         pb.setPreferredAudioLanguages(langs);
         pb.setPreferredAudioMimeTypes("audio/mp4a-latm", "audio/mpeg", "audio/ac3", "audio/eac3", "audio/vnd.dts", "audio/opus");
-        pb.setPreferredTextLanguages(preferredSubLangs());
+        pb.setPreferredTextLanguages(PlayerFormats.preferredSubLangs());
         // Subtitles auto-select by preferred language (saved per-channel choice wins);
         // only the global Off setting (sublang=3) disables the text renderer.
         pb.setTrackTypeDisabled(C.TRACK_TYPE_TEXT,
@@ -1160,7 +1160,7 @@ public class PlayerActivity extends LayaliActivity {
             showChannelPinPrompt(c);
             return;
         }
-        contentModeStr = contentModeOf(c);
+        contentModeStr = PlayerFormats.contentModeOf(c);
         applyModeUi();
         Guard.watchdog().onChannelChanged();
         title.setText(c.name);
@@ -1244,16 +1244,9 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     private void beginGuard() {
-        if (pg != null) pg.begin(list.get(pos).name, kindOf(list.get(pos).url));
+        if (pg != null) pg.begin(list.get(pos).name, PlayerFormats.kindOf(list.get(pos).url));
     }
 
-    /** Player flavour by content: series episodes and movie files get their own behaviour. */
-    private static String contentModeOf(Channel c) {
-        String u = c.url == null ? "" : c.url.toLowerCase(Locale.ROOT);
-        if (u.contains("/series/")) return "series";
-        if (u.contains("/movie/") || "movie-file".equals(kindOf(c.url))) return "movies";
-        return "live";
-    }
 
     /** Seek bar / center transport follow the chrome: visible only while controls or info show. */
     private void syncChromeVisibility() {
@@ -1308,7 +1301,7 @@ public class PlayerActivity extends LayaliActivity {
         int n = list.size();
         for (int step = 1; step <= n; step++) {
             int idx = ((from + delta * step) % n + n) % n;
-            if ("series".equals(contentModeOf(list.get(idx)))) return idx;
+            if ("series".equals(PlayerFormats.contentModeOf(list.get(idx)))) return idx;
         }
         return -1;
     }
@@ -1356,18 +1349,6 @@ public class PlayerActivity extends LayaliActivity {
         }
     }
 
-    private static String kindOf(String url) {
-        try {
-            String p = Uri.parse(url).getPath();
-            String low = p == null ? "" : p.toLowerCase(Locale.ROOT);
-            if (low.endsWith(".m3u8")) return "hls";
-            if (low.endsWith(".mp4") || low.endsWith(".mkv") || low.endsWith(".avi") || low.endsWith(".mov")) return "movie-file";
-            if (low.endsWith(".ts") || low.contains("/live/")) return "live-ts";
-        } catch (Exception ignored) {
-            // fall through
-        }
-        return "stream";
-    }
 
     /** True when the player's current item is the item started
      *  under the current playGen (startWithUrl tags it via
@@ -1456,7 +1437,7 @@ public class PlayerActivity extends LayaliActivity {
                             : StremioClient.resolveStreamUrl(s, marker);
                     if (resolved != null && StremioClient.subsForStream(resolved).isEmpty()) {
                         try {
-                            osSubs = SubsHub.fetchAll(getApplicationContext(), ch.name, ch.group, preferredSubLangs());
+                            osSubs = SubsHub.fetchAll(getApplicationContext(), ch.name, ch.group, PlayerFormats.preferredSubLangs());
                         } catch (Exception ignored) { Guard.ignored("player", ignored); }
                     }
                 } catch (Exception e) {
@@ -1475,8 +1456,8 @@ public class PlayerActivity extends LayaliActivity {
                         java.util.List<SubtitleFetcher.Sub> sl = StremioClient.subsForStream(r);
                         if (sl.isEmpty() && osFinal != null) sl = osFinal;
                         if (!sl.isEmpty() && StoreSettings.settingInt("sublang", 0) != 3) {
-                            String[] prio = preferredSubLangs();
-                            sl.sort((a, b) -> Integer.compare(prioIndex(prio, a.lang), prioIndex(prio, b.lang)));
+                            String[] prio = PlayerFormats.preferredSubLangs();
+                            sl.sort((a, b) -> Integer.compare(PlayerFormats.prioIndex(prio, a.lang), PlayerFormats.prioIndex(prio, b.lang)));
                             pendingSubs = sl;
                         }
                         startWithUrl(r);
@@ -1516,10 +1497,10 @@ public class PlayerActivity extends LayaliActivity {
             }, SUBTITLE_PROBE_TIMEOUT_MS);
             new Thread(() -> {
                 java.util.List<SubtitleFetcher.Sub> subs =
-                        SubtitleFetcher.probeSidecars(directUrl, preferredSubLangs());
+                        SubtitleFetcher.probeSidecars(directUrl, PlayerFormats.preferredSubLangs());
                 if (subs.isEmpty()) {
                     try {
-                        subs = SubsHub.fetchAll(getApplicationContext(), ch.name, ch.group, preferredSubLangs());
+                        subs = SubsHub.fetchAll(getApplicationContext(), ch.name, ch.group, PlayerFormats.preferredSubLangs());
                     } catch (Exception ignored) { Guard.ignored("player", ignored); }
                 }
                 final java.util.List<SubtitleFetcher.Sub> fsubs = subs;
@@ -1557,7 +1538,7 @@ public class PlayerActivity extends LayaliActivity {
         // previous channel/copy are recognised as stale.
         MediaItem.Builder mb = new MediaItem.Builder().setUri(url)
                 .setMediaId(String.valueOf(playGen));
-        String kind = kindOf(url);
+        String kind = PlayerFormats.kindOf(url);
         lastStreamKind = kind;
         if (mimeHintOverride != null) mb.setMimeType(mimeHintOverride);
         else if ("hls".equals(kind)) mb.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8);
@@ -1605,65 +1586,11 @@ public class PlayerActivity extends LayaliActivity {
 
     // ------------------------------------------------------------------ tracks (audio / subtitles)
 
-    /** Subtitle language priority from the "sublang" setting (0=auto/device, 1=ar>…, 2=en>…). */
-    private static String[] preferredSubLangs() {
-        int mode = StoreSettings.settingInt("sublang", 0);
-        if (mode == 1) return new String[]{"ar", "en", "fr"};
-        if (mode == 2) return new String[]{"en", "ar", "fr"};
-        return preferredLangs();
-    }
 
-    private static int prioIndex(String[] prio, String lang) {
-        for (int i = 0; i < prio.length; i++) if (prio[i].equals(lang)) return i;
-        return prio.length;
-    }
 
-    private static String[] preferredLangs() {
-        LinkedHashSet<String> s = new LinkedHashSet<>();
-        String d = Locale.getDefault().getLanguage();
-        int mode = StoreSettings.settingInt("audiolang", 0);
-        if (mode == 1) { s.add("ar"); s.add("en"); }
-        else if (mode == 2) { s.add("en"); s.add("ar"); }
-        else { if (d != null && !d.isEmpty()) s.add(d); s.add("ar"); s.add("en"); }
-        if (d != null && !d.isEmpty()) s.add(d);
-        return s.toArray(new String[0]);
-    }
 
-    private static String trackDescriptor(Format f, int type) {
-        String lang = f.language == null ? "" : f.language;
-        String mime = f.sampleMimeType == null ? "" : f.sampleMimeType;
-        String extra = type == C.TRACK_TYPE_AUDIO ? String.valueOf(f.channelCount)
-                : type == C.TRACK_TYPE_VIDEO ? (f.width + "x" + f.height + "@" + f.bitrate)
-                : String.valueOf(f.bitrate);
-        return lang + "|" + mime + "|" + extra;
-    }
 
-    private static String shortMime(String mime) {
-        if (mime == null) return "?";
-        String m = mime.substring(mime.indexOf('/') + 1);
-        if (m.contains("mp4a")) return "AAC";
-        if (m.contains("eac3")) return "E-AC3";
-        if (m.contains("ac3")) return "AC3";
-        if (m.contains("dts")) return "DTS";
-        if (m.contains("opus")) return "Opus";
-        return m;
-    }
 
-    private static String trackLabel(Format f, int type) {
-        StringBuilder sb = new StringBuilder();
-        if (f.label != null && !f.label.isEmpty()) sb.append(f.label);
-        else {
-            sb.append(f.language == null || f.language.isEmpty() ? "und" : f.language);
-            sb.append(' ').append(shortMime(f.sampleMimeType));
-        }
-        if (type == C.TRACK_TYPE_AUDIO) {
-            if (f.channelCount > 0) sb.append(' ').append(f.channelCount).append("ch");
-        } else if (type == C.TRACK_TYPE_VIDEO) {
-            if (f.width > 0) sb.append(' ').append(f.width).append('x').append(f.height);
-        }
-        if (f.bitrate > 0) sb.append(' ').append(Math.max(1, f.bitrate / 1000)).append("kbps");
-        return sb.toString();
-    }
 
     private boolean hasOverrideOfType(int type) {
         if (trackSelector == null) return false;
@@ -1718,7 +1645,7 @@ public class PlayerActivity extends LayaliActivity {
                 if (!g.isTrackSupported(i)) continue;
                 final int idx = i;
                 final Format f = g.getTrackFormat(i);
-                TextView row = addTrackRow(trackLabel(f, type), g.isTrackSelected(i), new View.OnClickListener() {
+                TextView row = addTrackRow(PlayerFormats.trackLabel(f, type), g.isTrackSelected(i), new View.OnClickListener() {
                     @Override public void onClick(View v) { applyTrackChoice(type, g, idx); }
                 });
                 if (first == null) first = row;
@@ -1773,7 +1700,7 @@ public class PlayerActivity extends LayaliActivity {
                 b.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false);
             }
             b.setOverrideForType(new TrackSelectionOverride(group.getMediaTrackGroup(), index));
-            descriptor = trackDescriptor(group.getTrackFormat(index), type);
+            descriptor = PlayerFormats.trackDescriptor(group.getTrackFormat(index), type);
         }
         trackSelector.setParameters(b.build());
         if (list != null && pos >= 0 && pos < list.size() && !descriptor.isEmpty()) {
@@ -1834,7 +1761,7 @@ public class PlayerActivity extends LayaliActivity {
         for (Tracks.Group g : tracks.getGroups()) {
             if (g.getType() != type || !g.isSupported()) continue;
             for (int i = 0; i < g.length; i++) {
-                if (g.isTrackSupported(i) && wanted.equals(trackDescriptor(g.getTrackFormat(i), type))) {
+                if (g.isTrackSupported(i) && wanted.equals(PlayerFormats.trackDescriptor(g.getTrackFormat(i), type))) {
                     DefaultTrackSelector.Parameters.Builder b = trackSelector.buildUponParameters();
                     if (type == C.TRACK_TYPE_TEXT) b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
                     b.setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), i));
@@ -1896,16 +1823,10 @@ public class PlayerActivity extends LayaliActivity {
         updateProgress();
     }
 
-    private static String fmt(long ms) {
-        long s = Math.max(0, ms / 1000);
-        return s >= 3600
-                ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)
-                : String.format(Locale.US, "%d:%02d", s / 60, s % 60);
-    }
 
     private void updateProgress() {
         // Movies/series show time on the seek bar; avoid duplicating it in the info line.
-        if (seekable() && "live".equals(contentModeStr)) sub.setText(subBase + "   \u00B7   " + fmt(player.getCurrentPosition()) + " / " + fmt(player.getDuration()));
+        if (seekable() && "live".equals(contentModeStr)) sub.setText(subBase + "   \u00B7   " + PlayerFormats.fmt(player.getCurrentPosition()) + " / " + PlayerFormats.fmt(player.getDuration()));
     }
 
     private void tick() {
@@ -1925,7 +1846,7 @@ public class PlayerActivity extends LayaliActivity {
                 seekBar.setMax((int) Math.min(Integer.MAX_VALUE, dur));
                 seekBar.setProgress((int) player.getCurrentPosition());
                 seekBar.setSecondaryProgress((int) Math.min(dur, Math.max(0, player.getBufferedPosition())));
-                if (timeText != null) timeText.setText(fmt(player.getCurrentPosition()) + " / " + fmt(dur));
+                if (timeText != null) timeText.setText(PlayerFormats.fmt(player.getCurrentPosition()) + " / " + PlayerFormats.fmt(dur));
             }
             updateCenterPlay();
         }
@@ -2106,9 +2027,6 @@ public class PlayerActivity extends LayaliActivity {
 
     // ------------------------------------------------------------------ EPG guide
 
-    private static String timeFmt(long ms) {
-        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ms));
-    }
 
     private void updateEpgInfo() {
         if (epgView == null || list == null || pos < 0 || pos >= list.size()) return;
@@ -2125,10 +2043,10 @@ public class PlayerActivity extends LayaliActivity {
         EpgProgramme nxt = CatalogEpg.nextProgramme(l, now);
         String text;
         if (cur != null) {
-            text = getString(R.string.epg_now) + ": " + cur.title + " · " + timeFmt(cur.endMs);
-            if (nxt != null) text += "    " + getString(R.string.epg_next) + ": " + nxt.title + " " + timeFmt(nxt.startMs);
+            text = getString(R.string.epg_now) + ": " + cur.title + " · " + PlayerFormats.timeFmt(cur.endMs);
+            if (nxt != null) text += "    " + getString(R.string.epg_next) + ": " + nxt.title + " " + PlayerFormats.timeFmt(nxt.startMs);
         } else if (nxt != null) {
-            text = getString(R.string.epg_next) + ": " + nxt.title + " " + timeFmt(nxt.startMs);
+            text = getString(R.string.epg_next) + ": " + nxt.title + " " + PlayerFormats.timeFmt(nxt.startMs);
         } else if (!CatalogEpg.epgKnown(c)
                 || (CatalogEpg.epgMode() == 1 && !CatalogEpg.isEpgBulkLoaded())) {
             text = getString(R.string.epg_loading);
@@ -2162,14 +2080,6 @@ public class PlayerActivity extends LayaliActivity {
 
     // ------------------------------------------------------------------ live channel tools
 
-    /** Digit (0-9) for a number key on the remote, keypad or keyboard; else -1. */
-    private static int zapDigit(int keyCode) {
-        if (keyCode >= KeyEvent.KEYCODE_0 && keyCode <= KeyEvent.KEYCODE_9)
-            return keyCode - KeyEvent.KEYCODE_0;
-        if (keyCode >= KeyEvent.KEYCODE_NUMPAD_0 && keyCode <= KeyEvent.KEYCODE_NUMPAD_9)
-            return keyCode - KeyEvent.KEYCODE_NUMPAD_0;
-        return -1;
-    }
 
     private void typeZapDigit(int digit) {
         zapBuffer = ZapPolicy.append(zapBuffer, digit);
@@ -2334,7 +2244,7 @@ public class PlayerActivity extends LayaliActivity {
                 .show();
     }
 
-    private void pickChannel(int idx) {
+    void pickChannel(int idx) {
         hideChannels();
         if (list == null || idx < 0 || idx >= list.size()) return;
         if (idx != pos) {
@@ -2349,58 +2259,6 @@ public class PlayerActivity extends LayaliActivity {
     }
 
     /** Lazy rows for the live channel list: number + name + EPG now/next, current channel highlighted. */
-    private final class ChannelsAdapter extends RecyclerView.Adapter<ChannelsAdapter.Holder> {
-        final class Holder extends RecyclerView.ViewHolder {
-            final TextView row;
-            Holder(TextView v) { super(v); row = v; }
-        }
-
-        @Override public Holder onCreateViewHolder(ViewGroup parent, int viewType) {
-            TextView row = Theme.pill(PlayerActivity.this, "", false);
-            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            row.setSingleLine(false);
-            row.setMaxLines(2);
-            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            row.setFocusable(true);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
-            lp.topMargin = dp(6);
-            lp.bottomMargin = dp(6);
-            row.setLayoutParams(lp);
-            return new Holder(row);
-        }
-
-        @Override public void onBindViewHolder(final Holder holder, int position) {
-            if (list == null || position < 0 || position >= channelShown.size()) return;
-            final int idx = channelShown.get(position);
-            if (idx < 0 || idx >= list.size()) return;
-            Channel c = list.get(idx);
-            String name = c.name == null || c.name.trim().isEmpty() ? "?" : c.name.trim();
-            StringBuilder text = new StringBuilder();
-            text.append(ZapPolicy.number(idx)).append("  ").append(name);
-            if (StoreFavourites.isFav(c)) text.append("  \u2605");
-            java.util.List<EpgProgramme> epg = CatalogEpg.epgFor(c);
-            if (epg != null && !epg.isEmpty()) {
-                long now = System.currentTimeMillis();
-                EpgProgramme cur = CatalogEpg.currentProgramme(epg, now);
-                EpgProgramme nxt = CatalogEpg.nextProgramme(epg, now);
-                if (cur != null) {
-                    text.append("\n").append(getString(R.string.epg_now)).append(": ").append(cur.title);
-                    if (nxt != null) text.append("  \u00B7  ").append(getString(R.string.epg_next)).append(": ").append(nxt.title);
-                } else if (nxt != null) {
-                    text.append("\n").append(getString(R.string.epg_next)).append(": ").append(nxt.title);
-                }
-            }
-            holder.row.setText(text.toString());
-            Theme.setPillActive(holder.row, idx == pos);
-            holder.row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { pickChannel(idx); }
-            });
-        }
-
-        @Override public int getItemCount() {
-            return channelShown.size();
-        }
-    }
 
     private void hidePlayerSettings() {
         if (playerSettingsPanel != null) playerSettingsPanel.setVisibility(View.GONE);
@@ -2411,7 +2269,7 @@ public class PlayerActivity extends LayaliActivity {
         for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
             if (g.getType() != type || !g.isSupported()) continue;
             for (int i = 0; i < g.length; i++) {
-                if (g.isTrackSelected(i)) return trackLabel(g.getTrackFormat(i), type);
+                if (g.isTrackSelected(i)) return PlayerFormats.trackLabel(g.getTrackFormat(i), type);
             }
         }
         return "\u2014";
@@ -2596,7 +2454,7 @@ public class PlayerActivity extends LayaliActivity {
             boolean futureRemind = !isPast && p.startMs > now
                     && ProgrammeReminderPolicy.canSet(p.startMs, now);
             boolean remSet = futureRemind && ProgrammeReminder.isSet(c, p);
-            String label = timeFmt(p.startMs) + "-" + timeFmt(p.endMs)
+            String label = PlayerFormats.timeFmt(p.startMs) + "-" + PlayerFormats.timeFmt(p.endMs)
                     + "  " + p.title
                     + (canCatchup ? "  " + getString(R.string.catchup_play) : "")
                     + (futureRemind ? "  \u00B7  " + getString(remSet

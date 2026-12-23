@@ -58,9 +58,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     };
     private final ArrayList<ChipInfo> chips = new ArrayList<>();
 
-    private RecyclerView grid;
+    RecyclerView grid;
     private GridLayoutManager lm;
-    private ChannelAdapter adapter;
+    HomeChannelsAdapter adapter;
     private EditText search;
     private LinearLayout chipRow;
     private TextView countText, stateText, stateBtn, freshText, cancelRefreshBtn;
@@ -72,13 +72,13 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     private TextView accountAvatar;
     private GradientDrawable accountAvatarBg;
     private GradientDrawable accountRingBg;
-    private java.util.Set<String> disconnectedLabels = java.util.Collections.emptySet();
-    private LinearLayout cwBox, cwRow, railsBox, discoveryBox, headerBox, freshRow;
+    java.util.Set<String> disconnectedLabels = java.util.Collections.emptySet();
+    LinearLayout cwBox, cwRow, railsBox, discoveryBox, headerBox, freshRow;
     private LinearLayout selDetail; private TextView selDetailTitle, selDetailMeta;
     private Runnable focusHeroRunnable; private String focusHeroKey="";
     private void clearFocusHero(){ if(focusHeroRunnable!=null)cancelDelayed(focusHeroRunnable); focusHeroRunnable=null; focusHeroKey=""; if(selDetail!=null)selDetail.setVisibility(View.GONE); if(heroCarousel!=null)heroCarousel.clearFocused(); }
     private static int savedHeroIndex; // focus memory per section
-    private FavUndoBar favUndoBar;
+    FavUndoBar favUndoBar;
     private View stateBox, spinner;
     private String curGroup = null;
     private boolean favOnly = false;
@@ -86,7 +86,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     private boolean userNavigated;
     private boolean heroFocusSettled;
     private boolean liveMode = false;
-    private List<Channel> shown = new ArrayList<>();
+    List<Channel> shown = new ArrayList<>();
     private List<Channel> heroItems = new ArrayList<>();
     private int heroPipelineGen; // stale enrichment pipelines drop out
     // Instant-reopen snapshot state (v1.59)
@@ -280,7 +280,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         CatalogHealth.refreshHealthSnapshot();
         // Sources may have arrived while this screen was paused (account sync from
         // the Account page): reload then, so pulled channels actually appear.
-        int sourcesNow = countSources();
+        int sourcesNow = HomeHelpers.countSources();
         if (sourcesNow >= 0 && lastKnownSourceCount >= 0 && sourcesNow != lastKnownSourceCount) {
             lastKnownSourceCount = sourcesNow;
             CatalogSources.refreshStale(this);
@@ -489,7 +489,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     // ------------------------------------------------------------------ UI
 
-    private int dp(float v) { return Theme.dp(this, v); }
+    int dp(float v) { return Theme.dp(this, v); }
 
     private LinearLayout.LayoutParams lp(int w, int hh, int marginStart) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(w, hh);
@@ -831,7 +831,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             }
         });
         grid.setLayoutManager(lm);
-        adapter = new ChannelAdapter();
+        adapter = new HomeChannelsAdapter(this);
         grid.setAdapter(adapter);
         grid.setItemAnimator(null);
         grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -1001,11 +1001,11 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 // screen is content: no overlay over it (v1.59 proof).
                 if (snapshotShowing || !heroItems.isEmpty())
                     stateBox.setVisibility(View.GONE);
-                else if (shown.isEmpty()) showState(getString(countSources() > 0
+                else if (shown.isEmpty()) showState(getString(HomeHelpers.countSources() > 0
                         ? R.string.state_loading : R.string.state_no_source),
-                        countSources() > 0);
+                        HomeHelpers.countSources() > 0);
                 else stateBox.setVisibility(View.GONE);
-                lastKnownSourceCount = countSources();
+                lastKnownSourceCount = HomeHelpers.countSources();
                 // A fresh device (TV) has no sources at all, so the first launch must
                 // still pull them from the signed-in account — not only a READY device.
                 maybeAutoSync();
@@ -1038,7 +1038,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 refreshFreshnessLine();
                 resolveMatchChannels();
                 rebuildDiscovery();
-                lastKnownSourceCount = countSources();
+                lastKnownSourceCount = HomeHelpers.countSources();
                 catalogDataSig = computeCatalogSig();
                 maybeAutoSync();
                 if (msg != null && !msg.isEmpty()) {
@@ -1075,9 +1075,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         });
     }
 
-    private static int countSources() {
-        try { return StoreSources.loadSources().size(); } catch (Exception e) { return -1; }
-    }
 
     private void postInitialFocus() {
         if (!UiAdaptive.capabilities(this).tv) return;
@@ -1144,7 +1141,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (!UiAdaptive.capabilities(this).tv || userNavigated || !focusedOnce
                 || hasReturnState) return;
         if (heroCarousel == null || !heroHasContent()) return;
-        if (isInside(heroCarousel, getCurrentFocus())) return;
+        if (HomeHelpers.isInside(heroCarousel, getCurrentFocus())) return;
         if (grid != null) grid.scrollToPosition(0);
         final int gen = focusGen;
         heroCarousel.post(new Runnable() {
@@ -1155,14 +1152,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         });
     }
 
-    private static boolean isInside(View ancestor, View v) {
-        while (v != null) {
-            if (v == ancestor) return true;
-            android.view.ViewParent p = v.getParent();
-            v = p instanceof View ? (View) p : null;
-        }
-        return false;
-    }
 
     /**
      * Focus sits in the first content ROW under the Hero fold. Tracks
@@ -1173,18 +1162,18 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     private boolean isFirstRowFocus(View focused) {
         if (focused == null) return false;
         if (firstRowContainer != null && firstRowContainer.isAttachedToWindow())
-            return isInside(firstRowContainer, focused);
+            return HomeHelpers.isInside(firstRowContainer, focused);
         if (cwBox != null && cwBox.getVisibility() == View.VISIBLE)
-            return isInside(cwBox, focused);
+            return HomeHelpers.isInside(cwBox, focused);
         return false;
     }
 
     /** First focusable card inside the first row (never the See-all head). */
     private boolean focusFirstRowCard() {
-        View target = firstFocusableIn(firstRowContainer);
+        View target = HomeHelpers.firstFocusableIn(firstRowContainer);
         if (target == null && cwBox != null
                 && cwBox.getVisibility() == View.VISIBLE)
-            target = firstFocusableIn(cwRow);
+            target = HomeHelpers.firstFocusableIn(cwRow);
         if (target == null) return false;
         cancelPendingFocus();
         boolean ok = target.requestFocus();
@@ -1192,21 +1181,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         return ok;
     }
 
-    private static View firstFocusableIn(View v) {
-        if (v == null || v.getVisibility() != View.VISIBLE) return null;
-        // Clickable leaf only: a HorizontalScrollView is focusable by
-        // default and swallowed the Down-to-first-row landing (v1.59 proof).
-        if (v.isFocusable() && v.isClickable()
-                && !(v instanceof ViewGroup)) return v;
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) {
-                View f = firstFocusableIn(g.getChildAt(i));
-                if (f != null) return f;
-            }
-        }
-        return null;
-    }
 
     /** Down from the top bar enters the Hero buttons (ladder). */
     public boolean tryEnterHero() {
@@ -1228,13 +1202,13 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     public boolean tryBackScrollTop() {
         if (!fixedHero || grid == null || heroCarousel == null) return false;
         View focused = getCurrentFocus();
-        if (focused != null && isInside(heroCarousel, focused)) return false;
+        if (focused != null && HomeHelpers.isInside(heroCarousel, focused)) return false;
         boolean deep = sceneOnly
                 || grid.computeVerticalScrollOffset()
                         > HeroCarousel.preferredHeight(this, true) / 2
                 || (focused != null && !isFirstRowFocus(focused)
-                        && isInside(grid, focused)
-                        && !isInside(headerBox, focused));
+                        && HomeHelpers.isInside(grid, focused)
+                        && !HomeHelpers.isInside(headerBox, focused));
         if (!deep) return false;
         grid.scrollToPosition(0);
         if (sceneOnly) { sceneOnly = false; heroCarousel.setSceneOnly(false); }
@@ -1252,9 +1226,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     public boolean tryReturnToHero() {
         if (!fixedHero || grid == null || heroCarousel == null) return false;
         View focused = getCurrentFocus();
-        if (focused == null || isInside(heroCarousel, focused)) return false;
-        boolean firstRow = isInside(headerBox, focused) && isFirstRowFocus(focused);
-        if (!firstRow && isInside(grid, focused)) {
+        if (focused == null || HomeHelpers.isInside(heroCarousel, focused)) return false;
+        boolean firstRow = HomeHelpers.isInside(headerBox, focused) && isFirstRowFocus(focused);
+        if (!firstRow && HomeHelpers.isInside(grid, focused)) {
             View child = focused;
             while (child != null && child.getParent() != grid)
                 child = child.getParent() instanceof View ? (View) child.getParent() : null;
@@ -1300,35 +1274,11 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         pendingGridPos = -1;
     }
 
-    /** The horizontal card strip ("posterRow") inside a row box, or null. */
-    private static LinearLayout posterRowIn(View v) {
-        if (v instanceof LinearLayout && "posterRow".equals(v.getTag()))
-            return (LinearLayout) v;
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) {
-                LinearLayout r = posterRowIn(g.getChildAt(i));
-                if (r != null) return r;
-            }
-        }
-        return null;
-    }
 
-    private static HorizontalScrollView rowScrollIn(View v) {
-        if (v instanceof HorizontalScrollView) return (HorizontalScrollView) v;
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) {
-                HorizontalScrollView r = rowScrollIn(g.getChildAt(i));
-                if (r != null) return r;
-            }
-        }
-        return null;
-    }
 
     /** Card at a stable index inside a row box (clamped), never just first. */
     private View rowCardAt(View box, int idx) {
-        LinearLayout row = posterRowIn(box);
+        LinearLayout row = HomeHelpers.posterRowIn(box);
         if (row != null && row.getChildCount() > 0) {
             int at = Math.max(0, Math.min(idx < 0 ? 0 : idx,
                     row.getChildCount() - 1));
@@ -1337,18 +1287,10 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         return firstFocusableCard(box);
     }
 
-    private static int focusedRowCardIdx(View focused) {
-        View parent = focused == null || !(focused.getParent() instanceof View)
-                ? null : (View) focused.getParent();
-        if (parent instanceof LinearLayout
-                && "posterRow".equals(parent.getTag()))
-            return ((LinearLayout) parent).indexOfChild(focused);
-        return -1;
-    }
 
     private int focusedRowIdx(java.util.List<View> rows, View focused) {
         for (int i = 0; i < rows.size(); i++)
-            if (focused != null && isInside(rows.get(i), focused)) return i;
+            if (focused != null && HomeHelpers.isInside(rows.get(i), focused)) return i;
         return -1;
     }
 
@@ -1374,7 +1316,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             View card = rowCardAt(targetBox,
                     pendingRowIdx >= 0 && pendingRowCardIdx >= 0
                             ? pendingRowCardIdx
-                            : focusedRowCardIdx(getCurrentFocus()));
+                            : HomeHelpers.focusedRowCardIdx(getCurrentFocus()));
             if (card == null || !card.requestFocus()) {
                 pendingRowIdx = active;
                 final int gen = ++focusGen;
@@ -1407,7 +1349,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (next < 0 || next >= rows.size())
             return pendingRowIdx >= 0; // consume at the pending edge
         int cardIdx = pendingRowIdx >= 0 && pendingRowCardIdx >= 0
-                ? pendingRowCardIdx : focusedRowCardIdx(focused);
+                ? pendingRowCardIdx : HomeHelpers.focusedRowCardIdx(focused);
         if (cardIdx < 0) cardIdx = 0;
         activeRow = next;
         pendingRowIdx = next;
@@ -1472,8 +1414,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     /** Adapter position of the focused grid card, NO_POSITION elsewhere. */
     private int focusedGridPos() {
         View f = getCurrentFocus();
-        if (f == null || grid == null || !isInside(grid, f)
-                || isInside(headerBox, f)) return RecyclerView.NO_POSITION;
+        if (f == null || grid == null || !HomeHelpers.isInside(grid, f)
+                || HomeHelpers.isInside(headerBox, f)) return RecyclerView.NO_POSITION;
         View child = f;
         while (child != null && child.getParent() != grid)
             child = child.getParent() instanceof View
@@ -1512,8 +1454,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             if (gen != focusGen || isFinishing()) return;
             if (focusPos > 0 && focusPos < adapter.getItemCount()) {
                 View now = getCurrentFocus();
-                if (now == null || (isInside(grid, now)
-                        && !isInside(headerBox, now)
+                if (now == null || (HomeHelpers.isInside(grid, now)
+                        && !HomeHelpers.isInside(headerBox, now)
                         && focusedGridPos() != focusPos)) {
                     RecyclerView.ViewHolder vh = grid
                             .findViewHolderForAdapterPosition(focusPos);
@@ -1546,7 +1488,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     /** Rows over the fixed Hero: foreground fades out immediately,
      *  so a row can never sit on the match title/chips/buttons. */
-    private void setRowsOverHero(boolean over) {
+    void setRowsOverHero(boolean over) {
         if (!fixedHero || heroCarousel == null) return;
         if (over && heroCarousel.hasFocusOverride()) over = false;
         if (sceneOnly == over && over) { heroCarousel.setSceneOnly(true); return; }
@@ -1555,7 +1497,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     /** 3D focus indicator: scale + rise + shadow, no yellow square/ring. */
-    private void installCardFocus(View card, Runnable onFocus) {
+    void installCardFocus(View card, Runnable onFocus) {
         installCardFocus(card, null, null, 1.10f, onFocus);
     }
 
@@ -1564,7 +1506,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
      * focused: identity gold #D6A52C on text only, never a yellow
      * frame/fill. Title/badge may be null (rails/grid unchanged).
      */
-    private void installCardFocus(View card, final TextView title,
+    void installCardFocus(View card, final TextView title,
             final TextView badge, final float focusScale, Runnable onFocus) {
         card.setFocusable(true);
         card.setClickable(true);
@@ -1618,7 +1560,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     /** Card by stable key inside a row box, else clamped index. */
     private View rowCardByKey(View box, String key, int fallbackIdx) {
-        LinearLayout row = posterRowIn(box);
+        LinearLayout row = HomeHelpers.posterRowIn(box);
         if (row != null && key != null)
             for (int i = 0; i < row.getChildCount(); i++)
                 if (key.equals(row.getChildAt(i).getTag()))
@@ -1634,7 +1576,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 return FocusDirectionPolicy.Zone.PENDING_ROW;
             return FocusDirectionPolicy.Zone.OTHER;
         }
-        if (heroCarousel != null && isInside(heroCarousel, focused))
+        if (heroCarousel != null && HomeHelpers.isInside(heroCarousel, focused))
             return FocusDirectionPolicy.Zone.HERO;
         if (focused.getParent() == chipRow)
             return FocusDirectionPolicy.Zone.CHIPS;
@@ -1643,10 +1585,10 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (r >= 0)
             return r == 0 ? FocusDirectionPolicy.Zone.FIRST_ROW
                           : FocusDirectionPolicy.Zone.ROW;
-        if (grid != null && isInside(grid, focused)
-                && !isInside(headerBox, focused))
+        if (grid != null && HomeHelpers.isInside(grid, focused)
+                && !HomeHelpers.isInside(headerBox, focused))
             return FocusDirectionPolicy.Zone.GRID;
-        if (headerBox != null && isInside(headerBox, focused))
+        if (headerBox != null && HomeHelpers.isInside(headerBox, focused))
             return FocusDirectionPolicy.Zone.HEADER;
         return FocusDirectionPolicy.Zone.OTHER;
     }
@@ -1837,7 +1779,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // Up from the first row returns to the fixed Hero (owner bug:
         // rows never gave the Hero back).
         if (dir < 0 && focused != null && headerBox != null
-                && isInside(headerBox, focused)
+                && HomeHelpers.isInside(headerBox, focused)
                 && isFirstRowFocus(focused)
                 && grid != null && heroCarousel != null && !liveMode) {
             returnToHeroTop();
@@ -1900,9 +1842,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         View next = android.view.FocusFinder.getInstance().findNextFocus(
                 (ViewGroup) getWindow().getDecorView(), focused,
                 View.FOCUS_LEFT);
-        return next == null || (!isInside(grid, next)
-                && !isInside(headerBox, next)
-                && !isInside(heroCarousel, next));
+        return next == null || (!HomeHelpers.isInside(grid, next)
+                && !HomeHelpers.isInside(headerBox, next)
+                && !HomeHelpers.isInside(heroCarousel, next));
     }
 
     /**
@@ -1915,7 +1857,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (!hasFocus || heroFocusSettled || userNavigated
                 || hasReturnState) return;
         if (!UiAdaptive.capabilities(this).tv || liveMode || !heroHasContent() || heroCarousel == null) return;
-        if (isInside(heroCarousel, getCurrentFocus())) { heroFocusSettled = true; return; }
+        if (HomeHelpers.isInside(heroCarousel, getCurrentFocus())) { heroFocusSettled = true; return; }
         final int gen = focusGen;
         heroCarousel.post(new Runnable() {
             @Override public void run() {
@@ -2073,14 +2015,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         chipRow.addView(ci.tv, lp(WRAP, WRAP, dp(8)));
     }
 
-    /** Group match honouring ';'-joined provider categories. */
-    private static boolean groupMatches(String group, String wanted) {
-        if (group == null || wanted == null) return false;
-        if (group.equals(wanted)) return true;
-        for (String part : group.split(";"))
-            if (part.trim().equals(wanted)) return true;
-        return false;
-    }
 
     private void refreshChips() {
         for (ChipInfo ci : chips) {
@@ -2142,7 +2076,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 if (live && c.kind() != Channel.KIND_LIVE) continue;
                 if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
                 if (fav && !StoreFavourites.isFav(c)) continue;
-                if (group != null && !groupMatches(c.group, group)) continue;
+                if (group != null && !HomeHelpers.groupMatches(c.group, group)) continue;
                 if (!q.isEmpty() && !c.lname.contains(q)) continue;
                 out.add(c);
             }
@@ -2168,10 +2102,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         });
     }
 
-    /** "4K"/"FHD"/"HD"/"SD" token from a channel name, "" when none is advertised. */
-    private static String qualityBadge(String name) {
-        return Theme.qualityBadge(name);
-    }
 
     // ------------------------------------------------------------------ discovery (hero + rails)
 
@@ -2391,9 +2321,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
      *  best matched channel for that league, else toggles a reminder. */
     private void buildMatchRow() {
         if (matchRowBox == null || matchRow == null) return;
-        int focusIdx = focusedRowCardIdx(getCurrentFocus());
+        int focusIdx = HomeHelpers.focusedRowCardIdx(getCurrentFocus());
         boolean hadFocus = getCurrentFocus() != null
-                && isInside(matchRow, getCurrentFocus());
+                && HomeHelpers.isInside(matchRow, getCurrentFocus());
         matchRow.removeAllViews();
         matchCountdownViews.clear();
         matchCountdownFixtures.clear();
@@ -2534,7 +2464,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
     /** Background pass over the unified catalogue: rails + hero candidates. */
     private List<Channel> lastDiscoveryAll;
 
-    private void rebuildDiscovery() {
+    void rebuildDiscovery() {
         if (liveMode || railsBox == null) return;
         // Local catalogue is usable immediately; don't wait for the network refresh.
         final List<Channel> all = Catalog.get().all();
@@ -2617,18 +2547,18 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             // the next unwatched title replaces them in Hero.
             for (Channel c : favs) {
                 if (candidates.size() >= 2) break;
-                if (candidateOk(c)) addUnique(candidates, c);
+                if (HomeHelpers.candidateOk(c)) HomeHelpers.addUnique(candidates, c);
             }
             int mi = 0, si = 0;
             while (candidates.size() < 48
                     && (mi < deepMovies.size() || si < deepSeries.size())) {
                 if (mi < deepMovies.size()) {
                     Channel c = deepMovies.get(mi++);
-                    if (candidateOk(c)) addUnique(candidates, c);
+                    if (HomeHelpers.candidateOk(c)) HomeHelpers.addUnique(candidates, c);
                 }
                 if (si < deepSeries.size() && candidates.size() < 48) {
                     Channel c = deepSeries.get(si++);
-                    if (candidateOk(c)) addUnique(candidates, c);
+                    if (HomeHelpers.candidateOk(c)) HomeHelpers.addUnique(candidates, c);
                 }
             }
             candidates.removeIf(HeroCarousel::isWatched);
@@ -2684,7 +2614,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             for (Channel c : candidates) {
                 if (hero.size() >= 6) break;
                 if (HeroPolicy.eligible(c.kind(), TmdbPolicy.cleanTitle(c.name), c.logo))
-                    addUnique(hero, c);
+                    HomeHelpers.addUnique(hero, c);
             }
             runOnUiThread(() -> {
                 if (isFinishing()) return;
@@ -2788,14 +2718,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         }).start();
     }
 
-    /** Basic featured candidacy: movie/series, clean title, not a live
-     *  brand. The backdrop gate is applied after enrichment on TV. */
-    private static boolean candidateOk(Channel c) {
-        int k = c.kind();
-        if (k != Channel.KIND_MOVIE && k != Channel.KIND_SERIES) return false;
-        if (Channel.looksLive(c.name, c.group)) return false;
-        return TmdbPolicy.cleanTitle(c.name).trim().length() >= 2;
-    }
 
     /**
      * Sequential TMDB enrichment of featured candidates (Hero priority,
@@ -2823,7 +2745,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
                 if (gen != heroPipelineGen || isFinishing()) return;
                 if (meta.found && HeroPolicy.featuredGate(c.kind(),
                         TmdbPolicy.cleanTitle(c.name), meta.backdrop)) {
-                    addUnique(proven, c);
+                    HomeHelpers.addUnique(proven, c);
                     applyProven(proven, false);
                 }
                 step[0].run();
@@ -2911,10 +2833,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         }
     }
 
-    private static void addUnique(List<Channel> out, Channel c) {
-        for (Channel x : out) if (x.key().equals(c.key())) return;
-        out.add(c);
-    }
 
     private void openSeeAll(String tab) {
         if (AppNav.TAB_LIVE.equals(tab)) {
@@ -3020,8 +2938,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             return;
         }
         int focusIdx = getCurrentFocus() != null
-                && isInside(newsRow, getCurrentFocus())
-                ? focusedRowCardIdx(getCurrentFocus()) : -1;
+                && HomeHelpers.isInside(newsRow, getCurrentFocus())
+                ? HomeHelpers.focusedRowCardIdx(getCurrentFocus()) : -1;
         boolean hadFocus = focusIdx >= 0;
         newsRow.removeAllViews();
         if (items == null || items.isEmpty()) {
@@ -3130,8 +3048,8 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         if (newSig.equals(continueWatchSig)) return;
         continueWatchSig = newSig;
         int cwFocusIdx = getCurrentFocus() != null
-                && isInside(cwRow, getCurrentFocus())
-                ? focusedRowCardIdx(getCurrentFocus()) : -1;
+                && HomeHelpers.isInside(cwRow, getCurrentFocus())
+                ? HomeHelpers.focusedRowCardIdx(getCurrentFocus()) : -1;
         cwRow.removeAllViews();
         final java.util.ArrayList<Channel> items = new java.util.ArrayList<>();
         final java.util.ArrayList<StoreHistory.HistoryEntry> entries = new java.util.ArrayList<>();
@@ -3314,9 +3232,9 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         // restore; a fresh launch keeps the Hero-top landing.
         View focused = getCurrentFocus();
         boolean inContent = focused != null
-                && (isInside(grid, focused) || isInside(headerBox, focused)
+                && (HomeHelpers.isInside(grid, focused) || HomeHelpers.isInside(headerBox, focused)
                     || (heroCarousel != null
-                        && isInside(heroCarousel, focused)));
+                        && HomeHelpers.isInside(heroCarousel, focused)));
         if (!userNavigated && !sceneOnly && !inContent
                 && pendingRowIdx < 0 && pendingGridPos < 0) return;
         returnScrollPos = Math.max(0, lm.findFirstVisibleItemPosition());
@@ -3331,20 +3249,20 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         returnFocusAdapterPos = RecyclerView.NO_POSITION;
         returnHeroAction = -1;
         returnHeroChip = -1;
-        returnRowCardIdx = focusedRowCardIdx(focused);
+        returnRowCardIdx = HomeHelpers.focusedRowCardIdx(focused);
         returnRowScrollX = 0;
         HorizontalScrollView rowScroll = focused == null ? null
-                : rowScrollInAncestor(focused);
+                : HomeHelpers.rowScrollInAncestor(focused);
         if (rowScroll != null) returnRowScrollX = rowScroll.getScrollX();
         returnFocusView = focused == null ? null
                 : new java.lang.ref.WeakReference<>(focused);
         if (heroCarousel != null && focused != null
-                && isInside(heroCarousel, focused)) {
+                && HomeHelpers.isInside(heroCarousel, focused)) {
             returnHeroChip = heroCarousel.isChipFocused()
                     ? heroChipIndex() : -1;
             returnHeroAction = heroCarousel.focusedActionIndex();
-        } else if (focused != null && isInside(grid, focused)
-                && !isInside(headerBox, focused)) {
+        } else if (focused != null && HomeHelpers.isInside(grid, focused)
+                && !HomeHelpers.isInside(headerBox, focused)) {
             returnFocusAdapterPos = focusedGridPos();
         }
         // Leaving mid-switch / mid-grid-step: the pending target is
@@ -3360,15 +3278,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         hasReturnState = true;
     }
 
-    private static HorizontalScrollView rowScrollInAncestor(View v) {
-        android.view.ViewParent parent = v == null ? null : v.getParent();
-        while (parent instanceof View) {
-            if (parent instanceof HorizontalScrollView)
-                return (HorizontalScrollView) parent;
-            parent = parent.getParent();
-        }
-        return null;
-    }
 
     private int heroChipIndex() {
         return heroCarousel == null ? -1 : heroCarousel.focusedChipIndex();
@@ -3472,7 +3381,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
             if (!rows.isEmpty()) {
                 View row = rows.get(Math.max(0,
                         Math.min(returnActiveRow, rows.size() - 1)));
-                HorizontalScrollView hsv = rowScrollIn(row);
+                HorizontalScrollView hsv = HomeHelpers.rowScrollIn(row);
                 if (hsv != null && returnRowScrollX > 0)
                     hsv.scrollTo(returnRowScrollX, 0);
                 View card = rowCardAt(row, returnRowCardIdx);
@@ -3495,7 +3404,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         });
     }
 
-    private void openPlayer(int pos) {
+    void openPlayer(int pos) {
         if (pos < 0) return;
         saveReturnState(); // exact row/focus to come back to
         userNavigated = true;
@@ -3506,7 +3415,7 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
 
     // ------------------------------------------------------------------ adapter
 
-    private static final class VH extends RecyclerView.ViewHolder {
+    static final class VH extends RecyclerView.ViewHolder {
         final TextView name, sub;
         final ChannelArt art;
 
@@ -3518,108 +3427,6 @@ public class HomeActivity extends LayaliActivity implements Catalog.Listener {
         }
     }
 
-    private final class ChannelAdapter extends RecyclerView.Adapter<VH> {
-        // Position 0 is the full-span header (hero/continue/rails/chips): one scroller.
-        @Override public int getItemCount() { return shown.size() + 1; }
-
-        @Override public int getItemViewType(int position) { return position == 0 ? 1 : 0; }
-
-        @Override public VH onCreateViewHolder(ViewGroup parent, int type) {
-            if (type == 1) {
-                RecyclerView.LayoutParams hlp2 = new RecyclerView.LayoutParams(MATCH, WRAP);
-                headerBox.setLayoutParams(hlp2);
-                return new VH(headerBox, null, null, null);
-            }
-            LinearLayout card = new LinearLayout(HomeActivity.this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setClipChildren(false);
-            card.setPadding(dp(9), dp(9), dp(9), 0);
-            Theme.noClip(card);
-
-            FrameLayout plate = new FrameLayout(HomeActivity.this);
-            plate.setClipChildren(false);
-            plate.setClipToPadding(false);
-            ChannelArt art = new ChannelArt(HomeActivity.this, 14, 160, 92);
-            art.setLogoContain(true); // bounded FIT_CENTER, never cropped
-            plate.addView(art, new FrameLayout.LayoutParams(MATCH, MATCH));
-            card.addView(plate, new LinearLayout.LayoutParams(MATCH, dp(92)));
-            TextView name = Theme.text(HomeActivity.this, "", 14, Theme.TEXT, true);
-            if (UiAdaptive.capabilities(HomeActivity.this).tv)
-                name.setShadowLayer(dp(5), 0, dp(1), 0xCC000000);
-            installCardFocus(card, () -> setRowsOverHero(true));
-            name.setSingleLine(true);
-            name.setEllipsize(TextUtils.TruncateAt.END);
-            name.setIncludeFontPadding(false);
-            // Channel name visible below the bounded logo.
-            LinearLayout.LayoutParams nlp =
-                    new LinearLayout.LayoutParams(MATCH, dp(22));
-            nlp.setMargins(dp(3), 0, dp(3), 0);
-            card.addView(name, nlp);
-            TextView sub = Theme.text(HomeActivity.this, "", 11, Theme.MUTED, false);
-            sub.setMaxLines(1);
-            sub.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(MATCH, WRAP);
-            slp.setMargins(dp(3), dp(2), dp(3), 0);
-
-            RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(MATCH, WRAP);
-            lp.setMargins(dp(6), dp(6), dp(6), dp(6));
-            card.setLayoutParams(lp);
-            return new VH(card, name, sub, art);
-        }
-
-        @Override public void onBindViewHolder(final VH holder, int pos) {
-            if (pos == 0) return; // header views are live-updated via their own fields
-            final Channel c = shown.get(pos - 1);
-            holder.name.setText((StoreFavourites.isFav(c) ? "\u2605 " : "")
-                    + TmdbPolicy.cleanTitle(c.name));
-            int hs = CatalogHealth.healthStateFor(c.url);
-            String qb = qualityBadge(c.name);
-            boolean disc = disconnectedLabels.contains(c.sourceName);
-            String groupLabel = CategoryLabels.display(HomeActivity.this, c.group);
-            holder.sub.setText((groupLabel.isEmpty() ? "\u2014" : groupLabel)
-                    + (qb.isEmpty() ? "" : " \u00B7 " + qb)
-                    + (disc ? " \u00B7 " + getString(R.string.channel_unavailable)
-                            : (hs >= 2 ? " \u00B7 " + getString(R.string.channel_offline) : "")));
-            holder.sub.setTextColor(disc ? 0xFFFCA5A5 : Theme.MUTED);
-            A11y.describe(holder.itemView, A11yLabel.card(
-                    holder.name.getText().toString(),
-                    holder.sub.getText().toString()));
-            holder.art.bind(c);
-            holder.art.setDimmed(false); // icons full opacity, always
-            holder.itemView.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    int p = holder.getBindingAdapterPosition();
-                    if (p < 1 || p == RecyclerView.NO_POSITION) return;
-                    Catalog.get().setPlaylist(new ArrayList<>(shown));
-                    openPlayer(p - 1);
-                }
-            });
-            holder.itemView.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override public boolean onLongClick(View v) {
-                    boolean now = StoreFavourites.toggleFav(c);
-                    int p = holder.getBindingAdapterPosition();
-                    if (now) {
-                        Toast.makeText(HomeActivity.this, R.string.fav_on,
-                                Toast.LENGTH_SHORT).show();
-                    } else if (favUndoBar != null) {
-                        final FavUndo undo = new FavUndo(c.key(), p,
-                                System.currentTimeMillis());
-                        favUndoBar.show(() -> {
-                            StoreFavourites.toggleFav(c);
-                            int at = undo.restoreIndex(shown.size());
-                            if (at >= 0) {
-                                notifyItemChanged(at);
-                                if (grid != null) grid.scrollToPosition(at);
-                            }
-                            rebuildDiscovery();
-                        });
-                    }
-                    if (p != RecyclerView.NO_POSITION) notifyItemChanged(p);
-                    return true;
-                }
-            });
-        }
-    }
 
     /** Cheap signature of catalog content: count + first few channel keys. */
     private String computeCatalogSig() {

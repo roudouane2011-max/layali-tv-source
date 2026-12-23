@@ -88,7 +88,7 @@ public class HomeLiveLayoutTest {
         check("live plate larger than old 92", FocusDirectionPolicy.livePlateHeightDp(290) > 92);
 
         // ---- Source gates
-        String home = read("HomeActivity.java");
+        String home = read("HomeActivity.java") + read("HomeChannelsAdapter.java");
         String live = read("LiveActivity.java");
         String hero = read("CinematicHeroView.java");
         String art = read("ChannelArt.java");
