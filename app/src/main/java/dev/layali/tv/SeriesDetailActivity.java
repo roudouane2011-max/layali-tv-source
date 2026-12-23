@@ -27,7 +27,8 @@ public class SeriesDetailActivity extends LayaliActivity {
     private HorizontalScrollView seasonScroll;
     private TextView backPill;
     private View accountHub;
-    private TextView metaText, plotText, stateText;
+    private TextView metaText, plotText, stateText, retryButton;
+    private ProgressBar stateProgress;
     private int curSeason = -1; // -1 = all seasons
     private boolean seasonChosen;
     private boolean epFocusDone;
@@ -36,13 +37,31 @@ public class SeriesDetailActivity extends LayaliActivity {
     private int dp(float v) { return Theme.dp(this, v); }
 
     private void setState(int res) {
+        setState(res, null);
+    }
+
+    private void setState(int res, Runnable retryAction) {
         if (stateText == null) return;
         if (res == 0) {
             stateText.setText("");
             stateText.setVisibility(View.GONE);
+            stateProgress.setVisibility(View.GONE);
+            retryButton.setVisibility(View.GONE);
+            retryButton.setOnClickListener(null);
         } else {
             stateText.setText(res);
             stateText.setVisibility(View.VISIBLE);
+            stateProgress.setVisibility(res == R.string.series_loading
+                    ? View.VISIBLE : View.GONE);
+            retryButton.setVisibility(retryAction == null ? View.GONE : View.VISIBLE);
+            retryButton.setOnClickListener(retryAction == null ? null : v -> retryAction.run());
+            if (retryAction != null && UiAdaptive.isTV(this)
+                    && (getCurrentFocus() == null || getCurrentFocus() == backPill)) {
+                retryButton.post(() -> {
+                    if (retryButton.getVisibility() == View.VISIBLE)
+                        retryButton.requestFocus();
+                });
+            }
         }
     }
 
@@ -58,6 +77,8 @@ public class SeriesDetailActivity extends LayaliActivity {
     }
 
     @Override protected View focusFallback() {
+        if (retryButton != null && retryButton.getVisibility() == View.VISIBLE)
+            return retryButton;
         return epList != null && epList.getChildCount() > 0
                 ? epList.getChildAt(Math.min(lastEpIndex,
                         epList.getChildCount() - 1))
@@ -224,13 +245,19 @@ public class SeriesDetailActivity extends LayaliActivity {
         if (info != null) {
             render(info);
         } else {
-            setState(R.string.state_loading);
-            XtreamCatalog.loadSeriesInfo(this, seriesId, ok -> {
-                info = XtreamCatalog.seriesInfo(seriesId);
-                if (info != null) render(info);
-                else setState(R.string.browse_empty);
-            });
+            loadSeriesInfo();
         }
+    }
+
+    private void loadSeriesInfo() {
+        setState(R.string.series_loading);
+        XtreamCatalog.loadSeriesInfo(this, seriesId, ok -> {
+            if (isFinishing()) return;
+            info = XtreamCatalog.seriesInfo(seriesId);
+            if (info != null) render(info);
+            else if (ok) setState(R.string.browse_empty);
+            else setState(R.string.series_load_error, this::loadSeriesInfo);
+        });
     }
 
     private View build() {
@@ -333,11 +360,32 @@ public class SeriesDetailActivity extends LayaliActivity {
         hslp.topMargin = dp(12);
         col.addView(seasonScroll, hslp);
 
+        stateProgress = new ProgressBar(this);
+        stateProgress.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(Theme.GOLD));
+        stateProgress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams splp =
+                new LinearLayout.LayoutParams(dp(36), dp(36));
+        splp.gravity = Gravity.CENTER_HORIZONTAL;
+        splp.topMargin = dp(18);
+        col.addView(stateProgress, splp);
+
         stateText = Theme.text(this, "", 14, Theme.MUTED, false);
+        stateText.setGravity(Gravity.CENTER);
         stateText.setVisibility(View.GONE);
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        stlp.topMargin = dp(14);
+        stlp.topMargin = dp(10);
         col.addView(stateText, stlp);
+
+        retryButton = Theme.pill(this, getString(R.string.player_retry), true);
+        retryButton.setMinimumHeight(dp(48));
+        retryButton.setMinimumWidth(dp(160));
+        retryButton.setVisibility(View.GONE);
+        LinearLayout.LayoutParams rlp =
+                new LinearLayout.LayoutParams(WRAP, WRAP);
+        rlp.gravity = Gravity.CENTER_HORIZONTAL;
+        rlp.topMargin = dp(8);
+        col.addView(retryButton, rlp);
 
         epList = new LinearLayout(this);
         epList.setOrientation(LinearLayout.VERTICAL);
@@ -358,7 +406,7 @@ public class SeriesDetailActivity extends LayaliActivity {
     }
 
     private void loadStremioEpisodes() {
-        setState(R.string.state_loading);
+        setState(R.string.series_loading);
         seasonScroll.setVisibility(View.GONE);
         seasonRow.setVisibility(View.GONE);
         new Thread(() -> {
@@ -381,7 +429,10 @@ public class SeriesDetailActivity extends LayaliActivity {
             }
             final String ferr = err;
             runOnUiThread(() -> {
-                if (ferr != null || chans.isEmpty()) {
+                if (isFinishing()) return;
+                if (ferr != null) {
+                    setState(R.string.series_load_error, this::loadStremioEpisodes);
+                } else if (chans.isEmpty()) {
                     setState(R.string.browse_empty);
                 } else {
                     setState(0);

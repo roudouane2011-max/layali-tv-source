@@ -131,6 +131,8 @@
     <string name="mode_series">المسلسلات</string>
     <string name="mode_fav">مفضلتي</string>
     <string name="browse_empty">لا شيء هنا بعد</string>
+    <string name="series_loading">جارٍ تحميل الحلقات…</string>
+    <string name="series_load_error">تعذّر تحميل الحلقات. تحقّق من الاتصال ثم أعد المحاولة.</string>
     <string name="detail_watch">شاهد الآن</string>
     <string name="detail_streams">روابط البث (%1$d)</string>
     <string name="profiles_short">البروفايلات</string>
@@ -406,6 +408,7 @@
     <string name="nav_guide">الدليل</string>
     <string name="guide_hint">أعلى/أسفل قناة · يسار/يمين وقت · OK تشغيل</string>
     <string name="guide_loading">جارٍ تحميل بيانات الدليل…</string>
+    <string name="guide_load_error">تعذّر تحميل القنوات. تحقّق من الاتصال ثم أعد المحاولة.</string>
     <string name="guide_empty">لا بيانات دليل بعد. أضف مصدرًا فيه EPG أو انتظر تحميله.</string>
     <string name="free_catalog_on">الكتالوج المجاني + الراديو: يعمل</string>
     <string name="free_catalog_off">الكتالوج المجاني + الراديو: موقوف</string>

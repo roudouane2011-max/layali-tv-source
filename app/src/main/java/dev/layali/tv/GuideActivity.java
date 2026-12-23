@@ -34,16 +34,19 @@ import java.util.Locale;
  * "Loading guide data…" for over a minute on the TV. Bulk XMLTV is used
  * only when it is the source's actual EPG mode (M3U + EPG URL).
  */
-public class GuideActivity extends LayaliActivity {
+public class GuideActivity extends LayaliActivity implements Catalog.Listener {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final int MAX_ROWS = 300;
 
     private GuideView guide;
     private TextView stateText;
+    private TextView retryButton;
+    private View statusBox;
     private final List<Channel> rows = new ArrayList<>();
     private long winStart;
     private int sel;
+    private int rebuildGeneration;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -53,10 +56,27 @@ public class GuideActivity extends LayaliActivity {
         winStart = GuidePolicy.windowStart(System.currentTimeMillis());
         setContentView(build());
         Catalog.get().ensureLoaded(this);
-        rebuildAsync();
-        if (Catalog.get().epgMode() == 2) {
-            Catalog.get().ensureBulkEpg(this::rebuildAsync);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        Catalog.get().setListener(this);
+    }
+
+    @Override protected void onStop() {
+        Catalog.get().clearListener(this);
+        super.onStop();
+    }
+
+    @Override public void onCatalog(Catalog.State state, String message, int count) {
+        if (isFinishing()) return;
+        if (state == Catalog.State.LOADING && Catalog.get().all().isEmpty()) {
+            showStatus(R.string.guide_loading, false);
+            return;
         }
+        rebuildAsync();
+        if (state == Catalog.State.READY && Catalog.get().epgMode() == 2)
+            Catalog.get().ensureBulkEpg(this::rebuildAsync);
     }
 
     private int dp(float v) { return Theme.dp(this, v); }
@@ -94,11 +114,51 @@ public class GuideActivity extends LayaliActivity {
         col.addView(guide, glp);
         guide.requestFocus();
 
+        LinearLayout status = new LinearLayout(this);
+        status.setOrientation(LinearLayout.VERTICAL);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(dp(24), dp(16), dp(24), dp(16));
+        statusBox = status;
+        statusBox.setVisibility(View.GONE);
         stateText = Theme.text(this, "", 15, Theme.MUTED, false);
         stateText.setGravity(Gravity.CENTER);
-        stateText.setVisibility(View.GONE);
-        root.addView(stateText, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER));
+        status.addView(stateText, new LinearLayout.LayoutParams(MATCH, WRAP));
+        retryButton = Theme.pill(this, getString(R.string.player_retry), true);
+        retryButton.setMinimumHeight(dp(48));
+        retryButton.setMinimumWidth(dp(160));
+        retryButton.setVisibility(View.GONE);
+        retryButton.setOnClickListener(v -> retryCatalog());
+        LinearLayout.LayoutParams rlp =
+                new LinearLayout.LayoutParams(WRAP, WRAP);
+        rlp.gravity = Gravity.CENTER_HORIZONTAL;
+        rlp.topMargin = dp(8);
+        status.addView(retryButton, rlp);
+        root.addView(status, new FrameLayout.LayoutParams(
+                MATCH, WRAP, Gravity.CENTER));
         return AppNav.wrap(this, root, AppNav.TAB_GUIDE);
+    }
+
+    private void showStatus(int messageRes, boolean retryable) {
+        stateText.setText(messageRes);
+        stateText.setVisibility(View.VISIBLE);
+        statusBox.setVisibility(View.VISIBLE);
+        retryButton.setVisibility(retryable ? View.VISIBLE : View.GONE);
+        if (retryable && UiAdaptive.isTV(this)) {
+            retryButton.post(() -> {
+                if (retryButton.getVisibility() == View.VISIBLE)
+                    retryButton.requestFocus();
+            });
+        }
+    }
+
+    private void retryCatalog() {
+        showStatus(R.string.guide_loading, false);
+        Catalog.get().refresh(this, "");
+    }
+
+    @Override protected View focusFallback() {
+        return retryButton != null && retryButton.getVisibility() == View.VISIBLE
+                ? retryButton : guide;
     }
 
     /**
@@ -108,6 +168,7 @@ public class GuideActivity extends LayaliActivity {
      * per visible channel via fetchVisibleEpg().
      */
     private void rebuildAsync() {
+        final int generation = ++rebuildGeneration;
         new Thread(() -> {
             // EPG belongs to the active source: its channels first (free
             // catalogue rows have tvg-id slugs the panel cannot answer),
@@ -137,7 +198,7 @@ public class GuideActivity extends LayaliActivity {
                 out.add(c);
             }
             runOnUiThread(() -> {
-                if (isFinishing()) return;
+                if (isFinishing() || generation != rebuildGeneration) return;
                 rows.clear();
                 rows.addAll(out);
                 if (sel >= rows.size()) sel = Math.max(0, rows.size() - 1);
@@ -146,15 +207,20 @@ public class GuideActivity extends LayaliActivity {
                     if (!Catalog.get().epgFor(c).isEmpty()) { anyBlock = true; break; }
                 }
                 if (rows.isEmpty()) {
-                    stateText.setText(R.string.guide_empty);
-                    stateText.setVisibility(View.VISIBLE);
+                    Catalog.State catalogState = Catalog.get().state();
+                    if (catalogState == Catalog.State.LOADING) {
+                        showStatus(R.string.guide_loading, false);
+                    } else if (catalogState == Catalog.State.ERROR) {
+                        showStatus(R.string.guide_load_error, true);
+                    } else {
+                        showStatus(R.string.guide_empty, false);
+                    }
                 } else if (!anyBlock && (Catalog.get().epgMode() == 0
                         || Catalog.get().isEpgBulkLoaded())) {
                     // Honest empty state: no EPG source, or EPG arrived empty.
-                    stateText.setText(R.string.guide_empty);
-                    stateText.setVisibility(View.VISIBLE);
+                    showStatus(R.string.guide_empty, false);
                 } else {
-                    stateText.setVisibility(View.GONE);
+                    statusBox.setVisibility(View.GONE);
                 }
                 guide.invalidate();
                 fetchVisibleEpg();
@@ -188,10 +254,9 @@ public class GuideActivity extends LayaliActivity {
                 guide.invalidate();
                 if (--pending[0] <= 0 && !any[0] && !bulkFallbackTried) {
                     bulkFallbackTried = true;
-                    stateText.setText(R.string.guide_loading);
-                    stateText.setVisibility(View.VISIBLE);
+                    showStatus(R.string.guide_loading, false);
                     Catalog.get().ensureBulkEpg(() -> {
-                        stateText.setVisibility(View.GONE);
+                        statusBox.setVisibility(View.GONE);
                         rebuildAsync();
                     });
                 }
