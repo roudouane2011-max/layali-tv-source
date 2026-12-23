@@ -82,8 +82,8 @@ tools/run-tests.sh          # Linux / macOS / Git Bash / CI
 ./run_tests.ps1             # Windows PowerShell
 ```
 
-* `test/sources.txt` — الأصناف التي تُترجم (80 صنفًا، منها `StalkerClient` و`StremioClient`).
-* `test/suites.txt` — المجموعات بالترتيب (53 مجموعة).
+* `test/sources.txt` — الأصناف التي تُترجم (82 صنفًا، منها `StalkerClient` و`StremioClient`).
+* `test/suites.txt` — المجموعات بالترتيب (55 مجموعة).
 
 `tools/run-tests.sh` و`run_tests.ps1` يقرآن الملفين نفسهما، فلا انحراف بينهما
 مرة أخرى (كان `run_tests.ps1` يشغّل 37 مجموعة من مسار JDK مثبّت داخل السكربت،
@@ -103,7 +103,7 @@ tools/run-tests.sh          # Linux / macOS / Git Bash / CI
 ## 5) قائمة ما قبل الإصدار
 
 1. ارفع `versionCode` و`versionName` في `version.properties`.
-2. `tools/run-tests.sh` → `TEST GATE OK 53/53`.
+2. `tools/run-tests.sh` → `TEST GATE OK 55/55`.
 3. `./gradlew :app:lintDebug` بلا أخطاء `NewApi`.
 4. `./build-win.sh` وثبّت على جهاز Android 7 حقيقي (minSdk 24) — لا يكفي المحاكي.
 5. انشر `layali-version.json` + APK على `elgoleadevl.com/layali/` إن أردت

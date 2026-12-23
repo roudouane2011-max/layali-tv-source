@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings added with the player channel tools (number entry, swipe, channel
+     list) and provider trailers. Kept in their own small files so the two
+     locale files always change together. -->
+<resources>
+    <string name="zap_number">Channel %1$s</string>
+    <string name="zap_missing">No channel %1$s</string>
+    <string name="player_channels">Channel list</string>
+    <string name="trailer">Trailer</string>
+    <string name="trailer_missing">No trailer link from this source</string>
+    <string name="trailer_no_app">No app can open this trailer</string>
+</resources>

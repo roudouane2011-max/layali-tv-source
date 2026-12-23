@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zap_number">القناة %1$s</string>
+    <string name="zap_missing">لا توجد قناة %1$s</string>
+    <string name="player_channels">قائمة القنوات</string>
+    <string name="trailer">الإعلان</string>
+    <string name="trailer_missing">لا يوجد رابط إعلان من هذا المصدر</string>
+    <string name="trailer_no_app">لا يوجد تطبيق لفتح الإعلان</string>
+</resources>

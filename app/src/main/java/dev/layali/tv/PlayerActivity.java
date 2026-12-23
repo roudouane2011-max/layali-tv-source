@@ -41,6 +41,8 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -101,13 +103,16 @@ public class PlayerActivity extends LayaliActivity {
     private PlayerGuard pg;
     private PlayerView pv;
     private View infoBar, controls, errorBox, spinner, trackPanel, guidePanel, playerSettingsPanel;
+    private RecyclerView channelsPanel;
+    private ChannelsAdapter channelsAdapter;
+    private TextView zapView;
     private LinearLayout seekRow, centerRow;
     private LinearLayout playerSettingsList;
     private float playbackSpeed = 1f;
     private TextView title, sub, status, retryBtn, hud, errorText, epgView;
     private ImageView favBtn, nextBtn;
     private ProgressBar epgBar;
-    private ImageView prevPill, guidePill;
+    private ImageView prevPill, guidePill, channelsPill;
     private TextView timeText;
     private ImageView centerPlayImg;
     private android.widget.SeekBar seekBar;
@@ -161,6 +166,11 @@ public class PlayerActivity extends LayaliActivity {
     };
     private int retries;
     private int streamEnds;
+    private String zapBuffer = "";
+    private long zapLastAt;
+    private final Runnable commitZapTask = new Runnable() {
+        @Override public void run() { commitZap(); }
+    };
     private final StreamErrors.FlapBudget flap = new StreamErrors.FlapBudget();
     private long stableSinceMs;
     private final Runnable stableResetTask = () -> {
@@ -349,6 +359,8 @@ public class PlayerActivity extends LayaliActivity {
         ImageView subsBtn = playerSymbol(R.drawable.ic_nav_subs, getString(R.string.player_subs));
         ImageView guideBtn = playerSymbol(R.drawable.ic_nav_guide, getString(R.string.player_epg));
         guidePill = guideBtn;
+        ImageView channelsBtn = playerSymbol(R.drawable.ic_nav_live, getString(R.string.player_channels));
+        channelsPill = channelsBtn;
         prevPill = prev;
         ImageView playerSettingsBtn = playerSymbol(R.drawable.ic_nav_settings, getString(R.string.player_settings));
         favBtn = playerSymbol(R.drawable.ic_nav_fav, getString(R.string.player_fav));
@@ -356,6 +368,7 @@ public class PlayerActivity extends LayaliActivity {
         ctl.addView(back);
         ctl.addView(prev, margin(dp(12)));
         ctl.addView(subsBtn, margin(dp(12)));
+        ctl.addView(channelsBtn, margin(dp(12)));
         ctl.addView(guideBtn, margin(dp(12)));
         ctl.addView(playerSettingsBtn, margin(dp(12)));
         ctl.addView(favBtn, margin(dp(12)));
@@ -375,9 +388,15 @@ public class PlayerActivity extends LayaliActivity {
                 else showGuide();
             }
         });
+        channelsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (channelsPanel != null && channelsPanel.getVisibility() == View.VISIBLE) hideChannels();
+                else showChannels();
+            }
+        });
         ctl.setVisibility(View.GONE);
         controls = ctl;
-        // Scrollable so all eight pills stay reachable on narrow phone screens.
+        // Scrollable so all nine pills stay reachable on narrow phone screens.
         android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
         Theme.clipToBounds(hsv);
@@ -411,6 +430,15 @@ public class PlayerActivity extends LayaliActivity {
         FrameLayout.LayoutParams stl = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         stl.bottomMargin = dp(110);
         root.addView(status, stl);
+
+        // typed channel number overlay (live number entry)
+        zapView = Theme.text(this, "", 26, Color.WHITE, true);
+        zapView.setPadding(dp(22), dp(10), dp(22), dp(10));
+        zapView.setBackground(Theme.rounded(this, 0xCC141311, 18));
+        zapView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams zlp = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        zlp.topMargin = dp(118);
+        root.addView(zapView, zlp);
 
         // error box
         LinearLayout eb = new LinearLayout(this);
@@ -475,6 +503,17 @@ public class PlayerActivity extends LayaliActivity {
         gsv.setVisibility(View.GONE);
         guidePanel = gsv;
         root.addView(gsv, new FrameLayout.LayoutParams(Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(32)), panelH + dp(30), Gravity.CENTER));
+
+        // live channel list panel, filled by showChannels() (RecyclerView: big lists stay lazy)
+        channelsPanel = new RecyclerView(this);
+        channelsPanel.setLayoutManager(new LinearLayoutManager(this));
+        channelsPanel.setBackground(Theme.rounded(this, 0xE6141311, 20));
+        channelsPanel.setClipToPadding(false);
+        channelsPanel.setPadding(dp(8), dp(12), dp(8), dp(12));
+        channelsPanel.setVisibility(View.GONE);
+        channelsAdapter = new ChannelsAdapter();
+        channelsPanel.setAdapter(channelsAdapter);
+        root.addView(channelsPanel, new FrameLayout.LayoutParams(Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(32)), panelH + dp(30), Gravity.CENTER));
 
         // ---- movie/series transport: big center buttons + seek bar (hidden in live mode)
         centerRow = new LinearLayout(this);
@@ -567,9 +606,19 @@ public class PlayerActivity extends LayaliActivity {
                     hideTracks();
                     hideGuide();
                     hidePlayerSettings();
+                    hideChannels();
                     return true;
                 }
                 if (controls.getVisibility() == View.VISIBLE) hideControls(); else showControls();
+                return true;
+            }
+            @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (e1 == null || e2 == null || !"live".equals(contentModeStr) || anyPanelVisible()) return false;
+                int dir = ZapPolicy.swipe(Math.round(e2.getX() - e1.getX()),
+                        Math.round(e2.getY() - e1.getY()), dp(72));
+                if (dir == 0) return false;
+                zap(dir);
+                flashInfo();
                 return true;
             }
             @Override public boolean onDoubleTap(MotionEvent e) {
@@ -735,17 +784,20 @@ public class PlayerActivity extends LayaliActivity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
-            if (((trackPanel != null && trackPanel.getVisibility() == View.VISIBLE)
-                    || (guidePanel != null && guidePanel.getVisibility() == View.VISIBLE)
-                    || (playerSettingsPanel != null && playerSettingsPanel.getVisibility() == View.VISIBLE))
-                    && e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (anyPanelVisible() && e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
                 hideTracks();
                 hideGuide();
                 hidePlayerSettings();
+                hideChannels();
                 return true;
+            }
+            if ("live".equals(contentModeStr) && !anyPanelVisible()) {
+                int digit = zapDigit(e.getKeyCode());
+                if (digit >= 0) { typeZapDigit(digit); return true; }
             }
             boolean ctl = controls.getVisibility() == View.VISIBLE;
             boolean seek = seekable();
+            boolean panel = anyPanelVisible();
             switch (e.getKeyCode()) {
                 case KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK:
                     showTracks(C.TRACK_TYPE_AUDIO);
@@ -781,24 +833,24 @@ public class PlayerActivity extends LayaliActivity {
                     if (seek) { seekBy(-30_000); return true; }
                     break;
                 case KeyEvent.KEYCODE_DPAD_UP:
-                    if (!ctl && "live".equals(contentModeStr)) { zap(1); return true; }
-                    if (!ctl) { showControls(); return true; }
+                    if (!ctl && !panel && "live".equals(contentModeStr)) { zap(1); return true; }
+                    if (!ctl && !panel) { showControls(); return true; }
                     break;
                 case KeyEvent.KEYCODE_DPAD_DOWN:
-                    if (!ctl && "live".equals(contentModeStr)) { zap(-1); return true; }
-                    if (!ctl) { showControls(); return true; }
+                    if (!ctl && !panel && "live".equals(contentModeStr)) { zap(-1); return true; }
+                    if (!ctl && !panel) { showControls(); return true; }
                     break;
                 case KeyEvent.KEYCODE_DPAD_LEFT:
-                    if (!ctl && seek) { seekBy(-10_000); return true; }
-                    if (!ctl) { showControls(); return true; }
+                    if (!ctl && !panel && seek) { seekBy(-10_000); return true; }
+                    if (!ctl && !panel) { showControls(); return true; }
                     break;
                 case KeyEvent.KEYCODE_DPAD_RIGHT:
-                    if (!ctl && seek) { seekBy(10_000); return true; }
-                    if (!ctl) { showControls(); return true; }
+                    if (!ctl && !panel && seek) { seekBy(10_000); return true; }
+                    if (!ctl && !panel) { showControls(); return true; }
                     break;
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
-                    if (!ctl) { showControls(); return true; }
+                    if (!ctl && !panel) { showControls(); return true; }
                     break;
                 case KeyEvent.KEYCODE_BACK:
                     if (ctl) { hideControls(); return true; }
@@ -1181,6 +1233,7 @@ public class PlayerActivity extends LayaliActivity {
             nextBtn.setContentDescription(getString(series ? R.string.player_next_ep : R.string.player_next));
         }
         if (guidePill != null) guidePill.setVisibility(live ? View.VISIBLE : View.GONE);
+        if (channelsPill != null) channelsPill.setVisibility(live ? View.VISIBLE : View.GONE);
         syncChromeVisibility();
         if (!live && epgView != null) epgView.setVisibility(View.GONE);
     }
@@ -1579,6 +1632,7 @@ public class PlayerActivity extends LayaliActivity {
     private boolean anyPanelVisible() {
         return (trackPanel != null && trackPanel.getVisibility() == View.VISIBLE)
                 || (guidePanel != null && guidePanel.getVisibility() == View.VISIBLE)
+                || (channelsPanel != null && channelsPanel.getVisibility() == View.VISIBLE)
                 || (playerSettingsPanel != null && playerSettingsPanel.getVisibility() == View.VISIBLE);
     }
 
@@ -1775,6 +1829,7 @@ public class PlayerActivity extends LayaliActivity {
 
     private void zap(int delta) {
         saveHistoryAsync();
+        hideChannels();
         int n = list.size();
         pos = ((pos + delta) % n + n) % n;
         resumePosMs = -1;
@@ -2057,6 +2112,131 @@ public class PlayerActivity extends LayaliActivity {
 
     private void hideGuide() {
         if (guidePanel != null) guidePanel.setVisibility(View.GONE);
+    }
+
+    // ------------------------------------------------------------------ live channel tools
+
+    /** Digit (0-9) for a number key on the remote, keypad or keyboard; else -1. */
+    private static int zapDigit(int keyCode) {
+        if (keyCode >= KeyEvent.KEYCODE_0 && keyCode <= KeyEvent.KEYCODE_9)
+            return keyCode - KeyEvent.KEYCODE_0;
+        if (keyCode >= KeyEvent.KEYCODE_NUMPAD_0 && keyCode <= KeyEvent.KEYCODE_NUMPAD_9)
+            return keyCode - KeyEvent.KEYCODE_NUMPAD_0;
+        return -1;
+    }
+
+    private void typeZapDigit(int digit) {
+        zapBuffer = ZapPolicy.append(zapBuffer, digit);
+        zapLastAt = SystemClock.elapsedRealtime();
+        if (zapView != null) {
+            zapView.setText(getString(R.string.zap_number, zapBuffer));
+            zapView.setVisibility(View.VISIBLE);
+        }
+        cancelDelayed(commitZapTask);
+        if (ZapPolicy.shouldCommit(zapBuffer, zapLastAt, zapLastAt)) commitZap();
+        else postDelayed(commitZapTask, ZapPolicy.COMMIT_DELAY_MS);
+    }
+
+    /** Jump to the typed channel number; an unknown number says so and changes nothing. */
+    private void commitZap() {
+        cancelDelayed(commitZapTask);
+        String typed = zapBuffer;
+        zapBuffer = "";
+        if (zapView != null) zapView.setVisibility(View.GONE);
+        if (typed.isEmpty() || !"live".equals(contentModeStr) || list == null) return;
+        int idx = ZapPolicy.indexFor(typed, list.size());
+        if (idx < 0) {
+            Toast.makeText(this, getString(R.string.zap_missing, typed), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        hideTracks();
+        hideGuide();
+        hidePlayerSettings();
+        hideChannels();
+        if (idx != pos) {
+            saveHistoryAsync();
+            pos = idx;
+            resumePosMs = -1;
+            cancelDelayed(retryTask);
+            startPlayback();
+        }
+        flashInfo();
+    }
+
+    private void hideChannels() {
+        if (channelsPanel != null) channelsPanel.setVisibility(View.GONE);
+    }
+
+    /** Full live channel list inside the player, numbered like typed channel numbers. */
+    private void showChannels() {
+        if (!"live".equals(contentModeStr) || list == null || list.isEmpty() || channelsPanel == null) return;
+        hideTracks();
+        hideGuide();
+        hidePlayerSettings();
+        if (channelsAdapter != null) channelsAdapter.notifyDataSetChanged();
+        channelsPanel.setVisibility(View.VISIBLE);
+        cancelDelayed(hideControlsTask);
+        postDelayed(hideControlsTask, 15000);
+        channelsPanel.scrollToPosition(pos);
+        channelsPanel.post(new Runnable() {
+            @Override public void run() {
+                if (channelsPanel == null || channelsPanel.getVisibility() != View.VISIBLE || list == null
+                        || pos < 0 || pos >= list.size()) return;
+                RecyclerView.ViewHolder vh = channelsPanel.findViewHolderForAdapterPosition(pos);
+                if (vh != null) vh.itemView.requestFocus();
+                else channelsPanel.requestFocus();
+            }
+        });
+    }
+
+    private void pickChannel(int idx) {
+        hideChannels();
+        if (list == null || idx < 0 || idx >= list.size()) return;
+        if (idx != pos) {
+            saveHistoryAsync();
+            pos = idx;
+            resumePosMs = -1;
+            cancelDelayed(retryTask);
+            startPlayback();
+        }
+        flashInfo();
+    }
+
+    /** Lazy rows for the live channel list: number + name, current channel highlighted. */
+    private final class ChannelsAdapter extends RecyclerView.Adapter<ChannelsAdapter.Holder> {
+        final class Holder extends RecyclerView.ViewHolder {
+            final TextView row;
+            Holder(TextView v) { super(v); row = v; }
+        }
+
+        @Override public Holder onCreateViewHolder(ViewGroup parent, int viewType) {
+            TextView row = Theme.pill(PlayerActivity.this, "", false);
+            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            row.setSingleLine(true);
+            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.setFocusable(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+            lp.topMargin = dp(6);
+            lp.bottomMargin = dp(6);
+            row.setLayoutParams(lp);
+            return new Holder(row);
+        }
+
+        @Override public void onBindViewHolder(final Holder holder, int position) {
+            if (list == null || position < 0 || position >= list.size()) return;
+            Channel c = list.get(position);
+            String name = c.name == null || c.name.trim().isEmpty() ? "?" : c.name.trim();
+            holder.row.setText(ZapPolicy.number(position) + "  " + name);
+            Theme.setPillActive(holder.row, position == pos);
+            final int idx = position;
+            holder.row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { pickChannel(idx); }
+            });
+        }
+
+        @Override public int getItemCount() {
+            return list == null ? 0 : list.size();
+        }
     }
 
     private void hidePlayerSettings() {

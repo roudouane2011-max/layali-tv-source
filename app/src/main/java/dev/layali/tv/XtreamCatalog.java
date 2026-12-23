@@ -56,14 +56,14 @@ public final class XtreamCatalog {
     }
 
     public static final class SeriesInfo {
-        public String name, cover, plot, genre, releaseDate, rating;
+        public String name, cover, plot, genre, releaseDate, rating, trailer;
         public final List<Episode> episodes = new ArrayList<>();
         public final List<Integer> seasons = new ArrayList<>();
     }
 
     /** Real VOD details from get_vod_info; every field stays "" when the panel sends nothing. */
     public static final class VodInfo {
-        public String name, cover, backdrop, plot, cast, director, genre, releaseDate, rating, duration;
+        public String name, cover, backdrop, plot, cast, director, genre, releaseDate, rating, duration, trailer;
     }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -853,6 +853,8 @@ public final class XtreamCatalog {
                             case "genre": info.genre = flex(r); break;
                             case "releaseDate": info.releaseDate = flex(r); break;
                             case "rating": info.rating = flex(r); break;
+                            case "trailer": info.trailer = keepTrailer(info.trailer, flex(r)); break;
+                            case "youtube_trailer": info.trailer = keepTrailer(info.trailer, flex(r)); break;
                             default: r.skipValue(); break;
                         }
                     }
@@ -922,10 +924,14 @@ public final class XtreamCatalog {
                                     case "releaseDate": info.releaseDate = flex(r); break;
                                     case "rating": info.rating = flex(r); break;
                                     case "duration": info.duration = flex(r); break;
+                                    case "trailer": info.trailer = keepTrailer(info.trailer, flex(r)); break;
+                                    case "youtube_trailer": info.trailer = keepTrailer(info.trailer, flex(r)); break;
                                     default: r.skipValue(); break;
                                 }
                             }
                             r.endObject();
+                        } else if (ik.equals("trailer") || ik.equals("youtube_trailer")) {
+                            info.trailer = keepTrailer(info.trailer, flex(r));
                         } else {
                             r.skipValue();
                         }
@@ -938,5 +944,13 @@ public final class XtreamCatalog {
             r.endObject();
         }
         return info;
+    }
+
+    /** Keep the first non-empty provider trailer value (trailer / youtube_trailer). */
+    private static String keepTrailer(String cur, String next) {
+        String n = next == null ? "" : next.trim();
+        if (n.isEmpty()) return cur == null ? "" : cur;
+        String c = cur == null ? "" : cur;
+        return c.isEmpty() ? n : c;
     }
 }

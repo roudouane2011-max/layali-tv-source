@@ -27,7 +27,7 @@ public class SeriesDetailActivity extends LayaliActivity {
     private HorizontalScrollView seasonScroll;
     private TextView backPill;
     private View accountHub;
-    private TextView metaText, plotText, stateText;
+    private TextView metaText, plotText, stateText, trailerBtn;
     private int curSeason = -1; // -1 = all seasons
     private boolean seasonChosen;
     private boolean epFocusDone;
@@ -191,6 +191,18 @@ public class SeriesDetailActivity extends LayaliActivity {
             }
             return false;
         }
+        if (f == trailerBtn) {
+            if (dir == BrowseFocusPolicy.DOWN) {
+                if (seasonRow != null
+                        && seasonRow.getVisibility() == View.VISIBLE
+                        && seasonRow.getChildCount() > 0)
+                    focusSeasonChip(selectedSeasonChipIndex());
+                else focusEpisode(lastEpIndex);
+            } else if (dir == BrowseFocusPolicy.UP && backPill != null) {
+                backPill.requestFocus();
+            }
+            return true;
+        }
         if (f == backPill) {
             if (dir == BrowseFocusPolicy.DOWN) {
                 if (seasonRow != null
@@ -318,6 +330,14 @@ public class SeriesDetailActivity extends LayaliActivity {
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(MATCH, WRAP);
         plp.topMargin = dp(10);
         textCol.addView(plotText, plp);
+
+        // Provider trailer (get_series_info): shown only when the panel sends a link.
+        trailerBtn = Theme.pill(this, "\u25B6  " + getString(R.string.trailer), false);
+        trailerBtn.setTextSize(13);
+        trailerBtn.setVisibility(View.GONE);
+        LinearLayout.LayoutParams tblp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        tblp.topMargin = dp(10);
+        textCol.addView(trailerBtn, tblp);
 
         seasonScroll = new HorizontalScrollView(this);
         seasonScroll.setFocusable(false);
@@ -511,6 +531,15 @@ public class SeriesDetailActivity extends LayaliActivity {
         }
         metaText.setText(meta.toString());
         plotText.setText(inf.plot == null ? "" : inf.plot);
+        if (trailerBtn != null) {
+            if (inf.trailer != null && !inf.trailer.trim().isEmpty()) {
+                final String link = inf.trailer.trim();
+                trailerBtn.setOnClickListener(v -> Trailers.open(SeriesDetailActivity.this, link));
+                trailerBtn.setVisibility(View.VISIBLE);
+            } else {
+                trailerBtn.setVisibility(View.GONE);
+            }
+        }
         if (inf.plot != null && !inf.plot.trim().isEmpty()) {
             final String origPlot = inf.plot.trim();
             PlotTranslator.translateIfNeeded(origPlot, translated -> {

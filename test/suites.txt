@@ -53,3 +53,5 @@ PerfTest
 PhoneUiTest
 SourceListParserTest
 ExpiryPolicyTest
+ZapPolicyTest
+TrailerPolicyTest

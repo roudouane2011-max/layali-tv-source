@@ -23,7 +23,7 @@ public class DetailActivity extends LayaliActivity {
 
     private int pos;
     private Channel channel;
-    private TextView favBtn, epgText, plotText, castText, directorText, metaText;
+    private TextView favBtn, epgText, plotText, castText, directorText, metaText, trailerBtn;
     private ChannelArt heroArt;
     private LinearLayout resumeSlot;
     private View accountHub;
@@ -236,6 +236,15 @@ public class DetailActivity extends LayaliActivity {
             }
         });
 
+        // Provider trailer (get_vod_info): shown only when the panel sends a link.
+        trailerBtn = Theme.pill(this, "\u25B6  " + getString(R.string.trailer), false);
+        trailerBtn.setTextSize(14);
+        trailerBtn.setPadding(dp(18), dp(10), dp(18), dp(10));
+        trailerBtn.setVisibility(View.GONE);
+        LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        trlp.setMarginStart(dp(12));
+        actions.addView(trailerBtn, trlp);
+
         // Stream alternatives of this unified content (best measured first).
         final java.util.List<Channel> alts = Catalog.get().alternativesFor(channel);
         if (alts.size() > 1) {
@@ -399,6 +408,14 @@ public class DetailActivity extends LayaliActivity {
         if (directorText != null && info.director != null && !info.director.trim().isEmpty()) {
             directorText.setText(getString(R.string.detail_director) + ": " + info.director.trim());
             directorText.setVisibility(View.VISIBLE);
+        }
+        if (trailerBtn != null && !isLiveContent()
+                && info.trailer != null && !info.trailer.trim().isEmpty()) {
+            final String link = info.trailer.trim();
+            trailerBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { Trailers.open(DetailActivity.this, link); }
+            });
+            trailerBtn.setVisibility(View.VISIBLE);
         }
         if (metaText != null) {
             StringBuilder meta = new StringBuilder();
