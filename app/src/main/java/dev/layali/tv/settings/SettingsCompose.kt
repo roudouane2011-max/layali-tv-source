@@ -41,6 +41,7 @@ import java.util.function.IntConsumer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,16 +101,12 @@ fun SettingsComposeScreen(
     onFocusIndex: (Int) -> Unit,
     onBack: () -> Unit
 ) {
-    var refresh by remember { mutableIntStateOf(0) }
     var focused by remember { mutableIntStateOf(initialFocus) }
     val focusRequesters = remember(cells.size) { List(cells.size + 1) { FocusRequester() } }
     LaunchedEffect(Unit) {
         val idx = initialFocus.coerceIn(0, cells.size)
         runCatching { focusRequesters[idx].requestFocus() }
     }
-    // refresh is read so value labels recompose after a cycle click
-    @Suppress("UNUSED_EXPRESSION") refresh
-
     Column(
         Modifier
             .fillMaxSize()
@@ -139,11 +136,11 @@ fun SettingsComposeScreen(
                 itemsIndexed(cells) { idx, cell ->
                     TvCell(
                         cell = cell,
-                        value = valueText(cell),
+                        valueText = valueText,
                         isFocused = focused == idx,
                         focusRequester = focusRequesters[idx],
                         onFocused = { focused = idx; onFocusIndex(idx) },
-                        onClick = { onCell(cell); refresh++ }
+                        onClick = { onCell(cell) }
                     )
                 }
             }
@@ -177,11 +174,11 @@ fun SettingsComposeScreen(
                     item(key = "cell-$idx") {
                         PhoneRow(
                             cell = cell,
-                            value = valueText(cell),
+                            valueText = valueText,
                             isFocused = focused == idx,
                             focusRequester = focusRequesters[idx],
                             onFocused = { focused = idx; onFocusIndex(idx) },
-                            onClick = { onCell(cell); refresh++ }
+                            onClick = { onCell(cell) }
                         )
                     }
                 }
@@ -201,13 +198,17 @@ fun SettingsComposeScreen(
 @Composable
 private fun TvCell(
     cell: SettingsActivity.Cell,
-    value: String,
+    valueText: (SettingsActivity.Cell) -> String,
     isFocused: Boolean,
     focusRequester: FocusRequester,
     onFocused: () -> Unit,
     onClick: () -> Unit
 ) {
     val name = stringResource(cell.name)
+    // v1.115: value lives in the cell. The old global refresh counter
+    // recomposed every visible cell (and re-read every value) on each
+    // tap; now only the tapped cell updates, immediately.
+    var value by remember(cell.key, cell.name) { mutableStateOf(valueText(cell)) }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -215,7 +216,7 @@ private fun TvCell(
             .focusRequester(focusRequester)
             .onFocusChanged { if (it.isFocused) onFocused() }
             .focusable()
-            .clickable { onClick() }
+            .clickable { onClick(); value = valueText(cell) }
             .semantics { contentDescription = "$name: $value" }
             .padding(8.dp)
     ) {
@@ -264,13 +265,14 @@ private fun TvCell(
 @Composable
 private fun PhoneRow(
     cell: SettingsActivity.Cell,
-    value: String,
+    valueText: (SettingsActivity.Cell) -> String,
     isFocused: Boolean,
     focusRequester: FocusRequester,
     onFocused: () -> Unit,
     onClick: () -> Unit
 ) {
     val name = stringResource(cell.name)
+    var value by remember(cell.key, cell.name) { mutableStateOf(valueText(cell)) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -279,7 +281,7 @@ private fun PhoneRow(
             .focusRequester(focusRequester)
             .onFocusChanged { if (it.isFocused) onFocused() }
             .focusable()
-            .clickable { onClick() }
+            .clickable { onClick(); value = valueText(cell) }
             .semantics { contentDescription = "$name: $value" }
             .padding(horizontal = 4.dp, vertical = 10.dp)
     ) {

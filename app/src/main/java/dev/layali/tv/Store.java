@@ -350,9 +350,14 @@ public final class Store {
     }
 
     public static void putSetting(String key, int value) {
+        // v1.115: one edit, one apply. The old path applied twice
+        // (value, then markSyncDirty) and every apply rewrites the
+        // whole prefs file — which also holds encrypted sources and
+        // history — so a settings tap queued two full-file writes
+        // behind sync/catalog writes and could stall for seconds.
         sp.edit().putInt("set_" + key, value)
-                .putLong("set_at_" + key, System.currentTimeMillis()).apply();
-        markSyncDirty();
+                .putLong("set_at_" + key, System.currentTimeMillis())
+                .putInt("sync_dirty", 1).apply();
     }
 
     /** Remote apply: keep the sender's timestamp so last-write-wins compares fairly. */

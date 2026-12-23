@@ -125,8 +125,8 @@ public class MatchTest {
         String home=read(pkg+"HomeActivity.java"), carousel=read(pkg+"HeroCarousel.java"),
                hero=read(pkg+"CinematicHeroView.java"), client=read(pkg+"MatchClient.java"),
                reminder=read(pkg+"MatchReminder.java"), manifest=read("app/src/main/AndroidManifest.xml");
-        check("version 1.114/115", read("version.properties").contains("versionName=1.114")
-            && read("version.properties").contains("versionCode=115"));
+        check("version 1.115/116", read("version.properties").contains("versionName=1.115")
+            && read("version.properties").contains("versionCode=116"));
         check("cc0 source only", client.contains("openfootball/football.json")
             && !client.contains("thesportsdb") && !client.contains("espn"));
         check("no fake score", !carousel.contains("scoreText")

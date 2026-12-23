@@ -711,6 +711,7 @@ public class SettingsActivity extends LayaliActivity
     }
 
     private void cycleCell(Cell c) {
+        long t0 = System.nanoTime();
         int next = SettingsPolicy.cycle(cellValueIndex(c), 1, c.values.length);
         if ("applang".equals(c.key)) {
             Store.putSetting("applang", next);
@@ -740,7 +741,8 @@ public class SettingsActivity extends LayaliActivity
         SbSync.noteLocalChange(); // settings sync field-by-field (v1.44)
         if ("buffer".equals(c.key)) Guard.watchdog().setLevel(next);
         if ("hidebad".equals(c.key) || "hideadult".equals(c.key)) Catalog.get().republishFromDb();
-        Guard.log(dev.layali.tv.guard.Level.INFO, "settings", c.key + "=" + next);
+        Guard.log(dev.layali.tv.guard.Level.INFO, "settings", c.key + "=" + next
+                + " toggleMs=" + (System.nanoTime() - t0) / 1000000);
     }
 
     private void resetGroup(int group) {

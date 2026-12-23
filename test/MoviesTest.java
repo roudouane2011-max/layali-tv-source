@@ -42,8 +42,8 @@ public class MoviesTest {
         check("no focus fill", read(pkg+"Theme.java").contains("NO fill/frame/glow on focus anywhere"));
         check("usa network slot live", Channel.looksLive("USA Network (720p)","Comedy;Movies"));
         check("warner slot live", Channel.looksLive("WARNER BROS 1 HD","Movies"));
-        check("version 1.114/115", read("version.properties").contains("versionName=1.114")
-                && read("version.properties").contains("versionCode=115"));
+        check("version 1.115/116", read("version.properties").contains("versionName=1.115")
+                && read("version.properties").contains("versionCode=116"));
         System.out.println("MoviesTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

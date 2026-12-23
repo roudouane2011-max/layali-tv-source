@@ -32,8 +32,8 @@ public class SettingsTest {
         check("diag merged telemetry", diag.contains("set_telemetry")&&diag.contains("set_telemetry_send_now")&&diag.contains("telemetryLastLine"));
         check("player uses subsize", player.contains("SettingsPolicy.subtitleDp"));
         check("rail clean", nav.contains("TAB_HOME")&&nav.contains("ic_nav_settings")&&nav.contains("AccountActivity.class"));
-        check("version 1.114/115", read("version.properties").contains("versionName=1.114")
-                && read("version.properties").contains("versionCode=115"));
+        check("version 1.115/116", read("version.properties").contains("versionName=1.115")
+                && read("version.properties").contains("versionCode=116"));
         check("cat quran first variants", CategoryOrderPolicy.rank("Quran")==0&&CategoryOrderPolicy.rank("القرآن الكريم")==0&&CategoryOrderPolicy.rank("قران")==0&&CategoryOrderPolicy.rank("QURAN TV")==0);
         check("cat nature after quran", CategoryOrderPolicy.rank("Nature")==5&&CategoryOrderPolicy.rank("الطبيعة والمناظر")==5&&CategoryOrderPolicy.rank("Landscapes")==5);
         check("cat bein sports variants", CategoryOrderPolicy.rank("beIN SPORTS")==10&&CategoryOrderPolicy.rank("Bein Sport HD")==10&&CategoryOrderPolicy.rank("بين سبورت")==10&&CategoryOrderPolicy.rank("BEIN Sports Arabic")==10);
@@ -53,6 +53,10 @@ public class SettingsTest {
         check("about/reset/update at very end", iAbout>0&&iAbout<iReset&&iReset<iUpd&&set.indexOf("out.add(disp);")<iAbout);
         check("compose proof page + rollback switch", set.contains("composeui")&&set.contains("renderCompose")&&set.contains("SettingsComposeKt"));
         check("compose screen shares cells", read(pkg+"settings/SettingsCompose.kt").contains("DesignTokens")&&read(pkg+"settings/SettingsCompose.kt").contains("SettingsActivity.Cell"));
+        String store=read(pkg+"Store.java"), comp=read(pkg+"settings/SettingsCompose.kt");
+        check("toggle single prefs apply", store.contains("putInt(\"sync_dirty\", 1).apply()"));
+        check("no global compose refresh", !comp.contains("refresh++")&&comp.contains("mutableStateOf(valueText(cell))"));
+        check("toggle timing logged", set.contains("toggleMs="));
         System.out.println("SettingsTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }
