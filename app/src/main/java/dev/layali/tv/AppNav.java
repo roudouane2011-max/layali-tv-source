@@ -763,6 +763,9 @@ public final class AppNav {
      * not laid out yet is scrolled to and focused once it exists.
      * True when focus was requested (or scheduled for a holder).
      */
+    /** Latest deferred restore generation (main thread only). */
+    private static int restoreGen;
+
     static boolean restoreFocusKey(View root, String key) {
         if (root == null || key == null) return false;
         String main = key;
@@ -791,8 +794,30 @@ public final class AppNav {
                     && pos < ((RecyclerView) rv).getAdapter().getItemCount()) {
                 final RecyclerView grid = (RecyclerView) rv;
                 final int targetPos = pos;
+                // Generation + focus-capture guard (audit 2026-12-24):
+                // this deferred restore used to fire unconditionally
+                // 120ms later and steal focus from wherever the
+                // viewer had already moved. It now runs only when it
+                // is still the latest restore AND focus has not moved
+                // since it was scheduled.
+                final int gen = ++restoreGen;
+                final View focusAtSchedule = root instanceof ViewGroup
+                        ? ((ViewGroup) root).findFocus() : null;
+                final View restoreRoot = root;
                 grid.scrollToPosition(targetPos);
                 grid.postDelayed(() -> {
+                    if (gen != restoreGen) return;
+                    // A screen landing in flight (e.g. Browse Down
+                    // with focus momentarily dropped) owns focus:
+                    // restoring the remembered older position here
+                    // pulled focus back to the row above.
+                    android.content.Context ctx = restoreRoot.getContext();
+                    if (ctx instanceof LayaliActivity
+                            && ((LayaliActivity) ctx).navLandingPending())
+                        return;
+                    View now = restoreRoot instanceof ViewGroup
+                            ? ((ViewGroup) restoreRoot).findFocus() : null;
+                    if (now != null && now != focusAtSchedule) return;
                     RecyclerView.ViewHolder h =
                             grid.findViewHolderForAdapterPosition(targetPos);
                     if (h != null && h.itemView.isFocusable()
@@ -916,6 +941,15 @@ public final class AppNav {
             if (cur == host) break;
         }
         return NavPolicy.Zone.HERO;
+    }
+
+    /** True when {@code focused} is a top-bar item of this screen:
+     *  the shell owns its arrows, content handlers must not consume
+     *  them (Browse total-consume contract, 2026-12-24). */
+    static boolean isTopBarFocus(Activity a, View focused) {
+        if (a == null || focused == null) return false;
+        NavState st = stateOf(a);
+        return st != null && barItemOf(st, focused) != null;
     }
 
     /** Focus the current section in the bar (or search/R on utility pages). */
@@ -1102,6 +1136,20 @@ public final class AppNav {
         if (a instanceof AccountActivity && inContent
                 && key == TopBarPolicy.Key.UP
                 && ((AccountActivity) a).accountKey(e)) return true;
+        // TV Compose settings bridge (focus audit 2026-12-24): the
+        // shell sees one ComposeView, so the geometric gate below
+        // found nothing above ANY cell and stole every UP to the bar,
+        // and BACK went to the bar instead of exiting. The page's
+        // own focus report decides: UP exits only from its first
+        // row, other UPs move row-by-row inside Compose, BACK is
+        // the natural exit (onBackPressed), never the bar.
+        if (a instanceof SettingsActivity && inContent
+                && ((SettingsActivity) a).composeTvActive()) {
+            if (key == TopBarPolicy.Key.BACK) return false;
+            if (key == TopBarPolicy.Key.UP
+                    && !((SettingsActivity) a).composeUpExitsToBar())
+                return false;
+        }
         boolean hasAbove = false;
         if (inContent && key == TopBarPolicy.Key.UP && st.host() instanceof ViewGroup) {
             View next = android.view.FocusFinder.getInstance()

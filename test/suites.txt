@@ -61,3 +61,5 @@ ChannelPanelPolicyTest
 ProfileLockPolicyTest
 ProgrammeReminderPolicyTest
 SyncTwoDeviceTest
+SearchTest
+PlaybackSourcePolicyTest

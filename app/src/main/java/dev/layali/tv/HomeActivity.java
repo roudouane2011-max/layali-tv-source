@@ -212,6 +212,7 @@ public class HomeActivity extends HomeActivityLayer4 implements Catalog.Listener
         if (all == lastDiscoveryAll) return;
         lastDiscoveryAll = all;
         final java.util.Set<String> adultAllowed = CatalogAlternatives.adultAllowedLabels();
+        boolean adultOn = CatalogAlternatives.adultFilterEnabled();
         final boolean hideBad = StoreSettings.hideUnavailable();
         final boolean radioHome = SettingsPolicy.radioHomeOn(StoreSettings.settingInt("radiohome", 0));
         final List<StoreHistory.HistoryEntry> history = new ArrayList<>(StoreHistory.historyList());
@@ -228,7 +229,7 @@ public class HomeActivity extends HomeActivityLayer4 implements Catalog.Listener
             for (Channel c : all) {
                 if (!radioHome && SettingsPolicy.isRadioChannel(c.group, c.sourceName)) continue;
                 if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
-                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
                 int kind = c.kind();
                 // A live channel misfiled as VOD never enters movie/
                 // series rails (audit: rails showed live channels only).
@@ -252,7 +253,7 @@ public class HomeActivity extends HomeActivityLayer4 implements Catalog.Listener
                 String bTitle = "";
                 for (StoreHistory.HistoryEntry e : history) {
                     if (e.group == null || e.group.isEmpty()) continue;
-                    if (CatalogAlternatives.isAdultBlocked(new Channel(e.name, e.url, e.group, e.logo), adultAllowed)) continue;
+                    if (CatalogAlternatives.isAdultBlocked(new Channel(e.name, e.url, e.group, e.logo), adultAllowed, adultOn)) continue;
                     bGroup = e.group;
                     bTitle = e.name == null ? "" : e.name;
                     break;
@@ -266,7 +267,7 @@ public class HomeActivity extends HomeActivityLayer4 implements Catalog.Listener
                         if (c.kind() == Channel.KIND_LIVE
                                 || Channel.looksLive(c.name, c.group)) continue;
                         if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
-                        if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
+                        if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
                         if (c.name != null && c.name.equals(bTitle)) continue;
                         because.add(c);
                     }
@@ -325,7 +326,7 @@ public class HomeActivity extends HomeActivityLayer4 implements Catalog.Listener
                 for (Channel c : all) {
                     if (c.key().equals(curKey)) {
                         found = true;
-                        gone = CatalogAlternatives.isAdultBlocked(c, adultAllowed);
+                        gone = CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn);
                         break;
                     }
                 }

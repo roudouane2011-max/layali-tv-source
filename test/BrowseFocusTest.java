@@ -28,9 +28,39 @@ public class BrowseFocusTest {
         check("up one row", BrowseFocusPolicy.gridTarget(17,24,8,false,U)==9);
         check("up first row exits to sort", BrowseFocusPolicy.gridTarget(3,24,8,true,U)==BrowseFocusPolicy.EXIT_UP);
         check("down last row stays", BrowseFocusPolicy.gridTarget(20,24,8,false,D)==BrowseFocusPolicy.STAY);
-        check("down into partial row clamps", BrowseFocusPolicy.gridTarget(14,19,8,true,D)==18);
+        // Partial last row: no poster in the same column below = STAY,
+        // never clamp sideways to the row's last poster (RTL drift
+        // defect 2026-12-24; the old test codified the clamp).
+        check("down into partial row refuses", BrowseFocusPolicy.gridTarget(14,19,8,true,D)==BrowseFocusPolicy.STAY);
+        check("down into partial row refuses ltr", BrowseFocusPolicy.gridTarget(15,19,8,false,D)==BrowseFocusPolicy.STAY);
+        check("down to last poster same col", BrowseFocusPolicy.gridTarget(10,19,8,true,D)==18);
         check("down partial same col", BrowseFocusPolicy.gridTarget(9,19,8,false,D)==17);
         check("empty grid stays", BrowseFocusPolicy.gridTarget(0,0,8,true,D)==BrowseFocusPolicy.STAY);
+        // One direction core (unified 2026-12-24): Browse and
+        // NavPolicy must agree with FocusDirectionPolicy everywhere,
+        // including partial last rows (the old clamp diverged here).
+        boolean agree=true;
+        for (int count : new int[]{1,7,19,24,72,73})
+          for (int span : new int[]{1,4,6,8,10})
+            for (int pos=0; pos<count; pos++)
+              for (boolean rtl : new boolean[]{true,false}) {
+                int bd=BrowseFocusPolicy.gridTarget(pos,count,span,rtl,D);
+                int fd=FocusDirectionPolicy.gridVerticalTarget(pos,count,span,0,true);
+                if (bd != (fd<0?BrowseFocusPolicy.STAY:fd)) agree=false;
+                int bl=BrowseFocusPolicy.gridTarget(pos,count,span,rtl,L);
+                int fl=FocusDirectionPolicy.gridHorizontalTarget(pos,count,span,0,rtl,true);
+                if (bl != (fl<0?BrowseFocusPolicy.STAY:fl)) agree=false;
+                if (NavPolicy.gridTarget(pos,count,span,0,NavPolicy.Key.DOWN,rtl)!=fd) agree=false;
+                if (NavPolicy.gridTarget(pos,count,span,0,NavPolicy.Key.LEFT,rtl)!=fl) agree=false;
+                if (BrowseFocusPolicy.stripTarget(pos,count,rtl,L)
+                        != FocusDirectionPolicy.rowTarget(pos,count,rtl,true)
+                        && !(BrowseFocusPolicy.stripTarget(pos,count,rtl,L)==BrowseFocusPolicy.STAY
+                             && FocusDirectionPolicy.rowTarget(pos,count,rtl,true)<0)) agree=false;
+              }
+        check("one direction core agreement", agree);
+        check("rowTarget out of range refuses",
+                FocusDirectionPolicy.rowTarget(5,5,true,false)==-1
+                && NavPolicy.rowTarget(5,5,true,false)==-1);
         // Strips: categories / sort / seasons, same visual rule.
         check("ar chip Left next", BrowseFocusPolicy.stripTarget(2,10,true,L)==3);
         check("ar chip Right prev", BrowseFocusPolicy.stripTarget(2,10,true,R)==1);
@@ -45,6 +75,50 @@ public class BrowseFocusTest {
         check("episode up", BrowseFocusPolicy.episodeTarget(3,20,U)==2);
         check("episode ends stay", BrowseFocusPolicy.episodeTarget(0,20,U)==BrowseFocusPolicy.STAY
                 && BrowseFocusPolicy.episodeTarget(19,20,D)==BrowseFocusPolicy.STAY);
+        // ---- SEQUENCE (owner defect 2026-12-24): Down to the row
+        // below, then Right (RTL first column) must STAY in the new
+        // row in every landing state: pending with stale focus on
+        // the old poster, pending with a recycled holder (-1),
+        // focus dropped with only lastPos known, and landed.
+        // Simulated exactly as handleBrowseKey resolves its base.
+        int downRtl = BrowseFocusPolicy.gridTarget(0,72,8,true,D);
+        check("seq rtl down lands row1 col0", downRtl==8);
+        for (int[] st : new int[][]{{8,0,0},{8,-1,0},{-1,-1,8},{-1,8,8}}) {
+            int base = BrowseFocusPolicy.gridBasePos(st[0],st[1],st[2],72);
+            int to = BrowseFocusPolicy.gridTarget(base,72,8,true,R);
+            check("seq rtl down+right stays row1 p"+st[0]+" f"+st[1],
+                    base==8 && to==BrowseFocusPolicy.STAY && base/8==1);
+        }
+        int downLtr = BrowseFocusPolicy.gridTarget(0,72,8,false,D);
+        check("seq ltr down lands row1 col0", downLtr==8);
+        for (int[] st : new int[][]{{8,0,0},{8,-1,0},{-1,-1,8},{-1,8,8}}) {
+            int base = BrowseFocusPolicy.gridBasePos(st[0],st[1],st[2],72);
+            int to = BrowseFocusPolicy.gridTarget(base,72,8,false,L);
+            check("seq ltr down+left stays row1 p"+st[0]+" f"+st[1],
+                    base==8 && to==BrowseFocusPolicy.STAY && base/8==1);
+        }
+        // Mid-row: Down then edge-ward steps stay in the new row.
+        int mid = BrowseFocusPolicy.gridTarget(1,72,8,true,D); // 9
+        int midR = BrowseFocusPolicy.gridTarget(mid,72,8,true,R); // 8
+        check("seq rtl down+right+right stays row1",
+                mid==9 && midR==8
+                && BrowseFocusPolicy.gridTarget(midR,72,8,true,R)
+                        ==BrowseFocusPolicy.STAY);
+        check("gridBasePos empty grid", BrowseFocusPolicy.gridBasePos(0,0,0,0)==-1);
+        check("gridBasePos pending wins over stale focus",
+                BrowseFocusPolicy.gridBasePos(16,8,8,72)==16);
+        // Deferred re-assert guard: only a dropped focus, latest
+        // generation, no landing in flight may be re-asserted.
+        check("reassert dropped focus allowed",
+                BrowseFocusPolicy.reassertAllowed(true,-1,8,-1,true));
+        check("reassert user moved refused",
+                !BrowseFocusPolicy.reassertAllowed(true,-1,0,8,false));
+        check("reassert landing pending refused",
+                !BrowseFocusPolicy.reassertAllowed(true,8,0,-1,true));
+        check("reassert stale generation refused",
+                !BrowseFocusPolicy.reassertAllowed(false,-1,8,-1,true));
+        check("reassert already there no-op",
+                !BrowseFocusPolicy.reassertAllowed(true,-1,8,8,false));
         // ---- one visible poster row geometry (960dp TV, 8 cols, 48 pad)
         float plateW = BrowseFocusPolicy.plateWidthDp(960,48,8);
         check("plate width 80dp", Math.abs(plateW-80f)<0.01f);
@@ -88,6 +162,34 @@ public class BrowseFocusTest {
         check("browse row-aligned focus", browse.contains("scrollToPositionWithOffset((target / span) * span, 0)"));
         check("browse visual matrix wired", browse.contains("BrowseFocusPolicy.gridTarget(")
                 && browse.contains("BrowseFocusPolicy.stripTarget("));
+        // Total-consume contract + deferred guards (2026-12-24):
+        // no geometric fallthrough from Browse content, base
+        // resolved from pending intent, re-asserts position-guarded.
+        check("browse arrows never fall to platform",
+                browse.contains("NEVER fall through")
+                && browse.contains("BrowseFocusPolicy.gridBasePos(")
+                && browse.contains("AppNav.isTopBarFocus(this, f)")
+                && !browse.contains("if (f == null && pendingGridPos < 0) return false;")
+                && !browse.contains("if (base < 0) return false;")
+                && !browse.contains("if (idx < 0) return false;"));
+        check("browse notify reassert position-guarded",
+                browse.contains("BrowseFocusPolicy.reassertAllowed(")
+                && !browse.contains("focusedGridPos() != focusPos)) {"));
+        check("browse heal focus-capture guarded",
+                browse.contains("focusAtSchedule")
+                && browse.contains("now != focusAtSchedule"));
+        check("browse chip restore only dropped focus",
+                browse.contains("Restore only a focus the rebuild"));
+        check("browse entry pos tracks landed row",
+                browse.contains("gridEntryPos = pos;"));
+        String layali=read(pkg+"LayaliActivity.java");
+        check("base router recycled holder consumes",
+                layali.contains("binding position -1")
+                && layali.contains("if (focused == null) return navLandingPending();"));
+        String appnav=read(pkg+"AppNav.java");
+        check("appnav restore landing guard",
+                appnav.contains("navLandingPending()")
+                && appnav.contains("isTopBarFocus"));
         check("series visual matrix wired", series.contains("BrowseFocusPolicy.stripTarget(")
                 && series.contains("BrowseFocusPolicy.episodeTarget("));
         check("series no whole-row scale focus", !series.contains("Theme.focusFx(row"));
@@ -97,8 +199,8 @@ public class BrowseFocusTest {
                 && series.contains("thumb.setClipToOutline(true)"));
         check("series back chevron rtl", series.contains("UiAdaptive.isRtl(this) ? \"›\" : \"‹\""));
         check("series default first season", series.contains("inf.seasons.size() > 1"));
-        check("version 1.115/116",
-                read("version.properties").contains("versionName=1.115"));
+        check("version 1.117/118",
+                read("version.properties").contains("versionName=1.117"));
         System.out.println("BrowseFocusTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

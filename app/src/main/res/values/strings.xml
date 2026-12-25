@@ -273,6 +273,8 @@
     <string name="src_move_down">Move down</string>
     <string name="sources_actions">Source actions</string>
     <string name="player_alt_used">Playing from: %1$s</string>
+    <string name="player_server">Playback server</string>
+    <string name="player_server_auto">Auto (best)</string>
     <string name="sources_reconnect">Reconnect</string>
     <string name="sources_reconnected">Connected</string>
     <string name="sources_still_down">Still unreachable: %1$s</string>

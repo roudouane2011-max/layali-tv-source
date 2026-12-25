@@ -171,7 +171,7 @@ public final class CatalogAlternatives extends Catalog {
         java.util.Set<String> allowed = adultAllowedLabels();
         List<Channel> kept = new ArrayList<>(list.size());
         for (Channel c : list) {
-            if (!isAdultBlocked(c, allowed)) kept.add(c);
+            if (!isAdultBlocked(c, allowed, true)) kept.add(c);
         }
         return kept;
     }

@@ -33,7 +33,6 @@ TelemetryPolicy
 HeroPolicy
 EpgProgramme
 ImageCachePolicy
-RailFocusPolicy
 LogoFitPolicy
 SplashMotion
 FreshnessPolicy
@@ -104,3 +103,7 @@ ChannelPanelPolicy
 ProfileLockPolicy
 
 ProgrammeReminderPolicy
+
+SearchPolicy
+
+PlaybackSourcePolicy

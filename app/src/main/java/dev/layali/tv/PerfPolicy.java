@@ -1,7 +1,6 @@
 package dev.layali.tv;
 
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Pure performance policy for the v1.109 catalogue/sync phase
@@ -86,22 +85,42 @@ public final class PerfPolicy {
 
     // ---- title dedupe key (moved out of BrowseActivity, same rules) ----
 
-    private static final Pattern DEDUPE_QUALITY = Pattern.compile(
-            "\\b(4k|uhd|fhd|hd|sd|1080p?|720p?|480p?|2160p?)\\b");
-    private static final Pattern DEDUPE_NONWORD =
-            Pattern.compile("[^\\p{L}\\p{N}]+");
-
     /** Same film in several qualities = one poster. Key: title
-     *  stripped of quality tokens and punctuation, lower-cased. */
+     *  stripped of quality tokens and punctuation, lower-cased.
+     *  Hand-rolled token scan, no regex: this runs per title over
+     *  38k movies and regex replaceAll per title was a measured
+     *  heaviness contributor (2026-12-24). Equivalence with the old
+     *  regex form is pinned in PerfTest. */
     public static String titleKey(String name) {
-        String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
-        if (lower.contains("4k") || lower.contains("uhd")
-                || lower.contains("fhd") || lower.contains("hd")
-                || lower.contains("1080") || lower.contains("720")
-                || lower.contains("480") || lower.contains("2160")) {
-            lower = DEDUPE_QUALITY.matcher(lower).replaceAll(" ");
+        if (name == null || name.isEmpty()) return "";
+        String lower = name.toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder(lower.length());
+        StringBuilder tok = new StringBuilder();
+        for (int i = 0; i <= lower.length(); i++) {
+            char ch = i < lower.length() ? lower.charAt(i) : ' ';
+            if (Character.isLetterOrDigit(ch)) {
+                tok.append(ch);
+            } else if (tok.length() > 0) {
+                String t = tok.toString();
+                if (!isQualityToken(t)) {
+                    if (out.length() > 0) out.append(' ');
+                    out.append(t);
+                }
+                tok.setLength(0);
+            }
         }
-        return DEDUPE_NONWORD.matcher(lower).replaceAll(" ").trim();
+        return out.toString();
+    }
+
+    private static boolean isQualityToken(String t) {
+        switch (t) {
+            case "4k": case "uhd": case "fhd": case "hd": case "sd":
+            case "1080": case "1080p": case "720": case "720p":
+            case "480": case "480p": case "2160": case "2160p":
+                return true;
+            default:
+                return false;
+        }
     }
 
     // ---- sync calming (documented minimum intervals) ----

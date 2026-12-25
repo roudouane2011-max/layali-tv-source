@@ -251,13 +251,19 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
 
     /**
      * notifyDataSetChanged without losing the viewer's place: capture
-     * focused position + first-visible anchor, re-assert the same
-     * position only if focus was dropped/recycled elsewhere (never
-     * steal it back from chips/sort/top bar).
+     * the intended position + first-visible anchor, re-assert it
+     * ONLY if focus was actually dropped (never steal it back from
+     * chips/sort/top bar, and never from a newer grid position: the
+     * old "focused elsewhere in grid -> re-assert captured" branch
+     * is what pulled focus back to the row above when data arrived
+     * between Down and Right, owner defect 2026-12-24).
      */
     private void notifyGridPreservingFocus() {
         if (adapter == null || grid == null) return;
-        final int focusPos = focusedGridPos();
+        // A pending landing is the viewer's intent; the still-focused
+        // old poster is stale geometry, not the place to preserve.
+        final int focusPos = pendingGridPos >= 0
+                ? pendingGridPos : focusedGridPos();
         final int first = lm == null ? RecyclerView.NO_POSITION
                 : lm.findFirstVisibleItemPosition();
         int off = 0;
@@ -277,19 +283,26 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         adapter.notifyDataSetChanged();
         final int gen = focusGen;
         grid.post(() -> {
-            if (gen != focusGen || isFinishing()) return;
-            if (focusPos >= 0 && focusPos < adapter.getItemCount()) {
-                View now = getCurrentFocus();
-                if (now == null || (isDescendantOf(now, grid)
-                        && focusedGridPos() != focusPos)) {
-                    RecyclerView.ViewHolder vh = grid
-                            .findViewHolderForAdapterPosition(focusPos);
-                    if (vh == null || !vh.itemView.requestFocus())
-                        focusGridPosition(focusPos);
-                    return;
-                }
+            if (isFinishing()) return;
+            View now = getCurrentFocus();
+            // Position guard, not just generation: re-assert only a
+            // dropped focus with no landing in flight. Focus sitting
+            // on another poster is the viewer having moved on.
+            if (focusPos >= 0 && focusPos < adapter.getItemCount()
+                    && BrowseFocusPolicy.reassertAllowed(
+                            gen == focusGen, pendingGridPos, focusPos,
+                            focusedGridPos(), now == null)) {
+                RecyclerView.ViewHolder vh = grid
+                        .findViewHolderForAdapterPosition(focusPos);
+                if (vh == null || !vh.itemView.requestFocus())
+                    focusGridPosition(focusPos);
+                return;
             }
-            if (first > 0 && lm != null
+            // Anchor restore likewise never yanks the viewport away
+            // from a landing or a position the viewer moved to.
+            if (gen == focusGen && pendingGridPos < 0
+                    && (now == null || focusedGridPos() == focusPos)
+                    && first > 0 && lm != null
                     && lm.findFirstVisibleItemPosition() != first)
                 lm.scrollToPositionWithOffset(first, offset);
         });
@@ -354,11 +367,34 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private void focusFirstGridAttempt(final int attempt, final boolean explicit) {
-        if (isFinishing() || grid == null) return;
+        if (isFinishing() || grid == null || shown.isEmpty()) return;
         if (!explicit && focusedOnce) return;
-        int target = explicit
-                ? Math.max(0, Math.min(gridEntryPos, shown.size() - 1))
-                : (restorePos > 0 && restorePos < shown.size() ? restorePos : 0);
+        if (!explicit && restorePos >= shown.size() && !fullShown) {
+            // Deep place beyond the instant first page (72): do not
+            // land on poster 0 (far right in RTL) and burn the
+            // first-focus; wait for the full list, whose heal lands
+            // on restorePos after growing the window to cover it
+            // (audit 2026-12-24).
+            pendingGridFocus = true;
+            return;
+        }
+        int wanted = explicit ? gridEntryPos
+                : (restorePos > 0 ? restorePos : 0);
+        int target = Math.max(0, Math.min(wanted, shown.size() - 1));
+        if (wanted > target && lm != null) {
+            // Wanted place beyond the current list (instant page
+            // only, or the list shrank): keep the viewer's column
+            // in the last available row instead of clamping to its
+            // last poster.
+            int span = Math.max(1, lm.getSpanCount());
+            int lastRowStart = ((shown.size() - 1) / span) * span;
+            target = lastRowStart + (wanted % span);
+            if (target >= shown.size()) target -= span;
+            target = Math.max(0, target);
+        }
+        // Expand the adapter window to cover the target BEFORE
+        // judging whether its holder exists.
+        growWindowTo(target);
         focusGridPosition(target);
     }
 
@@ -469,15 +505,38 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         return super.dispatchKeyEvent(e);
     }
 
+    /**
+     * TV arrows in Browse content NEVER fall through to the base
+     * router or the platform's geometric search (owner defect
+     * 2026-12-24: Down to the row below, then Right returned to the
+     * row above). Every unconsumed return below was a geometric
+     * decision from stale geometry: focus dropped after the Down
+     * scroll recycled its holder, a recycled holder reporting
+     * binding position -1, or focus outside grid/chips/sort. The
+     * policies always refused the column edge; the press simply
+     * never reached them. Only the top bar (AppNav shell, which
+     * runs first) and a text field (cursor keys) are not ours.
+     */
     private boolean handleBrowseKey(int dir) {
         View f = getCurrentFocus();
         boolean rtl = UiAdaptive.isRtl(this);
-        // Focus dropped/recycled mid-step: pending target is the base.
-        if (f == null && pendingGridPos < 0) return false;
-        if (grid != null && (f == null || isDescendantOf(f, grid))) {
-            int pos = focusedGridPos();
-            int base = pendingGridPos >= 0 ? pendingGridPos : pos;
-            if (base < 0) return false;
+        if (f instanceof EditText) return false; // cursor keys
+        if (AppNav.isTopBarFocus(this, f)) return false; // shell owns
+        boolean inStrip = f != null && ((chipRow != null
+                && isDescendantOf(f, chipRow)) || (sortRowView != null
+                && isDescendantOf(f, sortRowView)));
+        if (grid != null && !inStrip && (f == null
+                || pendingGridPos >= 0 || isDescendantOf(f, grid))) {
+            int base = BrowseFocusPolicy.gridBasePos(pendingGridPos,
+                    focusedGridPos(), lastGridPos, shown.size());
+            if (base < 0) {
+                // Empty/loading grid: Up leaves to the sort strip,
+                // every other arrow stays consumed until data lands
+                // (pendingGridFocus/heal own the landing).
+                if (dir == BrowseFocusPolicy.UP) focusSortPill();
+                else pendingGridFocus = true;
+                return true;
+            }
             int span = lm != null ? Math.max(1, lm.getSpanCount()) : 1;
             int target = BrowseFocusPolicy.gridTarget(
                     base, shown.size(), span, rtl, dir);
@@ -486,8 +545,13 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 focusSortPill();
             } else if (target != BrowseFocusPolicy.STAY) {
                 focusGridPosition(target);
-            } else if (pendingGridPos >= 0) {
-                focusGridPosition(pendingGridPos); // edge: re-drive landing
+            } else if (pendingGridPos >= 0 || f == null
+                    || focusedGridPos() != base) {
+                // Edge press (e.g. Right at the first RTL column)
+                // while the Down landing is pending, focus dropped,
+                // or the holder is recycled: stay in THIS row by
+                // re-driving the landing on the base position.
+                focusGridPosition(base);
             }
             return true; // row/list edges stay; never jump sideways out
         }
@@ -495,7 +559,10 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             pendingGridPos = -1;
             pendingGridFocus = false;
             int idx = chipViews.indexOf(f);
-            if (idx < 0) return false;
+            if (idx < 0) {
+                focusSelectedChip(); // rebuilt strip: restore, consume
+                return true;
+            }
             if (dir == BrowseFocusPolicy.LEFT
                     || dir == BrowseFocusPolicy.RIGHT) {
                 int to = BrowseFocusPolicy.stripTarget(
@@ -507,7 +574,11 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 focusSortPill();
                 return true;
             }
-            return false; // Up: Hero/top-bar ladder above this screen
+            // Up: Hero/top-bar ladder, decided here deterministically
+            // (AppNav normally consumes it first; never geometric).
+            if (fullHero) tryReturnToHero();
+            AppNav.focusTopBar(this);
+            return true;
         }
         if (sortRowView != null && f != null
                 && isDescendantOf(f, sortRowView)) {
@@ -517,7 +588,10 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             if (sortPills != null)
                 for (int i = 0; i < sortPills.length; i++)
                     if (sortPills[i] == f) idx = i;
-            if (idx < 0) return false;
+            if (idx < 0) {
+                focusSortPill();
+                return true;
+            }
             if (dir == BrowseFocusPolicy.LEFT
                     || dir == BrowseFocusPolicy.RIGHT) {
                 int to = BrowseFocusPolicy.stripTarget(
@@ -538,16 +612,22 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 focusSelectedChip();
                 return true;
             }
+            return true;
         }
-        // DOWN from anywhere else in content (the account hub /
-        // search landing below the Hero fold) enters the category
-        // chips and scrolls the lists into view (2026-12-21).
-        if (fullHero && dir == BrowseFocusPolicy.DOWN
-                && !chipViews.isEmpty()) {
+        // Anywhere else in content (Hero fold, account hub, state
+        // Retry): deterministic ladder, never geometric. Down enters
+        // the category chips and scrolls the lists into view
+        // (2026-12-21); Up returns to the top bar; Left/Right stay.
+        if (dir == BrowseFocusPolicy.DOWN && !chipViews.isEmpty()) {
             focusSelectedChip();
             return true;
         }
-        return false;
+        if (dir == BrowseFocusPolicy.UP) {
+            if (fullHero) tryReturnToHero();
+            AppNav.focusTopBar(this);
+            return true;
+        }
+        return true; // Left/Right in content: stay, consumed
     }
 
     /** Size the TV Movies/Series grid to exactly one poster row. */
@@ -1329,8 +1409,12 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                             refreshChips();
                             if (chipFocusPending[0]) {
                                 View now = getCurrentFocus();
-                                if (now == null || chipRow == null
-                                        || !isDescendantOf(now, chipRow)) {
+                                // Restore only a focus the rebuild
+                                // actually dropped. Focus sitting in
+                                // sort/grid/top bar is the viewer
+                                // having moved during the chunked
+                                // rebuild: never steal it back.
+                                if (now == null) {
                                     for (int i = 0; i < chipGroups.size(); i++) {
                                         String g = chipGroups.get(i);
                                         boolean match = chipFocusGroup == null
@@ -1365,10 +1449,30 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                     // land in the grid so the remote always has a home.
                     if (pendingGridFocus || (!fullHero && (!focusedOnce || getCurrentFocus() == null))) {
                         final int fGen = focusGen;
+                        final View focusAtSchedule = getCurrentFocus();
                         postDelayed(grid, () -> {
-                            // Stale if the viewer took control meanwhile
-                            // (chip/sort moves cancel pendingGridFocus).
-                            if (fGen == focusGen || pendingGridFocus)
+                            // Generation + position + focus-capture
+                            // guards, no bypass (audit 2026-12-24):
+                            // the old "gen match OR pendingGridFocus"
+                            // heal stole focus after the viewer had
+                            // moved inside the grid. A landing in
+                            // flight owns focus; focus already on a
+                            // poster needs no heal; focus that moved
+                            // to a different view (e.g. Up to the top
+                            // bar, which does not bump focusGen) is
+                            // the viewer's newer intent.
+                            if (fGen != focusGen) return;
+                            if (pendingGridPos >= 0) return;
+                            if (focusedGridPos() >= 0) {
+                                pendingGridFocus = false;
+                                return;
+                            }
+                            View now = getCurrentFocus();
+                            if (now != null && now != focusAtSchedule)
+                                return;
+                            if (pendingGridFocus
+                                    || now == null
+                                    || !focusedOnce)
                                 focusGridNow();
                         }, 140);
                     }
@@ -1576,6 +1680,9 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         if (pos < 0 || pos >= shown.size()) return;
         savedPos.put(mode, pos);
         lastGridPos = pos;
+        // Entry/heal target tracks the landed row: a stale
+        // gridEntryPos re-asserted the row above after Down.
+        gridEntryPos = pos;
         if (pendingGridPos == pos) pendingGridPos = -1;
         if (miniHero == null) return;
         pendingMiniChannel = shown.get(pos);

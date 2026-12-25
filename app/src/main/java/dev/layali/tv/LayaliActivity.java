@@ -226,6 +226,26 @@ public class LayaliActivity extends Activity {
                     f.getWidth(), f.getHeight(),
                     f.isAttachedToWindow())
                     && effectivelyVisible(f)) return true;
+            // A valid RecyclerView card whose rect is only
+            // transiently clipped (one-row grid mid-scroll after
+            // Down) is the viewer's real place: restoring the
+            // remembered older card here kicked focus back a row.
+            if (f != null && visibleChain(f) && f.getWidth() > 0
+                    && f.getHeight() > 0) {
+                View child = f;
+                while (child != null
+                        && !(child.getParent() instanceof RecyclerView))
+                    child = child.getParent() instanceof View
+                            ? (View) child.getParent() : null;
+                if (child != null) {
+                    RecyclerView rv = (RecyclerView) child.getParent();
+                    RecyclerView.ViewHolder vh =
+                            rv.getChildViewHolder(child);
+                    if (vh != null
+                            && vh.getBindingAdapterPosition() >= 0)
+                        return true;
+                }
+            }
             // Remembered focus first: restoring first-in-tree threw
             // the user back to the top bar / first card after every
             // resume repair. Subclass fallback, then first-in-tree,
@@ -394,7 +414,11 @@ public class LayaliActivity extends Activity {
         if ("PlayerActivity".equals(getClass().getSimpleName()))
             return false;
         View focused = getCurrentFocus();
-        if (focused == null) return false;
+        // Focus dropped while a landing is in flight: the landing
+        // owns the next position. An unconsumed arrow here fell to
+        // the platform's geometric search from stale geometry
+        // (Browse Down-then-Right defect, 2026-12-24).
+        if (focused == null) return navLandingPending();
         boolean rtl = UiAdaptive.isRtl(this);
         // Horizontal poster row (Home rails): core owns Left/Right
         // only; Up/Down are ladder exits for the screen/platform.
@@ -426,10 +450,15 @@ public class LayaliActivity extends Activity {
         if (child == null) return false;
         RecyclerView rv = (RecyclerView) child.getParent();
         RecyclerView.ViewHolder vh = rv.getChildViewHolder(child);
-        if (vh == null || rv.getAdapter() == null) return false;
+        // Focus inside a RecyclerView whose holder was recycled /
+        // invalidated by a data notify (binding position -1): the
+        // press is consumed and focus stays. Returning false let
+        // the platform search geometrically from the stale holder
+        // and jump to the row above (2026-12-24).
+        if (vh == null || rv.getAdapter() == null) return true;
         int pos = vh.getBindingAdapterPosition();
         int count = rv.getAdapter().getItemCount();
-        if (pos < 0 || pos >= count) return false;
+        if (pos < 0 || pos >= count) return true;
         if (rv.getLayoutManager() instanceof GridLayoutManager) {
             GridLayoutManager lm = (GridLayoutManager) rv.getLayoutManager();
             int span = Math.max(1, lm.getSpanCount());

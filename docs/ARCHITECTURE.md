@@ -81,8 +81,9 @@ E2E بمفتاح مستخدم. تشفير E2E (`l2:`) كامل في الكود �
 
 `NavPolicy` جدول انتقالات المناطق (TOP → HERO → CHIPS/SIDEBAR → GRID)،
 `FocusDirectionPolicy` يحوّل مفتاح D-pad إلى فرق فهرس **بصري** (RTL/LTR)،
-`RailFocusPolicy` يمنع القفز من الشريط إلى المحتوى، `BrowseFocusPolicy` يضبط
-هندسة شبكة الملصقات وارتفاع صف واحد، و`TopBarPolicy` ميزانيات الشريط العلوي
+`BrowseFocusPolicy` يضبط
+هندسة شبكة الملصقات وارتفاع صف واحد (حساب الاتجاه نفسه موحّد في
+`FocusDirectionPolicy` منذ 2026-12-24؛ `RailFocusPolicy` الميت حُذف)، و`TopBarPolicy` ميزانيات الشريط العلوي
 كنسب من ارتفاع الشاشة. التفاصيل في `docs/TV-NAV-UX-REPORT-AR.md`.
 
 ## Gradual rebuild boundaries (2026-12-21, stage 1)

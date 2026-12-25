@@ -226,7 +226,7 @@ public final class CatalogPublish extends Catalog {
                     if (!isMov && !isSer && !src.showLive) continue;
                 }
                 if (disconnected.containsKey(c.sourceName)) continue;
-                if (adultGate && CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
+                if (adultGate && CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultGate)) continue;
                 kept.add(c);
                 if (!c.group.isEmpty()) {
                     Integer n = counts.get(c.group);

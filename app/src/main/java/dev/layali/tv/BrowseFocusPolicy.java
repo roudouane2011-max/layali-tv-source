@@ -13,6 +13,12 @@ package dev.layali.tv;
  *
  * Vertical grid moves are exactly one row; the TV grid viewport is
  * sized for exactly one visible poster row (see oneRowGridHeightDp).
+ *
+ * Direction math itself lives in ONE place (FocusDirectionPolicy,
+ * unified 2026-12-24): this class only adapts its result codes
+ * (STAY / EXIT_UP) and owns the poster geometry below. The old
+ * duplicate arithmetic is what let Browse clamp Down sideways
+ * while every other screen refused the move.
  */
 public final class BrowseFocusPolicy {
     public static final int LEFT = 0;
@@ -44,44 +50,94 @@ public final class BrowseFocusPolicy {
     /** Logical step for a visual horizontal key. */
     public static int horizontalDelta(boolean rtl, int dir) {
         if (dir != LEFT && dir != RIGHT) return 0;
-        boolean forward = rtl ? dir == LEFT : dir == RIGHT;
-        return forward ? 1 : -1;
+        return FocusDirectionPolicy.horizontalDelta(rtl, dir == LEFT);
     }
 
     /**
      * Target adapter position for a grid key press, STAY at a row/list
      * edge, EXIT_UP from the first row. Down into a partial last row
-     * clamps to that row's last poster instead of refusing to move.
+     * REFUSES (STAY) when no poster sits in the same column below:
+     * clamping to the row's last poster drifted focus sideways (in
+     * RTL, to the far right) — owner field defect 2026-12-24. Same
+     * refuse-at-edge contract as FocusDirectionPolicy/NavPolicy.
      */
     public static int gridTarget(int pos, int count, int span,
                                  boolean rtl, int dir) {
         if (count <= 0 || pos < 0 || pos >= count || span <= 0) return STAY;
-        int row = pos / span;
-        int rows = (count + span - 1) / span;
         switch (dir) {
             case LEFT:
             case RIGHT: {
-                int to = pos + horizontalDelta(rtl, dir);
-                if (to < 0 || to >= count || to / span != row) return STAY;
-                return to;
+                int to = FocusDirectionPolicy.gridHorizontalTarget(
+                        pos, count, span, 0, rtl, dir == LEFT);
+                return to < 0 ? STAY : to;
             }
             case UP:
-                return row == 0 ? EXIT_UP : pos - span;
+                if (FocusDirectionPolicy.isFirstGridRow(pos, span, 0))
+                    return EXIT_UP;
+                return FocusDirectionPolicy.gridVerticalTarget(
+                        pos, count, span, 0, false);
             case DOWN: {
-                if (row >= rows - 1) return STAY;
-                return Math.min(pos + span, count - 1);
+                // Refuse when no poster sits in the same column
+                // below (partial last row): never clamp sideways.
+                int to = FocusDirectionPolicy.gridVerticalTarget(
+                        pos, count, span, 0, true);
+                return to < 0 ? STAY : to;
             }
             default:
                 return STAY;
         }
     }
 
+    /**
+     * Base position an arrow press steps FROM when focus itself
+     * cannot be trusted (owner defect 2026-12-24: Down to the row
+     * below, then Right jumped back to the row above). After a Down
+     * the landing is often still pending: focus still sits on the
+     * old poster, its holder was recycled (binding position -1), or
+     * focus dropped entirely. The pending target is the viewer's
+     * intent and wins; a valid focused position is next; the last
+     * landed position is the final fallback. -1 only when the grid
+     * is empty. The caller must CONSUME the press in every case:
+     * returning it unconsumed let the platform's geometric search
+     * decide from the stale upper-row geometry.
+     */
+    public static int gridBasePos(int pendingPos, int focusedPos,
+                                  int lastPos, int count) {
+        if (count <= 0) return -1;
+        if (pendingPos >= 0 && pendingPos < count) return pendingPos;
+        if (focusedPos >= 0 && focusedPos < count) return focusedPos;
+        if (lastPos >= 0 && lastPos < count) return lastPos;
+        return 0;
+    }
+
+    /**
+     * May a deferred re-assert (data-arrival heal, notify-preserve,
+     * restore timer) put focus back on {@code capturedPos}? Only
+     * when it is still the latest generation, no newer landing is
+     * pending, and focus is actually LOST. If focus sits on any
+     * other position the viewer (or a newer landing) already moved
+     * there: re-asserting the captured position is the theft that
+     * pulled focus back to the row above after Down+Right.
+     */
+    public static boolean reassertAllowed(boolean genMatches,
+                                          int pendingPos,
+                                          int capturedPos,
+                                          int currentFocusedPos,
+                                          boolean focusLost) {
+        if (!genMatches) return false;
+        if (pendingPos >= 0) return false; // a landing owns focus
+        if (!focusLost && currentFocusedPos != capturedPos)
+            return false;
+        return focusLost;
+    }
+
     /** Target index in a horizontal strip (chips/pills), STAY at ends. */
     public static int stripTarget(int index, int count,
                                   boolean rtl, int dir) {
-        if (count <= 0 || index < 0 || index >= count) return STAY;
-        int to = index + horizontalDelta(rtl, dir);
-        return (to < 0 || to >= count) ? STAY : to;
+        if (dir != LEFT && dir != RIGHT) return STAY;
+        int to = FocusDirectionPolicy.rowTarget(
+                index, count, rtl, dir == LEFT);
+        return to < 0 ? STAY : to;
     }
 
     /** Target episode row for Up/Down, STAY at either end. */

@@ -432,6 +432,22 @@ public class SettingsActivity extends LayaliActivity
         return !about && StoreSettings.settingInt("composeui", 0) == 0;
     }
 
+    // ---- AppNav bridge (TV Compose settings, focus audit 2026-12-24):
+    // AppNav sees the whole Compose page as ONE view, so its geometric
+    // "nothing above" gate stole every UP to the top bar and BACK
+    // never exited. The page reports its internal focus instead:
+    // UP leaves to the bar only from the first cell row (or when no
+    // Compose node holds focus, so the press lands somewhere visible);
+    // every other UP is Compose's own row-by-row move, and BACK is
+    // the natural exit. Classic page and phone keep the old ladder.
+    private boolean composeHasFocus;
+
+    boolean composeTvActive() { return composeActive() && tv(); }
+
+    boolean composeUpExitsToBar() {
+        return !composeHasFocus || focusIdx < Math.max(1, gridCols);
+    }
+
     private void handleCell(Cell c) {
         if (c.action != null) { c.action.run(); return; }
         cycleCell(c);
@@ -452,6 +468,7 @@ public class SettingsActivity extends LayaliActivity
                 this::cellValueText,
                 this::handleCell,
                 idx -> { focusIdx = idx; if (idx < cellCount) lastCellIdx = idx; },
+                has -> composeHasFocus = has,
                 this::onBackPressed);
         // Phone: holder frame so AppNav's bottom-nav reserve
         // padding shrinks the Compose surface instead of overlaying

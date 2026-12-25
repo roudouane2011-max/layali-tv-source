@@ -273,6 +273,8 @@
     <string name="src_move_down">نقل لأسفل</string>
     <string name="sources_actions">إجراءات المصدر</string>
     <string name="player_alt_used">يُشغَّل من: %1$s</string>
+    <string name="player_server">سيرفر التشغيل</string>
+    <string name="player_server_auto">تلقائي (الأفضل)</string>
     <string name="sources_reconnect">إعادة اتصال</string>
     <string name="sources_reconnected">تم الاتصال</string>
     <string name="sources_still_down">ما زال لا يرد: %1$s</string>

@@ -80,6 +80,22 @@ public class PerfTest {
                 !PerfPolicy.titleKey("Rambo").equals(
                         PerfPolicy.titleKey("Rocky")));
         check("null title key empty", PerfPolicy.titleKey(null).isEmpty());
+        // Hand-rolled scan equivalence with the old regex form.
+        check("titleKey exact form",
+                PerfPolicy.titleKey("The.Movie_2024 [1080p] x264")
+                        .equals("the movie 2024 x264"));
+        check("titleKey attached quality kept",
+                PerfPolicy.titleKey("Movie1080p").equals("movie1080p"));
+        check("titleKey arabic kept",
+                PerfPolicy.titleKey("فيلم الأسد HD").equals("فيلم الأسد"));
+        check("looksLive brand number still live",
+                Channel.looksLive("HBO 2", "Movies"));
+        check("looksLive plain movie not live",
+                !Channel.looksLive("The Silent Sea 2024", "Movies"));
+        check("looksLive genre suffix channel",
+                Channel.looksLive("Rotana Drama", "Series"));
+        check("yearOf still finds year",
+                Channel.yearOf("Film (2024) HD").equals("2024"));
 
         // ---- sync calming ----
         long t = 1_800_000_000_000L;

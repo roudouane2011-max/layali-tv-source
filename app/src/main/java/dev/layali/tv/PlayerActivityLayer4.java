@@ -171,6 +171,17 @@ abstract class PlayerActivityLayer4 extends PlayerActivityLayer3 {
     /** Rebuild the visible slice + filter chips (called on open and on every chip tap). */
     void refreshChannels() {
         if (list == null || channelsHeader == null) return;
+        // Chip rebuild destroys the focused chip (remote OK on a
+        // filter): remember where focus was so it can be restored
+        // to the same chip instead of vanishing (audit 2026-12-24).
+        View focusedBefore = getCurrentFocus();
+        boolean wrapHadFocus = focusedBefore != null
+                && channelsWrap != null
+                && isDescendantOf(focusedBefore, channelsWrap);
+        final String chipLabel = wrapHadFocus
+                && isDescendantOf(focusedBefore, channelsHeader)
+                && focusedBefore instanceof TextView
+                ? ((TextView) focusedBefore).getText().toString() : null;
         channelShown.clear();
         channelShown.addAll(ChannelPanelPolicy.filter(list, StoreFavourites.favoriteKeys(),
                 channelsTab, channelsCategory));
@@ -204,6 +215,37 @@ abstract class PlayerActivityLayer4 extends PlayerActivityLayer3 {
             channelsHeader.addView(chip, margin(dp(4)));
         }
         if (channelsAdapter != null) channelsAdapter.notifyDataSetChanged();
+        if (wrapHadFocus && UiAdaptive.isTV(this)
+                && channelsWrap != null
+                && channelsWrap.getVisibility() == View.VISIBLE) {
+            channelsWrap.post(new Runnable() {
+                @Override public void run() {
+                    if (channelsWrap == null
+                            || channelsWrap.getVisibility() != View.VISIBLE)
+                        return;
+                    View now = getCurrentFocus();
+                    if (now != null && isDescendantOf(now, channelsWrap))
+                        return; // focus survived inside the panel
+                    if (chipLabel != null && channelsHeader != null) {
+                        for (int i = 0; i < channelsHeader.getChildCount(); i++) {
+                            View chip = channelsHeader.getChildAt(i);
+                            if (chip instanceof TextView
+                                    && chipLabel.equals(
+                                            ((TextView) chip).getText().toString())
+                                    && chip.requestFocus())
+                                return;
+                        }
+                    }
+                    // Row focus lost in the rebind: current channel.
+                    if (channelsPanel != null) {
+                        int at = Math.max(0, channelShown.indexOf(pos));
+                        RecyclerView.ViewHolder vh = channelsPanel
+                                .findViewHolderForAdapterPosition(at);
+                        if (vh != null) vh.itemView.requestFocus();
+                    }
+                }
+            });
+        }
     }
 
 
@@ -216,7 +258,7 @@ abstract class PlayerActivityLayer4 extends PlayerActivityLayer3 {
             return;
         }
         saveHistoryAsync();
-        hideChannels();
+        closeOpenPanel();
         pos = p;
         resumePosMs = -1;
         cancelDelayed(retryTask);
@@ -226,7 +268,7 @@ abstract class PlayerActivityLayer4 extends PlayerActivityLayer3 {
 
 
     void pickChannel(int idx) {
-        hideChannels();
+        closeOpenPanel();
         if (list == null || idx < 0 || idx >= list.size()) return;
         if (idx != pos) {
             saveHistoryAsync();
@@ -243,8 +285,10 @@ abstract class PlayerActivityLayer4 extends PlayerActivityLayer3 {
     void showGuide() {
         if (!"live".equals(contentModeStr)) return;
         if (list == null || pos < 0 || pos >= list.size() || guideList == null) return;
+        rememberPanelOpener(guidePill);
         hideTracks();
         hidePlayerSettings();
+        hideChannels();
         guideList.removeAllViews();
         final Channel c = list.get(pos);
         java.util.List<EpgProgramme> l = CatalogEpg.epgFor(c);
@@ -325,7 +369,7 @@ abstract class PlayerActivityLayer4 extends PlayerActivityLayer3 {
                                 Toast.LENGTH_SHORT).show();
                         showGuide(); // redraw with the new reminder label
                     } else {
-                        hideGuide();
+                        closeOpenPanel();
                     }
                 }
             });
@@ -370,6 +414,7 @@ abstract class PlayerActivityLayer4 extends PlayerActivityLayer3 {
         cancelDelayed(stableResetTask);
         stopOldSource();
         forcedUrl = url;
+        forcedChannel = null;
         retries = 0;
         streamEnds = 0;
         flap.reset();

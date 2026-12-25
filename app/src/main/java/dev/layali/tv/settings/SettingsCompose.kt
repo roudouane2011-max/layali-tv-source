@@ -99,9 +99,15 @@ fun SettingsComposeScreen(
     valueText: (SettingsActivity.Cell) -> String,
     onCell: (SettingsActivity.Cell) -> Unit,
     onFocusIndex: (Int) -> Unit,
+    onFocusChange: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     var focused by remember { mutableIntStateOf(initialFocus) }
+    // Focus indicator lives only while a Compose node really holds
+    // focus: when the remote leaves to the top bar the gold marker
+    // must go out instead of pointing at a cell nobody is on
+    // (focus audit 2026-12-24).
+    var containerFocused by remember { mutableStateOf(false) }
     val focusRequesters = remember(cells.size) { List(cells.size + 1) { FocusRequester() } }
     LaunchedEffect(Unit) {
         val idx = initialFocus.coerceIn(0, cells.size)
@@ -110,6 +116,10 @@ fun SettingsComposeScreen(
     Column(
         Modifier
             .fillMaxSize()
+            .onFocusChanged {
+                containerFocused = it.hasFocus
+                onFocusChange(it.hasFocus)
+            }
             .background(Color(DesignTokens.BG))
             .padding(
                 horizontal = if (isTv) 40.dp else 18.dp,
@@ -137,7 +147,7 @@ fun SettingsComposeScreen(
                     TvCell(
                         cell = cell,
                         valueText = valueText,
-                        isFocused = focused == idx,
+                        isFocused = containerFocused && focused == idx,
                         focusRequester = focusRequesters[idx],
                         onFocused = { focused = idx; onFocusIndex(idx) },
                         onClick = { onCell(cell) }
@@ -175,7 +185,7 @@ fun SettingsComposeScreen(
                         PhoneRow(
                             cell = cell,
                             valueText = valueText,
-                            isFocused = focused == idx,
+                            isFocused = containerFocused && focused == idx,
                             focusRequester = focusRequesters[idx],
                             onFocused = { focused = idx; onFocusIndex(idx) },
                             onClick = { onCell(cell) }
@@ -187,7 +197,7 @@ fun SettingsComposeScreen(
         Spacer(Modifier.height(6.dp))
         BackPill(
             label = backLabel,
-            isFocused = focused == cells.size,
+            isFocused = containerFocused && focused == cells.size,
             focusRequester = focusRequesters[cells.size],
             onFocused = { focused = cells.size; onFocusIndex(cells.size) },
             onClick = onBack
@@ -319,7 +329,7 @@ private fun BackPill(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (isFocused) Color(DesignTokens.GOLD) else Color(DesignTokens.SURFACE),
+                Color(DesignTokens.SURFACE),
                 RoundedCornerShape(DesignTokens.RADIUS_PILL.dp)
             )
             .focusRequester(focusRequester)
@@ -333,7 +343,7 @@ private fun BackPill(
             label,
             style = textStyle(
                 16,
-                if (isFocused) DesignTokens.ON_GOLD else DesignTokens.TEXT,
+                if (isFocused) DesignTokens.GOLD else DesignTokens.TEXT,
                 bold = true
             )
         )
@@ -356,6 +366,7 @@ fun createSettingsComposeView(
     valueText: Function<SettingsActivity.Cell, String>,
     onCell: Consumer<SettingsActivity.Cell>,
     onFocusIndex: IntConsumer,
+    onFocusChange: Consumer<Boolean>,
     onBack: Runnable
 ): ComposeView {
     val view = ComposeView(context)
@@ -376,6 +387,7 @@ fun createSettingsComposeView(
             valueText = { valueText.apply(it) },
             onCell = { onCell.accept(it) },
             onFocusIndex = { onFocusIndex.accept(it) },
+            onFocusChange = { onFocusChange.accept(it) },
             onBack = { onBack.run() }
         )
     }

@@ -140,6 +140,10 @@ abstract class PlayerActivityLayer1 extends LayaliActivity {
     ProgressBar epgBar;
 
     ImageView prevPill, guidePill, channelsPill;
+    ImageView subsPill, settingsPill;
+    /** Control that opened the current panel; focus returns to it
+     *  on close (TV remote, focus audit 2026-12-24). */
+    View panelOpener;
 
     TextView timeText;
 
@@ -240,6 +244,20 @@ abstract class PlayerActivityLayer1 extends LayaliActivity {
     long resumePosMs = -1;
 
     String forcedUrl;
+
+    /** The copy forcedUrl belongs to (auto-best / manual / failover):
+     *  its UA/Referer/Cookie must travel with the URL, not the opened
+     *  copy's headers. Null for catch-up/resolved URLs. */
+    Channel forcedChannel;
+
+    /** Manual playback-server pick (owner decision 2026-12-24): URL
+     *  chosen in player settings for manualServerKey's title only;
+     *  null = automatic best. Cleared when the title changes. */
+    String manualServerUrl;
+    String manualServerKey;
+
+    /** Position to keep across a manual server switch (VOD). */
+    long manualSwitchResumeMs = -1;
 
     java.util.List<SubtitleFetcher.Sub> pendingSubs;
 

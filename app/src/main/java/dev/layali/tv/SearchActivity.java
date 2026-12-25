@@ -24,11 +24,19 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import dev.layali.tv.guard.Guard;
+import dev.layali.tv.guard.Level;
 
 /** Unified search: movies + series + live channels, Arabic-normalized, with recent searches. */
-public class SearchActivity extends LayaliActivity {
+public class SearchActivity extends LayaliActivity implements Catalog.Listener {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final String RECENT_KEY = "search_recent";
@@ -42,13 +50,20 @@ public class SearchActivity extends LayaliActivity {
     private LinearLayout resultsBox;
     private TextView stateText;
     private View accountHub;
-    private int searchToken;
+    private volatile int searchToken; // read by the search thread to abort stale scans
     private List<Channel> lastMovies = new ArrayList<>();
     private List<Channel> lastSeries = new ArrayList<>();
     private List<Channel> lastLive = new ArrayList<>();
     private static final int REQ_VOICE = 77;
     private String scope = ""; // "movies"/"series" when opened from that page
-    private boolean xtLoadTried;
+    private boolean vodLoadTried;
+    private boolean seriesLoadTried;
+    /** Xtream series results of the last search (identity): their kind()
+     *  can read LIVE (no /series/ URL), so opening/art must not trust it. */
+    private Set<Channel> xtSeries = Collections.emptySet();
+    /** Catalogue generation the last search ran against; a publish
+     *  after it (catalogue was still loading) re-runs the query. */
+    private long lastSearchGeneration = -1;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -56,6 +71,9 @@ public class SearchActivity extends LayaliActivity {
         getWindow().setNavigationBarColor(Theme.BG);
         String sc = getIntent().getStringExtra("mode");
         if (sc != null) scope = sc;
+        // Search must work even when this screen is reached before any
+        // catalogue load was kicked off (cold start / deep entry).
+        CatalogSources.ensureLoaded(this);
         setContentView(build());
         renderIdle();
         // Owner order 2026-12-15: no Arabic on-screen keyboard. The system
@@ -71,6 +89,26 @@ public class SearchActivity extends LayaliActivity {
     @Override protected void onResume() {
         super.onResume();
         AppNav.refreshAccountHub(accountHub);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        Catalog.setListener(this);
+    }
+
+    @Override protected void onStop() {
+        Catalog.clearListener(this);
+        super.onStop();
+    }
+
+    /** Catalogue arrived/changed after the last search ran (it was
+     *  still loading, so the query saw an empty or partial list and
+     *  showed a permanent "no results"): run the same query again. */
+    @Override public void onCatalog(Catalog.State state, String message, int count) {
+        if (state != Catalog.State.READY || search == null) return;
+        if (Catalog.generation() == lastSearchGeneration) return;
+        String q = search.getText().toString().trim();
+        if (!q.isEmpty() && !isFinishing()) runSearch(q);
     }
 
     private int dp(float v) { return Theme.dp(this, v); }
@@ -193,32 +231,35 @@ public class SearchActivity extends LayaliActivity {
 
     // ------------------------------------------------------------------ search core
 
-    /** Arabic-aware normalization: diacritics/tatweel removed, letter variants folded. */
-    static String normalize(String s) {
-        if (s == null) return "";
-        StringBuilder sb = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '\u0640' || c == '\u0670' || (c >= '\u064B' && c <= '\u0652')) continue;
-            switch (c) {
-                case '\u0625': case '\u0623': case '\u0622': c = '\u0627'; break;
-                case '\u0629': c = '\u0647'; break;
-                case '\u0649': c = '\u064A'; break;
-                case '\u0624': c = '\u0648'; break;
-                case '\u0626': c = '\u064A'; break;
-                default: break;
-            }
-            sb.append(c);
-        }
-        return sb.toString().toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
-    }
+    static String normalize(String s) { return SearchPolicy.normalize(s); }
 
-    private static boolean hasArabic(String s) {
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c >= '\u0600' && c <= '\u06FF') return true;
+    /**
+     * Kick off the Xtream lists this scope needs, WITHOUT blocking the
+     * search on the network: the query runs now over what is resident
+     * and in SQLite, and re-runs when a list lands. The old code only
+     * loaded when BOTH lists were empty and only in movies/series
+     * scope, so unified search never saw Xtream titles and series
+     * search stayed dead once VOD had loaded.
+     */
+    private void maybeLoadXtream() {
+        if (!XtreamCatalog.hasXtreamSource()) return;
+        boolean needVod = ("movies".equals(scope) || scope.isEmpty())
+                && !vodLoadTried && XtreamCatalog.vodItems().isEmpty();
+        boolean needSeries = ("series".equals(scope) || scope.isEmpty())
+                && !seriesLoadTried && XtreamCatalog.seriesItems().isEmpty();
+        Runnable again = () -> {
+            if (isFinishing() || search == null) return;
+            String cur = search.getText().toString().trim();
+            if (!cur.isEmpty()) runSearch(cur);
+        };
+        if (needVod) {
+            vodLoadTried = true;
+            XtreamCatalog.loadVod(this, again);
         }
-        return false;
+        if (needSeries) {
+            seriesLoadTried = true;
+            XtreamCatalog.loadSeries(this, again);
+        }
     }
 
     private void runSearch(final String q) {
@@ -227,83 +268,139 @@ public class SearchActivity extends LayaliActivity {
             renderIdle();
             return;
         }
-        if (("movies".equals(scope) || "series".equals(scope)) && !xtLoadTried
-                && XtreamCatalog.hasXtreamSource()
-                && XtreamCatalog.vodItems().isEmpty() && XtreamCatalog.seriesItems().isEmpty()) {
-            xtLoadTried = true;
-            stateText.setText(R.string.state_loading);
-            stateText.setVisibility(View.VISIBLE);
-            Runnable again = () -> { if (!isFinishing()) runSearch(q); };
-            if ("movies".equals(scope)) XtreamCatalog.loadVod(this, again);
-            else XtreamCatalog.loadSeries(this, again);
-            return;
-        }
-        final String qn = normalize(q);
-        final java.util.Set<String> adultAllowed = CatalogAlternatives.adultAllowedLabels();
-        final boolean hideBad = StoreSettings.hideUnavailable();
+        lastSearchGeneration = Catalog.generation();
+        maybeLoadXtream();
+        final String scopeF = scope;
         new Thread(() -> {
-            ArrayList<Channel> movies = new ArrayList<>();
-            ArrayList<Channel> series = new ArrayList<>();
-            ArrayList<Channel> live = new ArrayList<>();
-            int mCount = 0, sCount = 0, lCount = 0;
-            for (Channel c : Catalog.get().all()) {
-                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
-                if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
-                boolean match;
-                if (hasArabic(qn)) {
-                    match = normalize(c.name).contains(qn) || normalize(c.group).contains(qn);
-                } else {
-                    // Fast path: Latin names need no normalization pass over the whole catalogue.
-                    match = c.lname.contains(qn) || c.group.toLowerCase(Locale.ROOT).contains(qn);
-                }
-                if (!match) continue;
-                int kind = c.kind();
-                if ("movies".equals(scope) && kind != Channel.KIND_MOVIE) continue;
-                if ("series".equals(scope) && kind != Channel.KIND_SERIES) continue;
-                if (kind == Channel.KIND_MOVIE) {
-                    mCount++;
-                    if (movies.size() < 300) movies.add(c);
-                } else if (kind == Channel.KIND_SERIES) {
-                    sCount++;
-                    if (series.size() < 300) series.add(c);
-                } else {
-                    lCount++;
-                    if (live.size() < 300) live.add(c);
-                }
+            SearchPolicy.Result res = new SearchPolicy.Result();
+            Set<Channel> xtSer = Collections.newSetFromMap(new IdentityHashMap<>());
+            try {
+                collectResults(q, scopeF, token, res, xtSer);
+            } catch (Throwable t) {
+                // Never die silently with stale results on screen.
+                Guard.log(Level.WARN, "search", "search failed: "
+                        + t.getClass().getSimpleName());
             }
-            // Xtream VOD/series live outside Catalog.all(): search them too,
-            // so Movies search is a real movies search.
-            if ("movies".equals(scope) || scope.isEmpty()) {
-                java.util.HashMap<String, String> cats = new java.util.HashMap<>();
-                for (XtreamCatalog.Category cat : XtreamCatalog.vodCategories()) cats.put(cat.id, cat.name);
-                Source xs = XtreamCatalog.resolveSource();
-                String prefix = XtreamCatalog.moviePrefix(xs);
-                for (XtreamCatalog.VodItem it : XtreamCatalog.vodItems()) {
-                    String g = cats.get(it.categoryId);
-                    if (Channel.looksLive(it.name, g == null ? "" : g)) continue;
-                    boolean match = hasArabic(qn)
-                            ? normalize(it.name).contains(qn)
-                            : it.name.toLowerCase(Locale.ROOT).contains(qn);
-                    if (!match) continue;
-                    mCount++;
-                    if (movies.size() < 300) {
-                        String url = prefix.isEmpty() ? "" : prefix + it.id + "." + XtreamCatalog.extOrMp4(it.ext);
-                        movies.add(new Channel(it.name, url, g == null ? "" : g,
-                                it.icon == null ? "" : it.icon, "", "", "", it.id, "",
-                                it.rating == null ? "" : it.rating));
-                    }
-                }
-            }
-            final int[] counts = {mCount, sCount, lCount};
             runOnUiThread(() -> {
                 if (isFinishing() || token != searchToken) return;
-                lastMovies = movies;
-                lastSeries = series;
-                lastLive = live;
-                renderResults(counts);
+                lastMovies = res.movies;
+                lastSeries = res.series;
+                lastLive = res.live;
+                xtSeries = xtSer;
+                renderResults(res);
             });
         }).start();
     }
+
+    /**
+     * One query over EVERY catalogue, deduped into res: resident
+     * representatives, the full SQLite catalogue (the resident list
+     * is live-first and capped, so VOD past the cap only exists
+     * there), Xtream VOD and Xtream series (series was never searched
+     * at all before). Background thread only.
+     */
+    private void collectResults(String q, String scopeF, int token,
+                                SearchPolicy.Result res, Set<Channel> xtSer) {
+        final String qn = SearchPolicy.normalize(q);
+        final Set<String> adultAllowed = CatalogAlternatives.adultAllowedLabels();
+        boolean adultOn = CatalogAlternatives.adultFilterEnabled();
+        final boolean hideBad = StoreSettings.hideUnavailable();
+        final int cap = 300;
+
+        // 1) Resident representatives (already publish-gated).
+        for (Channel c : Catalog.get().all()) {
+            if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
+            if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
+            if (SearchPolicy.matches(c, qn)) res.add(c, -1, scopeF, cap);
+        }
+        if (token != searchToken) return;
+
+        // 2) Full SQLite catalogue. DB rows are ungated, so the same
+        // display gates the publish pass applies are re-applied here:
+        // orphan/disabled sources, per-source kind selection,
+        // disconnected sources, adult filter, stream health.
+        try {
+            CatalogDb d = Catalog.db();
+            if (d != null) {
+                Map<String, Source> byLabel = new HashMap<>();
+                try {
+                    for (Source src : StoreSources.loadSources())
+                        if (src.enabled) byLabel.put(CatalogSources.sourceLabel(src), src);
+                } catch (Throwable ignored) { Guard.ignored("search", ignored); }
+                Set<String> enabledLabels = new HashSet<>(byLabel.keySet());
+                if (StoreSettings.freeCatalogOn()) {
+                    enabledLabels.add(FreeCatalog.TV_LABEL);
+                    enabledLabels.add(FreeCatalog.NATURE_LABEL);
+                    enabledLabels.add(FreeCatalog.OUTDOOR_LABEL);
+                    enabledLabels.add(FreeCatalog.RADIO_LABEL);
+                }
+                boolean sourcesUnreadable = Store.sourcesUnreadable();
+                Map<String, Boolean> disconnected = hideBad
+                        ? CatalogHealth.disconnectedLabels()
+                        : Collections.emptyMap();
+                d.searchChannels(qn, c -> {
+                    if (token != searchToken) return false; // stale query: stop scan
+                    if (!CatalogDb.labelPublishable(c.sourceName, enabledLabels,
+                            sourcesUnreadable)) return true;
+                    Source src = byLabel.get(c.sourceName);
+                    if (src != null) {
+                        int kind = c.kind();
+                        if (kind == Channel.KIND_MOVIE && !src.showMovies) return true;
+                        if (kind == Channel.KIND_SERIES && !src.showSeries) return true;
+                        if (kind == Channel.KIND_LIVE && !src.showLive) return true;
+                    }
+                    if (disconnected.containsKey(c.sourceName)) return true;
+                    if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) return true;
+                    if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) return true;
+                    res.add(c, -1, scopeF, cap);
+                    return true;
+                });
+            }
+        } catch (Throwable t) {
+            Guard.log(Level.WARN, "search", "db search failed: "
+                    + t.getClass().getSimpleName());
+        }
+        if (token != searchToken) return;
+
+        // 3) Xtream VOD + series, honouring the source's own selection.
+        Source xs = XtreamCatalog.resolveSource();
+        String xsLabel = xs == null ? "" : CatalogSources.sourceLabel(xs);
+        if (("movies".equals(scopeF) || scopeF.isEmpty())
+                && (xs == null || xs.showMovies)) {
+            HashMap<String, String> cats = new HashMap<>();
+            for (XtreamCatalog.Category cat : XtreamCatalog.vodCategories())
+                cats.put(cat.id, cat.name);
+            String prefix = XtreamCatalog.moviePrefix(xs);
+            for (XtreamCatalog.VodItem it : XtreamCatalog.vodItems()) {
+                String g = cats.get(it.categoryId);
+                if (Channel.looksLive(it.name, g == null ? "" : g)) continue;
+                if (!SearchPolicy.matches(it.name, g, qn)) continue;
+                String url = prefix.isEmpty() ? ""
+                        : prefix + it.id + "." + XtreamCatalog.extOrMp4(it.ext);
+                Channel c = new Channel(it.name, url, g == null ? "" : g,
+                        it.icon == null ? "" : it.icon, "", "", "", it.id, xsLabel,
+                        it.rating == null ? "" : it.rating);
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
+                res.add(c, Channel.KIND_MOVIE, scopeF, cap);
+            }
+        }
+        if (("series".equals(scopeF) || scopeF.isEmpty())
+                && (xs == null || xs.showSeries)) {
+            HashMap<String, String> cats = new HashMap<>();
+            for (XtreamCatalog.Category cat : XtreamCatalog.seriesCategories())
+                cats.put(cat.id, cat.name);
+            for (XtreamCatalog.SeriesItem it : XtreamCatalog.seriesItems()) {
+                String g = cats.get(it.categoryId);
+                if (!SearchPolicy.matches(it.name, g, qn)) continue;
+                Channel c = new Channel(it.name, "", g == null ? "" : g,
+                        it.cover == null ? "" : it.cover, "", "", "", it.id, xsLabel,
+                        it.rating == null ? "" : it.rating);
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
+                if (res.add(c, Channel.KIND_SERIES, scopeF, cap)) xtSer.add(c);
+            }
+        }
+    }
+
 
     // ------------------------------------------------------------------ rendering
 
@@ -355,17 +452,17 @@ public class SearchActivity extends LayaliActivity {
         h.post(() -> { if (tv) { /* keep focus in field */ } });
     }
 
-    private void renderResults(int[] counts) {
+    private void renderResults(SearchPolicy.Result res) {
         resultsBox.removeAllViews();
-        boolean any = counts[0] + counts[1] + counts[2] > 0;
+        boolean any = res.total() > 0;
         stateText.setVisibility(any ? View.GONE : View.VISIBLE);
         if (!any) {
             stateText.setText(R.string.state_no_results);
             return;
         }
-        if (!"series".equals(scope) && !lastMovies.isEmpty()) addRail(getString(R.string.mode_movies), lastMovies, counts[0], false, "movies");
-        if (!"movies".equals(scope) && !lastSeries.isEmpty()) addRail(getString(R.string.mode_series), lastSeries, counts[1], false, "series");
-        if (scope.isEmpty() && !lastLive.isEmpty()) addRail(getString(R.string.nav_live), lastLive, counts[2], true, "live");
+        if (!"series".equals(scope) && !lastMovies.isEmpty()) addRail(getString(R.string.mode_movies), lastMovies, res.counts[Channel.KIND_MOVIE], false, "movies");
+        if (!"movies".equals(scope) && !lastSeries.isEmpty()) addRail(getString(R.string.mode_series), lastSeries, res.counts[Channel.KIND_SERIES], false, "series");
+        if (scope.isEmpty() && !lastLive.isEmpty()) addRail(getString(R.string.nav_live), lastLive, res.counts[Channel.KIND_LIVE], true, "live");
     }
 
     private LinearLayout addSectionTitle(String title, int count) {
@@ -420,7 +517,7 @@ public class SearchActivity extends LayaliActivity {
         for (int i = 0; i < limit; i++) {
             final Channel c = items.get(i);
             final int idx = i;
-            boolean live = c.kind() == Channel.KIND_LIVE;
+            boolean live = c.kind() == Channel.KIND_LIVE && !xtSeries.contains(c);
             View card = live ? liveCard(c) : vodCard(c);
             card.setOnClickListener(v -> openResult(c, idx, items, liveRail));
             card.setOnLongClickListener(v -> {
@@ -439,6 +536,17 @@ public class SearchActivity extends LayaliActivity {
     private void openResult(Channel c, int idx, List<Channel> section, boolean liveRail) {
         String q = search.getText().toString().trim();
         if (!q.isEmpty()) saveRecent(q);
+        if (xtSeries.contains(c)) {
+            // Xtream series: episodes live behind SeriesDetail, exactly
+            // like Browse opens them (kind() alone would read LIVE).
+            Intent i = new Intent(this, SeriesDetailActivity.class);
+            i.putExtra("seriesId", c.epgId);
+            i.putExtra("name", c.name);
+            i.putExtra("cover", c.logo);
+            i.putExtra("stremio", false);
+            startActivity(i);
+            return;
+        }
         if (c.kind() == Channel.KIND_LIVE) {
             Catalog.get().setPlaylist(new ArrayList<>(section));
             Intent i = new Intent(this, PlayerActivity.class);
@@ -471,7 +579,7 @@ public class SearchActivity extends LayaliActivity {
         Theme.focusFx(card, bg);
         PosterPlate plate = new PosterPlate(this);
         ChannelArt art = new ChannelArt(this, 14, 140, 210);
-        if (c.kind() == Channel.KIND_SERIES) art.setFillCrop(true);
+        if (c.kind() == Channel.KIND_SERIES || xtSeries.contains(c)) art.setFillCrop(true);
         else art.setFill(true);
         plate.addView(art, new FrameLayout.LayoutParams(MATCH, MATCH));
         art.bind(c);

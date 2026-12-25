@@ -717,9 +717,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             Map<String, Integer> counts = new java.util.LinkedHashMap<>(); // first-appearance order, not hash order
             java.util.Set<String> adultAllowed =
                     CatalogAlternatives.adultAllowedLabels();
+            boolean adultOn = CatalogAlternatives.adultFilterEnabled();
             for (Channel c : all) {
                 if (c.kind() != Channel.KIND_LIVE) continue;
-                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
                 if (c.group.isEmpty()) continue;
                 Integer n = counts.get(c.group);
                 counts.put(c.group, n == null ? 1 : n + 1);
@@ -843,10 +844,11 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                     CatalogHealth.disconnectedLabels().keySet();
             java.util.Set<String> adultAllowed =
                     CatalogAlternatives.adultAllowedLabels();
+            boolean adultOn = CatalogAlternatives.adultFilterEnabled();
             ArrayList<Channel> out = new ArrayList<>();
             for (Channel c : all) {
                 if (c.kind() != Channel.KIND_LIVE) continue;
-                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
                 if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
                 if (fav && !StoreFavourites.isFav(c)) continue;
                 if (group != null && !group.equals(c.group)) continue;

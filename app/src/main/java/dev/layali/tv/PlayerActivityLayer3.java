@@ -315,7 +315,11 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         boolean resumable = hist != null && hist.durationMs > 0
                 && hist.positionMs > 1000 && hist.positionMs < hist.durationMs - 15000;
         resumeAskPending = false;
-        if (resumable && resumeMode == SettingsPolicy.RESUME_ASK) {
+        if (manualSwitchResumeMs > 0) {
+            // Manual server switch keeps the exact position.
+            resumePosMs = manualSwitchResumeMs;
+            manualSwitchResumeMs = -1;
+        } else if (resumable && resumeMode == SettingsPolicy.RESUME_ASK) {
             // Ask-me engine: hold playback until the viewer chooses.
             resumeAskPending = true;
             resumeAskPosMs = hist.positionMs;
@@ -332,6 +336,8 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         qualityDowngraded = false;
         triedUrls.clear();
         forcedUrl = null;
+        forcedChannel = null;
+        applyPlaybackServerChoice(c);
         successRecorded = false;
         firstFrameSeen = false;
         tracksKnown = false;
@@ -501,7 +507,7 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
 
     void toggleTracks(int type) {
         if (trackPanel != null && trackPanel.getVisibility() == View.VISIBLE && currentTrackType == type) {
-            hideTracks();
+            closeOpenPanel();
         } else {
             showTracks(type);
         }
@@ -704,8 +710,10 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
 
     void showPlayerSettings() {
         if (player == null || playerSettingsList == null) return;
+        rememberPanelOpener(settingsPill);
         hideTracks();
         hideGuide();
+        hideChannels();
         playerSettingsList.removeAllViews();
         TextView hdr = Theme.text(this, getString(R.string.player_settings), 18, Theme.TEXT, true);
         playerSettingsList.addView(hdr);
@@ -738,6 +746,22 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         addSettingRow(getString(R.string.player_quality), qv, new View.OnClickListener() {
             @Override public void onClick(View v) { hidePlayerSettings(); showTracks(C.TRACK_TYPE_VIDEO); }
         });
+        // One active playback server: auto-best by default, manual
+        // alternative from the same panel (owner decision 2026-12-24).
+        String serverVal = getString(R.string.player_server_auto);
+        if (lockCh != null && manualServerUrl != null
+                && lockCh.key().equals(manualServerKey)
+                && forcedChannel != null) {
+            String lbl = CatalogSources.displayLabel(forcedChannel.sourceName);
+            if (!lbl.isEmpty()) serverVal = lbl;
+        }
+        addSettingRow(getString(R.string.player_server), serverVal,
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        hidePlayerSettings();
+                        showPlaybackServers();
+                    }
+                });
         addSettingRow(getString(R.string.player_speed), speedLabel(), new View.OnClickListener() {
             @Override public void onClick(View v) { cycleSpeed(); showPlayerSettings(); }
         });
@@ -788,6 +812,107 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
     }
 
 
+    /** Manual playback-server panel: Auto (best) + each source copy
+     *  of this title by source label only (never host/credentials).
+     *  Picking one restarts playback from that copy alone. */
+    void showPlaybackServers() {
+        if (list == null || pos < 0 || pos >= list.size()
+                || trackList == null) return;
+        rememberPanelOpener(settingsPill);
+        hideGuide();
+        hidePlayerSettings();
+        hideChannels();
+        final Channel cur = list.get(pos);
+        trackList.removeAllViews();
+        TextView hdr = Theme.text(this,
+                getString(R.string.player_server), 18, Theme.TEXT, true);
+        trackList.addView(hdr);
+        boolean manual = manualServerUrl != null
+                && cur.key().equals(manualServerKey);
+        TextView first = addTrackRow(getString(R.string.player_server_auto),
+                !manual, new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        manualServerUrl = null;
+                        manualServerKey = null;
+                        manualSwitchResumeMs = seekable() && player != null
+                                ? player.getCurrentPosition() : -1;
+                        closeOpenPanel();
+                        startPlayback();
+                    }
+                });
+        java.util.LinkedHashMap<String, Channel> byUrl =
+                new java.util.LinkedHashMap<>();
+        if (cur.url != null && !cur.url.isEmpty()) byUrl.put(cur.url, cur);
+        try {
+            for (Channel alt : CatalogAlternatives.alternativesFor(cur)) {
+                if (alt != null && alt.url != null && !alt.url.isEmpty())
+                    byUrl.put(alt.url, alt);
+            }
+        } catch (Throwable ignored) {
+            Guard.ignored("player", ignored);
+        }
+        for (final Channel copy : byUrl.values()) {
+            String lbl = CatalogSources.displayLabel(copy.sourceName);
+            if (lbl.isEmpty()) lbl = copy.group;
+            if (lbl.isEmpty()) continue;
+            boolean selected = manual && copy.url.equals(manualServerUrl);
+            addTrackRow(lbl, selected, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    manualServerUrl = copy.url;
+                    manualServerKey = cur.key();
+                    manualSwitchResumeMs = seekable() && player != null
+                            ? player.getCurrentPosition() : -1;
+                    closeOpenPanel();
+                    startPlayback();
+                }
+            });
+        }
+        if (trackPanel != null) trackPanel.setVisibility(View.VISIBLE);
+        cancelDelayed(hideControlsTask);
+        postDelayed(hideControlsTask, 15000);
+        if (first != null) first.requestFocus();
+    }
+
+    /**
+     * One active playback server (owner decision 2026-12-24): the
+     * manual pick for this title wins; otherwise automatic best
+     * moves playback off a suspect/dead opened copy to the
+     * healthiest measured copy BEFORE the first attempt, instead of
+     * failing first. Healthy opened copies are never re-probed or
+     * second-guessed (zap stays fast, exactly one stream opens).
+     */
+    void applyPlaybackServerChoice(Channel c) {
+        if (c == null || c.url == null || c.url.isEmpty()) return;
+        boolean manual = manualServerUrl != null
+                && c.key().equals(manualServerKey);
+        if (!manual && CatalogHealth.healthStateFor(c.url) < 1) return;
+        try {
+            List<FallbackPolicy.Candidate> cands = new ArrayList<>();
+            cands.add(new FallbackPolicy.Candidate(c,
+                    CatalogHealth.scoreForUrl(c.url),
+                    CatalogHealth.healthStateFor(c.url)));
+            for (Channel alt : CatalogAlternatives.alternativesFor(c)) {
+                if (alt == null || alt.url == null || alt.url.isEmpty())
+                    continue;
+                if (alt.url.equals(c.url)) continue;
+                cands.add(new FallbackPolicy.Candidate(alt,
+                        CatalogHealth.scoreForUrl(alt.url),
+                        CatalogHealth.healthStateFor(alt.url)));
+            }
+            Channel chosen = PlaybackSourcePolicy.chooseInitial(c, cands,
+                    manual ? manualServerUrl : null);
+            if (PlaybackSourcePolicy.moved(c, chosen)) {
+                forcedUrl = chosen.url;
+                forcedChannel = chosen;
+                Guard.log(Level.INFO, "player",
+                        manual ? "manual playback server selected"
+                                : "auto-best playback server selected");
+            }
+        } catch (Throwable ignored) {
+            Guard.ignored("player", ignored);
+        }
+    }
+
     /** Switch to the next-best untried alternative of the same unified content. */
     boolean switchToAlternative() {
         return switchToAlternative(false);
@@ -810,6 +935,7 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                 differentSourceOnly, cur.sourceName);
         for (Channel alt : ordered) {
             forcedUrl = alt.url;
+            forcedChannel = alt;
             uaFallback = false;
             currentUa = UA_DEFAULT;
             successRecorded = false;

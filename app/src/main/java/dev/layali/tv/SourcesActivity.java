@@ -63,6 +63,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     private final List<Source> visibleSources = new ArrayList<>();
     private boolean dirtyOrder;
     private int keyDragPos = -1;
+    private int lastListPos = 0; // remote return point list<->form/search
     private SourceAdapter.VH pendingGrabHolder;
     private final Runnable keyGrabTask = new Runnable() {
         @Override public void run() {
@@ -256,8 +257,17 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             topRow.addView(accountHub);
         }
         left.addView(topRow);
-        if (!tv) {
-            TextView addBtn = Theme.pill(this, "+ " + getString(R.string.sources_add), true);
+        TextView addBtn = Theme.pill(this, "+ " + getString(R.string.sources_add), true);
+        if (tv) {
+            // Remote add path (focus audit 2026-12-24): from a
+            // non-empty list the form was unreachable by arrows and
+            // had no explicit "new source" entry on TV.
+            addBtn.setOnClickListener(v -> {
+                if (form != null) form.resetNew();
+                focusForm();
+            });
+            topRow.addView(addBtn);
+        } else {
             addBtn.setOnClickListener(v -> showPhoneForm(true));
             actionsRow.addView(addBtn, 0);
             android.widget.HorizontalScrollView asv = new android.widget.HorizontalScrollView(this);
@@ -466,6 +476,122 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     private void setLifted(View card, boolean lifted) {
         // Elevation only: animating scale here fought Theme.focusFx on the same row.
         card.animate().translationZ(lifted ? dp(12) : 0f).setDuration(120).start();
+    }
+
+    /**
+     * TV arrow exits from the source list (focus audit 2026-12-24).
+     * The core list router turned Left/Right into list steps and
+     * consumed every edge, so the form (add/edit) and the search
+     * field were unreachable by remote from a non-empty list.
+     * Contract: toward-form arrow (RTL Left / LTR Right, the form
+     * is the second column) enters the form; the opposite arrow is
+     * the start edge and stays; Up from the first row goes to
+     * search; Down from search returns to the list; toward-list
+     * arrow leaves the form (outside text fields, where Left/Right
+     * must keep moving the cursor). Up/Down inside the list keep
+     * the core router. Phone untouched.
+     */
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN
+                && UiAdaptive.isTV(this) && keyDragPos < 0
+                && sourcesKey(e))
+            return true;
+        return super.dispatchKeyEvent(e);
+    }
+
+    private boolean sourcesKey(KeyEvent e) {
+        int code = e.getKeyCode();
+        boolean left = code == KeyEvent.KEYCODE_DPAD_LEFT;
+        boolean right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
+        boolean up = code == KeyEvent.KEYCODE_DPAD_UP;
+        boolean down = code == KeyEvent.KEYCODE_DPAD_DOWN;
+        if (!left && !right && !up && !down) return false;
+        View f = getCurrentFocus();
+        if (f == null) return false;
+        boolean rtl = UiAdaptive.isRtl(this);
+        boolean towardForm = rtl ? left : right;
+        boolean towardList = rtl ? right : left;
+        if (sourceList != null && isDescendantOf(f, sourceList)) {
+            int pos = listPosOf(f);
+            if (pos >= 0) lastListPos = pos;
+            if (towardForm) return focusForm();
+            if (towardList) return true; // start edge: stay
+            if (up && pos == 0 && searchField != null)
+                return searchField.requestFocus();
+            return false; // Up/Down: core list router
+        }
+        if (f == searchField) {
+            if (down) return focusListItem(lastListPos);
+            return false; // Up: platform to top row / bar
+        }
+        if (form != null && towardList && isDescendantOf(f, form)
+                && !(f instanceof EditText))
+            return focusListItem(lastListPos);
+        return false;
+    }
+
+    private static boolean isDescendantOf(View v, View ancestor) {
+        for (View cur = v; cur != null;
+                cur = cur.getParent() instanceof View
+                        ? (View) cur.getParent() : null)
+            if (cur == ancestor) return true;
+        return false;
+    }
+
+    private int listPosOf(View f) {
+        View child = f;
+        while (child != null && child.getParent() != sourceList)
+            child = child.getParent() instanceof View
+                    ? (View) child.getParent() : null;
+        if (child == null) return -1;
+        RecyclerView.ViewHolder vh = sourceList.getChildViewHolder(child);
+        return vh == null ? -1 : vh.getBindingAdapterPosition();
+    }
+
+    /** Focus the form's first focusable control (type tabs first). */
+    private boolean focusForm() {
+        if (form == null) return false;
+        View target = firstFocusable(form, new int[]{0});
+        return target != null && target.requestFocus();
+    }
+
+    private static View firstFocusable(View v, int[] budget) {
+        if (v == null || budget[0]++ > 200) return null;
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (!(v instanceof SourceFormView) && v.isFocusable()
+                && v.isShown() && v.getWidth() > 0 && v.getHeight() > 0)
+            return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View r = firstFocusable(g.getChildAt(i), budget);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    private boolean focusListItem(int pos) {
+        if (sourceList == null || sourceAdapter == null) return false;
+        int count = sourceAdapter.getItemCount();
+        if (count <= 0) return focusForm(); // empty: add path
+        final int at = Math.max(0, Math.min(pos, count - 1));
+        lastListPos = at;
+        RecyclerView.ViewHolder vh =
+                sourceList.findViewHolderForAdapterPosition(at);
+        if (vh != null) return vh.itemView.requestFocus();
+        sourceList.scrollToPosition(at);
+        sourceList.post(() -> {
+            // Only land if the viewer has not already moved on.
+            View now = getCurrentFocus();
+            if (now != null && now != searchField
+                    && (form == null || !isDescendantOf(now, form)))
+                return;
+            RecyclerView.ViewHolder h =
+                    sourceList.findViewHolderForAdapterPosition(at);
+            if (h != null) h.itemView.requestFocus();
+        });
+        return true;
     }
 
     /** TV remote reorder: hold OK ~0.6s to grab, arrows move, OK drops. */

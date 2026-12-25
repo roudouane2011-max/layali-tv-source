@@ -409,9 +409,10 @@ abstract class HomeActivityLayer3 extends HomeActivityLayer2 implements Catalog.
             List<Channel> pool = new ArrayList<>();
             java.util.Set<String> adultAllowed =
                     CatalogAlternatives.adultAllowedLabels();
+            boolean adultOn = CatalogAlternatives.adultFilterEnabled();
             for (Channel c : all) {
                 if (c.kind() != Channel.KIND_LIVE) continue;
-                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
+                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
                 pool.add(c);
             }
             List<Channel> picked = MatchPolicy.pickChannels(
@@ -559,9 +560,10 @@ abstract class HomeActivityLayer3 extends HomeActivityLayer2 implements Catalog.
                 List<Channel> pool = new ArrayList<>();
                 java.util.Set<String> adultAllowed =
                         CatalogAlternatives.adultAllowedLabels();
+            boolean adultOn = CatalogAlternatives.adultFilterEnabled();
                 for (Channel c : Catalog.get().all()) {
                     if (c.kind() != Channel.KIND_LIVE) continue;
-                    if (CatalogAlternatives.isAdultBlocked(c, adultAllowed)) continue;
+                    if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
                     pool.add(c);
                 }
                 List<Channel> chans = MatchPolicy.pickChannels(pool, f.league, 4);

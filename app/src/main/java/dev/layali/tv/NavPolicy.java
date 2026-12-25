@@ -223,17 +223,16 @@ public final class NavPolicy {
      *  Left = next (+1), Right = previous (-1); LTR is the mirror.
      *  Items are stored start->end; in RTL start is the right edge. */
     public static int horizontalDelta(boolean rtl, boolean leftKey) {
-        boolean forward = rtl ? leftKey : !leftKey;
-        return forward ? 1 : -1;
+        // One direction core (FocusDirectionPolicy, unified
+        // 2026-12-24); NavPolicy keeps only the zone table.
+        return FocusDirectionPolicy.horizontalDelta(rtl, leftKey);
     }
 
     /** Neighbour index in a one-row strip (top bar, chips, poster
      *  row). -1 = edge, consume and stay. */
     public static int rowTarget(int index, int count, boolean rtl,
                                 boolean leftKey) {
-        if (index < 0 || count <= 0 || index >= count) return -1;
-        int target = index + horizontalDelta(rtl, leftKey);
-        return target < 0 || target >= count ? -1 : target;
+        return FocusDirectionPolicy.rowTarget(index, count, rtl, leftKey);
     }
 
     /**
@@ -255,25 +254,17 @@ public final class NavPolicy {
      */
     public static int gridTarget(int pos, int count, int span,
                                  int headerCount, Key key, boolean rtl) {
-        if (span <= 0 || count <= 0 || pos < headerCount || pos >= count)
-            return -1;
-        int cell = pos - headerCount;
         switch (key) {
             case LEFT:
-            case RIGHT: {
-                int col = cell % span;
-                int delta = horizontalDelta(rtl, key == Key.LEFT);
-                int targetCol = col + delta;
-                if (targetCol < 0 || targetCol >= span) return -1;
-                int target = pos + delta;
-                return target < headerCount || target >= count ? -1 : target;
-            }
+            case RIGHT:
+                return FocusDirectionPolicy.gridHorizontalTarget(
+                        pos, count, span, headerCount, rtl, key == Key.LEFT);
             case UP:
-                return cell < span ? -1 : pos - span;
-            case DOWN: {
-                int target = pos + span;
-                return target >= count ? -1 : target;
-            }
+                return FocusDirectionPolicy.gridVerticalTarget(
+                        pos, count, span, headerCount, false);
+            case DOWN:
+                return FocusDirectionPolicy.gridVerticalTarget(
+                        pos, count, span, headerCount, true);
             default:
                 return -1;
         }
@@ -282,7 +273,7 @@ public final class NavPolicy {
     /** True when {@code pos} sits in the first visual card row
      *  (header offset included). */
     public static boolean isFirstGridRow(int pos, int span, int headerCount) {
-        return span > 0 && pos >= headerCount && pos - headerCount < span;
+        return FocusDirectionPolicy.isFirstGridRow(pos, span, headerCount);
     }
 
     /** True when no card row exists below {@code pos}. */

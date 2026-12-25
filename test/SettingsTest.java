@@ -33,8 +33,8 @@ public class SettingsTest {
         check("diag merged telemetry", diag.contains("set_telemetry")&&diag.contains("set_telemetry_send_now")&&diag.contains("telemetryLastLine"));
         check("player uses subsize", player.contains("SettingsPolicy.subtitleDp"));
         check("rail clean", nav.contains("TAB_HOME")&&nav.contains("ic_nav_settings")&&nav.contains("AccountActivity.class"));
-        check("version 1.115/116", read("version.properties").contains("versionName=1.115")
-                && read("version.properties").contains("versionCode=116"));
+        check("version 1.117/118", read("version.properties").contains("versionName=1.117")
+                && read("version.properties").contains("versionCode=118"));
         check("cat quran first variants", CategoryOrderPolicy.rank("Quran")==0&&CategoryOrderPolicy.rank("القرآن الكريم")==0&&CategoryOrderPolicy.rank("قران")==0&&CategoryOrderPolicy.rank("QURAN TV")==0);
         check("cat nature after quran", CategoryOrderPolicy.rank("Nature")==5&&CategoryOrderPolicy.rank("الطبيعة والمناظر")==5&&CategoryOrderPolicy.rank("Landscapes")==5);
         check("cat bein sports variants", CategoryOrderPolicy.rank("beIN SPORTS")==10&&CategoryOrderPolicy.rank("Bein Sport HD")==10&&CategoryOrderPolicy.rank("بين سبورت")==10&&CategoryOrderPolicy.rank("BEIN Sports Arabic")==10);
@@ -58,6 +58,23 @@ public class SettingsTest {
         check("toggle single prefs apply", store.contains("putInt(\"sync_dirty\", 1).apply()"));
         check("no global compose refresh", !comp.contains("refresh++")&&comp.contains("mutableStateOf(valueText(cell))"));
         check("toggle timing logged", set.contains("toggleMs="));
+        // TV Compose focus bridge (audit 2026-12-24): AppNav must not
+        // steal UP/BACK from the Compose page; indicator dies with
+        // container focus; back pill carries no gold fill.
+        check("compose tv bridge in appnav", nav.contains("composeTvActive()")
+                && nav.contains("composeUpExitsToBar()"));
+        check("compose bridge reports focus", set.contains("composeHasFocus")
+                && comp.contains("onFocusChange"));
+        check("compose indicator gated on container focus",
+                comp.contains("containerFocused && focused == idx")
+                && comp.contains("containerFocused && focused == cells.size"));
+        check("compose back pill no gold fill",
+                !comp.contains("if (isFocused) Color(DesignTokens.GOLD) else Color(DesignTokens.SURFACE)")
+                && !comp.contains("ON_GOLD"));
+        String sources=read(pkg+"SourcesActivity.java");
+        check("sources list arrow exits", sources.contains("towardForm")
+                && sources.contains("focusForm()")
+                && sources.contains("searchField.requestFocus()"));
         System.out.println("SettingsTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

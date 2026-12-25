@@ -133,13 +133,18 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         hl.setMarginEnd(dp(20));
         root.addView(hud, hl);
 
-        // controls (bottom)
+        // controls (bottom): ONE consistent bar (owner defect
+        // 2026-12-24: gradient panel covered only the right half with
+        // a hard vertical edge, icons clustered off-centre, seek row
+        // overlapped the bar). The gradient now spans the full
+        // screen width on the scroll container, icons are centred
+        // in a screen-wide row with uniform boxes/margins, and the
+        // seek row sits exactly above the bar (see its bottomMargin).
         LinearLayout ctl = new LinearLayout(this);
         ctl.setOrientation(LinearLayout.HORIZONTAL);
         ctl.setGravity(Gravity.CENTER);
-        ctl.setPadding(dp(28), dp(40), dp(28), dp(24));
-        ctl.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0xDD000000, 0x00000000}));
+        ctl.setPadding(dp(28), dp(16), dp(28), dp(16));
+        ctl.setMinimumWidth(getResources().getDisplayMetrics().widthPixels);
         // Floating symbols only (owner decision): no text buttons, no fill;
         // gold is the focused symbol's colour only.
         ImageView back = playerSymbol(R.drawable.ic_player_back, getString(R.string.player_back));
@@ -147,10 +152,12 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         ImageView subsBtn = playerSymbol(R.drawable.ic_nav_subs, getString(R.string.player_subs));
         ImageView guideBtn = playerSymbol(R.drawable.ic_nav_guide, getString(R.string.player_epg));
         guidePill = guideBtn;
+        subsPill = subsBtn;
         ImageView channelsBtn = playerSymbol(R.drawable.ic_nav_live, getString(R.string.player_channels));
         channelsPill = channelsBtn;
         prevPill = prev;
         ImageView playerSettingsBtn = playerSymbol(R.drawable.ic_nav_settings, getString(R.string.player_settings));
+        settingsPill = playerSettingsBtn;
         favBtn = playerSymbol(R.drawable.ic_nav_fav, getString(R.string.player_fav));
         nextBtn = playerSymbol(R.drawable.ic_skip_next, getString(R.string.player_next));
         ctl.addView(back);
@@ -163,7 +170,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         ctl.addView(nextBtn, margin(dp(12)));
         playerSettingsBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (playerSettingsPanel != null && playerSettingsPanel.getVisibility() == View.VISIBLE) hidePlayerSettings();
+                if (playerSettingsPanel != null && playerSettingsPanel.getVisibility() == View.VISIBLE) closeOpenPanel();
                 else showPlayerSettings();
             }
         });
@@ -172,13 +179,13 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         });
         guideBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (guidePanel != null && guidePanel.getVisibility() == View.VISIBLE) hideGuide();
+                if (guidePanel != null && guidePanel.getVisibility() == View.VISIBLE) closeOpenPanel();
                 else showGuide();
             }
         });
         channelsBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (channelsWrap != null && channelsWrap.getVisibility() == View.VISIBLE) hideChannels();
+                if (channelsWrap != null && channelsWrap.getVisibility() == View.VISIBLE) closeOpenPanel();
                 else showChannels();
             }
         });
@@ -187,6 +194,8 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         // Scrollable so all nine pills stay reachable on narrow phone screens.
         android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
+        hsv.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0xDD000000, 0x00000000}));
         Theme.clipToBounds(hsv);
         hsv.addView(ctl, new ViewGroup.LayoutParams(WRAP, WRAP));
         root.addView(hsv, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM));
@@ -357,7 +366,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         seekRow = new LinearLayout(this);
         seekRow.setOrientation(LinearLayout.HORIZONTAL);
         seekRow.setGravity(Gravity.CENTER_VERTICAL);
-        seekRow.setPadding(dp(20), dp(8), dp(20), dp(8));
+        seekRow.setPadding(dp(28), dp(8), dp(28), dp(8));
         seekBar = new android.widget.SeekBar(this);
         seekBar.setProgressTintList(ColorStateList.valueOf(Theme.ACCENT));
         seekBar.setSecondaryProgressTintList(ColorStateList.valueOf(0x55FFFFFF));
@@ -385,7 +394,10 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         seekRow.addView(timeText, ttl);
         seekRow.setVisibility(View.GONE);
         FrameLayout.LayoutParams srl = new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM);
-        srl.bottomMargin = dp(88);
+        // Exactly above the controls bar: icon box (50dp TV / 46dp
+        // phone) + its 16+16dp padding. The old fixed 88dp overlapped
+        // the 114dp bar, so seek/time sat inside the icon row zone.
+        srl.bottomMargin = dp(UiAdaptive.isTV(this) ? 82 : 78);
         root.addView(seekRow, srl);
 
         // ---- in-player settings sheet (YouTube-style rows: quality / speed / subtitles / audio)
@@ -464,13 +476,18 @@ public class PlayerActivity extends PlayerActivityLayer4 {
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            // BACK ladder: panel first (focus back to its opener),
+            // then controls, then the player itself. One panel only:
+            // the old handler hid every panel at once.
             if (anyPanelVisible() && e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-                hideTracks();
-                hideGuide();
-                hidePlayerSettings();
-                hideChannels();
+                closeOpenPanel();
                 return true;
             }
+            // Focus trap: arrows never escape an open panel to the
+            // controls/seek bar behind it (TV remote).
+            if (anyPanelVisible() && UiAdaptive.isTV(this)
+                    && panelTrapKey(e))
+                return true;
             if ("live".equals(contentModeStr) && !anyPanelVisible()) {
                 int digit = PlayerFormats.zapDigit(e.getKeyCode());
                 if (digit >= 0) { typeZapDigit(digit); return true; }
@@ -551,6 +568,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
      *  with All / Favorites / category chips, EPG now/next per row and a previous-channel entry. */
     void showChannels() {
         if (!"live".equals(contentModeStr) || list == null || list.isEmpty() || channelsWrap == null) return;
+        rememberPanelOpener(channelsPill);
         hideTracks();
         hideGuide();
         hidePlayerSettings();

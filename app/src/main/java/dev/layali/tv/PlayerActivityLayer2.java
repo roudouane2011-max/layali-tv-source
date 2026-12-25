@@ -133,6 +133,117 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
     }
 
 
+    // ---- panel focus contract (TV remote, focus audit 2026-12-24):
+    // one panel at a time, focus trapped inside it, BACK closes the
+    // panel before the player, and closing returns focus to the
+    // control that opened it. Phone touch paths are untouched
+    // (every helper below is TV-gated or focus-only).
+    View openPanel() {
+        if (trackPanel != null && trackPanel.getVisibility() == View.VISIBLE)
+            return trackPanel;
+        if (guidePanel != null && guidePanel.getVisibility() == View.VISIBLE)
+            return guidePanel;
+        if (channelsWrap != null && channelsWrap.getVisibility() == View.VISIBLE)
+            return channelsWrap;
+        if (playerSettingsPanel != null
+                && playerSettingsPanel.getVisibility() == View.VISIBLE)
+            return playerSettingsPanel;
+        return null;
+    }
+
+    static boolean isDescendantOf(View v, View ancestor) {
+        for (View cur = v; cur != null;
+                cur = cur.getParent() instanceof View
+                        ? (View) cur.getParent() : null)
+            if (cur == ancestor) return true;
+        return false;
+    }
+
+    /** Capture the opener before a show* call. A nested switch
+     *  (settings row -> tracks) keeps the original opener, so BACK
+     *  lands on the control the viewer actually started from.
+     *  Key-opened panels (GUIDE/CAPTIONS) fall back to their own
+     *  control when no control holds focus. */
+    void rememberPanelOpener(View fallback) {
+        if (!UiAdaptive.isTV(this)) return;
+        View f = getCurrentFocus();
+        View panel = openPanel();
+        if (f != null && panel != null && isDescendantOf(f, panel))
+            return; // nested switch: keep the original opener
+        panelOpener = (f != null && controls != null
+                && isDescendantOf(f, controls)) ? f : fallback;
+    }
+
+    void restorePanelOpener() {
+        if (!UiAdaptive.isTV(this)) return;
+        View target = panelOpener;
+        panelOpener = null;
+        if (target == null) return;
+        // Controls auto-hide behind a long-open panel: bring them
+        // back so the restored focus is visible, never on a GONE view.
+        if (!target.isShown()) showControls();
+        target.requestFocus();
+    }
+
+    /** Close the one open panel; focus returns to its opener. */
+    boolean closeOpenPanel() {
+        View panel = openPanel();
+        if (panel == null) return false;
+        if (panel == trackPanel) hideTracks();
+        else if (panel == guidePanel) hideGuide();
+        else if (panel == channelsWrap) hideChannels();
+        else hidePlayerSettings();
+        restorePanelOpener();
+        return true;
+    }
+
+    private static View firstFocusableIn(View v, int[] budget) {
+        if (v == null || budget[0]++ > 300) return null;
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v.isFocusable() && v.isShown()
+                && !(v instanceof android.widget.ScrollView)
+                && !(v instanceof androidx.recyclerview.widget.RecyclerView))
+            return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View r = firstFocusableIn(g.getChildAt(i), budget);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    /** Arrow trap while a panel is open: a move is allowed only when
+     *  the platform's own focus search lands inside the panel; an
+     *  edge/outside result stays put instead of escaping to the
+     *  controls/seek bar behind. Focus found outside is pulled back
+     *  in. Returns true when the press is consumed here. */
+    boolean panelTrapKey(KeyEvent e) {
+        View panel = openPanel();
+        if (panel == null) return false;
+        int dir;
+        switch (e.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_LEFT: dir = View.FOCUS_LEFT; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: dir = View.FOCUS_RIGHT; break;
+            case KeyEvent.KEYCODE_DPAD_UP: dir = View.FOCUS_UP; break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: dir = View.FOCUS_DOWN; break;
+            default: return false;
+        }
+        View f = getCurrentFocus();
+        if (f == null || !isDescendantOf(f, panel)) {
+            View target = firstFocusableIn(panel, new int[]{0});
+            if (target != null) target.requestFocus();
+            return true;
+        }
+        View root = panel.getRootView();
+        if (!(root instanceof ViewGroup)) return true;
+        View next = android.view.FocusFinder.getInstance()
+                .findNextFocus((ViewGroup) root, f, dir);
+        return next == null || !isDescendantOf(next, panel);
+    }
+
+
     void flashInfo() {
         infoBar.setVisibility(View.VISIBLE);
         syncChromeVisibility();
@@ -254,6 +365,11 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
     void startWithUrl(String url) {
         if (player == null) return;
         Channel ch = list.get(pos);
+        // Auto-best/manual/failover copy: ITS headers travel with its
+        // URL (the opened copy's UA/Referer/Cookie on another
+        // source's stream was a silent 403 cause).
+        if (forcedChannel != null && url != null
+                && url.equals(forcedChannel.url)) ch = forcedChannel;
         // Per-channel headers (#EXTVLCOPT in the playlist) win over the player defaults.
         // Always (re)set the factory so headers never leak into the next channel.
         Map<String, String> headers = new HashMap<>();
@@ -319,8 +435,10 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
 
     void showTracks(final int type) {
         if (player == null || trackSelector == null || trackList == null) return;
+        rememberPanelOpener(type == C.TRACK_TYPE_TEXT ? subsPill : settingsPill);
         hideGuide();
         hidePlayerSettings();
+        hideChannels();
         currentTrackType = type;
         trackList.removeAllViews();
         boolean textDisabled = type == C.TRACK_TYPE_TEXT
@@ -398,7 +516,7 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
         else if (type == C.TRACK_TYPE_TEXT) textChoiceDone = true;
         else if (type == C.TRACK_TYPE_VIDEO) videoChoiceDone = true;
         Guard.log(Level.INFO, "player", "track choice type=" + type + " index=" + index + " desc=" + descriptor);
-        hideTracks();
+        closeOpenPanel();
     }
 
 

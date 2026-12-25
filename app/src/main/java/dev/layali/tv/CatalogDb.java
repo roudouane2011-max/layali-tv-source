@@ -497,6 +497,46 @@ public final class CatalogDb extends SQLiteOpenHelper {
         return out;
     }
 
+    /**
+     * Full-catalogue search over SQLite, not just the resident
+     * representatives: the resident list is live-first and capped
+     * (45k on the owner's TV), so VOD rows past the cap were invisible
+     * to search while sitting in this table. SQL LIKE prefilters with
+     * SearchPolicy.likePattern (a superset), matches() verifies each
+     * candidate exactly, duplicates collapse on unified_key, and the
+     * sink applies the display gates + collection. The sink returning
+     * false (stale query) stops the scan. Returns verified matches
+     * handed to the sink. Background thread only.
+     */
+    public int searchChannels(String qn, SearchPolicy.Sink sink) {
+        if (qn == null || qn.isEmpty() || sink == null) return 0;
+        String pat = SearchPolicy.likePattern(qn);
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = db.rawQuery(
+                "SELECT id,unified_key,name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
+                        + " FROM channels WHERE lower(name) LIKE ? ESCAPE '\\'"
+                        + " OR lower(group_name) LIKE ? ESCAPE '\\'"
+                        + " OR name LIKE ? ESCAPE '\\'"
+                        + " OR group_name LIKE ? ESCAPE '\\'"
+                        + " ORDER BY id ASC",
+                new String[]{pat, pat, pat, pat});
+        java.util.HashSet<String> seen = new java.util.HashSet<>();
+        int matched = 0;
+        try {
+            while (c.moveToNext()) {
+                if (!SearchPolicy.matches(c.getString(2), c.getString(4), qn))
+                    continue;
+                String key = c.getString(1);
+                if (key != null && !key.isEmpty() && !seen.add(key)) continue;
+                matched++;
+                if (!sink.accept(rowChannel(c))) break;
+            }
+        } finally {
+            c.close();
+        }
+        return matched;
+    }
+
     /** All stored records for one unified key (alternatives, best first as inserted). */
     public java.util.List<Channel> loadByKey(String key) {
         java.util.List<Channel> out = new ArrayList<>();

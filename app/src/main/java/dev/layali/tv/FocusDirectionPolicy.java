@@ -34,7 +34,7 @@ public final class FocusDirectionPolicy {
      */
     public static int rowTarget(int index, int count, boolean rtl,
                                 boolean leftKey) {
-        if (index < 0 || count <= 0) return -1;
+        if (index < 0 || count <= 0 || index >= count) return -1;
         int target = index + horizontalDelta(rtl, leftKey);
         return target < 0 || target >= count ? -1 : target;
     }

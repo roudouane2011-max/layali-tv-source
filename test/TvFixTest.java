@@ -91,7 +91,7 @@ public class TvFixTest {
                             && !s.contains("noClip(hs)") && !s.contains("noClip(hsv)"));
         }
         check("version bumped", read("version.properties")
-                .contains("versionCode=116"));
+                .contains("versionCode=118"));
         String entry = read(pkg + "EntryActivity.java");
         check("splash animated full screen, no spinner", entry.contains("new SplashView(this)")
                 && entry.contains("root.addView(splashView, new FrameLayout.LayoutParams(MATCH, MATCH))")
@@ -123,39 +123,31 @@ public class TvFixTest {
                 .contains("Loading streams"));
         check("splash fade transition", entry.contains("R.anim.splash_fade_in"));
 
-        // --- rail focus transition table
-        check("rail down stays on rail", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.RAIL, RailFocusPolicy.Key.DOWN, false, true)
-                == RailFocusPolicy.Action.RAIL_NEXT);
-        check("rail up stays on rail", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.RAIL, RailFocusPolicy.Key.UP, false, false)
-                == RailFocusPolicy.Action.RAIL_PREV);
-        check("rail right enters content", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.RAIL, RailFocusPolicy.Key.RIGHT, false, false)
-                == RailFocusPolicy.Action.ENTER_CONTENT);
-        check("rail ok on active enters", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.RAIL, RailFocusPolicy.Key.OK, false, true)
-                == RailFocusPolicy.Action.ENTER_CONTENT);
-        check("rail ok on other switches", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.RAIL, RailFocusPolicy.Key.OK, false, false)
-                == RailFocusPolicy.Action.SWITCH_SECTION);
-        check("rail left stays", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.RAIL, RailFocusPolicy.Key.LEFT, false, true)
-                == RailFocusPolicy.Action.STAY);
-        check("content left first column returns", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.CONTENT, RailFocusPolicy.Key.LEFT, false, true)
-                == RailFocusPolicy.Action.RETURN_TO_RAIL);
-        check("content left with neighbour moves", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.CONTENT, RailFocusPolicy.Key.LEFT, true, true)
-                == RailFocusPolicy.Action.DEFAULT);
-        check("content back returns to rail", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.CONTENT, RailFocusPolicy.Key.BACK, true, true)
-                == RailFocusPolicy.Action.RETURN_TO_RAIL);
-        check("rail back exits default", RailFocusPolicy.transition(
-                RailFocusPolicy.Zone.RAIL, RailFocusPolicy.Key.BACK, false, true)
-                == RailFocusPolicy.Action.DEFAULT);
         check("appnav installs top bar focus", read(pkg + "AppNav.java")
                 .contains("installTopBarFocus"));
+        // --- player panel focus contract (audit 2026-12-24)
+        String player = read(pkg + "PlayerActivity.java");
+        check("player panel trap wired", player.contains("panelTrapKey(e)")
+                && player.contains("boolean panelTrapKey"));
+        check("player panel opener restore", player.contains("rememberPanelOpener(")
+                && player.contains("restorePanelOpener()")
+                && player.contains("closeOpenPanel()"));
+        check("player back closes one panel", player.contains(
+                "anyPanelVisible() && e.getKeyCode() == KeyEvent.KEYCODE_BACK) {\n                closeOpenPanel();"));
+        check("channels chip refocus", player.contains("chipLabel")
+                && player.contains("wrapHadFocus"));
+        // --- deferred focus generation guards (audit 2026-12-24)
+        String nav = read(pkg + "AppNav.java");
+        String browse = read(pkg + "BrowseActivity.java");
+        check("restore 120ms generation guard", nav.contains("++restoreGen")
+                && nav.contains("gen != restoreGen")
+                && nav.contains("focusAtSchedule"));
+        check("heal 140ms no generation bypass",
+                !browse.contains("fGen == focusGen || pendingGridFocus")
+                && browse.contains("if (fGen != focusGen) return;"));
+        check("deep restore defers past instant page",
+                browse.contains("restorePos >= shown.size() && !fullShown")
+                && browse.contains("growWindowTo(target)"));
 
         // --- logo fit: never crop a logo, bounds inside card
         check("wide logo in live tile contained", !LogoFitPolicy.mayCrop(800, 200, 320, 180));

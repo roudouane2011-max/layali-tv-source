@@ -103,8 +103,17 @@ public final class Channel {
         // (owner field defect: iFilm Arabic rotated as Home featured).
         if (n.startsWith("ifilm") || n.contains(" ifilm") || n.startsWith("bein ")
                 || n.startsWith("be in ") || n.contains("al jazeera")) return true;
-        if (LIVE_BRAND_NUM.matcher(n).matches()) return true;
-        if (LIVE_STREAM_NUM.matcher(n).matches()) return true;
+        // Regex only when a brand token is present: this runs per
+        // catalogue item (38k movies scan, heaviness 2026-12-24) and
+        // two full regex matches per title dominated the scan.
+        if ((n.contains("warner") || n.contains("hbo")
+                || n.contains("showtime") || n.contains("starz")
+                || n.contains("cinemax") || n.contains("paramount"))
+                && LIVE_BRAND_NUM.matcher(n).matches()) return true;
+        if ((n.contains("prime video") || n.contains("netflix")
+                || n.contains("hbo") || n.contains("disney")
+                || n.contains("apple tv"))
+                && LIVE_STREAM_NUM.matcher(n).matches()) return true;
         // Live channel brands providers file inside series/movie groups
         // (v1.59 proof: REV'N Action + Rotana Drama in the Series rail).
         String[] brands = {"rotana", "rev'n", "revn", "mbc ", "osn", "zee aflam",
@@ -114,23 +123,33 @@ public final class Channel {
         for (String b : brands) if (n.contains(b)) return true;
         // Genre-suffix channel names with no year ("Rotana Drama",
         // "REV'N Action"): a real VOD title carries a year/quality tail.
-        if (yearOf(name).isEmpty()) {
-            String[] genreSuffix = {" drama", " action", " comedy",
-                    " movies", " cinema", " series"};
-            int words = n.trim().split("\\s+").length;
-            if (words <= 3) {
-                for (String suf : genreSuffix)
-                    if (n.trim().endsWith(suf)) return true;
+        String[] genreSuffix = {" drama", " action", " comedy",
+                " movies", " cinema", " series"};
+        boolean suffix = false;
+        for (String suf : genreSuffix)
+            if (n.endsWith(suf)) { suffix = true; break; }
+        if (suffix && yearOf(name).isEmpty()) {
+            int words = 0;
+            boolean inWord = false;
+            for (int i = 0; i < n.length(); i++) {
+                boolean ws = Character.isWhitespace(n.charAt(i));
+                if (!ws && !inWord) words++;
+                inWord = !ws;
             }
+            if (words <= 3) return true;
         }
         return false;
     }
 
-    /** First plausible year in the title, "" when absent. Pure. */
+    private static final java.util.regex.Pattern YEAR =
+            java.util.regex.Pattern.compile("\\b(19\\d\\d|20[0-3]\\d)\\b");
+
+    /** First plausible year in the title, "" when absent. Pure.
+     *  Pattern compiled ONCE: compiling per title (38k scan) was a
+     *  measured heaviness contributor, 2026-12-24. */
     public static String yearOf(String name) {
         if (name == null) return "";
-        java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("\\b(19\\d\\d|20[0-3]\\d)\\b").matcher(name);
+        java.util.regex.Matcher m = YEAR.matcher(name);
         return m.find() ? m.group(1) : "";
     }
 
