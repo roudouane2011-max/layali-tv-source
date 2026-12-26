@@ -682,12 +682,13 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             // 24/7 loop channels are live streams dressed as movies;
             // trending is real movies/series only (v1.121 proof).
             if (c.name != null && c.name.trim().startsWith("24/7")) continue;
-            // Trending posters must be real posters: no logo = no
-            // card, and episode/info junk never trends (v1.122 proof
-            // showed EP05/PrimeVideo info cards with empty posters).
-            if (c.logo == null || c.logo.isEmpty()) continue;
+            // Episode/info junk never trends (v1.122 proof showed
+            // EP05/PrimeVideo info cards). No-logo titles stay: M3U
+            // VOD often has no tvg-logo and the card falls back to a
+            // clean title poster (requiring logo emptied the row).
             String nm = c.name == null ? "" : c.name.trim();
-            if (nm.matches("(?i)^EP\\d+.*") || nm.toLowerCase().contains(" serie info")
+            if (nm.matches("(?i)^EP\\d+.*") || nm.toLowerCase().contains("primevideo")
+                    || nm.toLowerCase().contains(" serie info")
                     || nm.toLowerCase().endsWith(" info")) continue;
             if (!seen.add(c.key())) continue;
             if (c.kind() == Channel.KIND_MOVIE && movies.size() < 24) movies.add(c);
