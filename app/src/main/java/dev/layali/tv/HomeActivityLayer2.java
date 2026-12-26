@@ -650,8 +650,10 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
         boolean adultOn = CatalogAlternatives.adultFilterEnabled();
         java.util.List<Channel> seed = new ArrayList<>();
         if (candidates != null) seed.addAll(candidates);
-        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_MOVIE, 24));
-        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_SERIES, 24));
+        // No raw DB page seed: its order is catalogue junk first
+        // (PrimeVideo Serie info/EP cards, v1.122/v1.123 proofs).
+        // Candidates (resident, hero-proven) + Xtream VOD/series
+        // with real covers are the trending pool.
         try {
             Source xs = XtreamCatalog.resolveSource();
             String prefix = XtreamCatalog.moviePrefix(xs);
