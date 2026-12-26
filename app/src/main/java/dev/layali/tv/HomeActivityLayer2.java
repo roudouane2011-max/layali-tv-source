@@ -305,7 +305,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             int gridBottom = gl[1] + grid.getHeight();
             int boxBottom = bl[1] + box.getHeight();
             if (boxBottom > gridBottom)
-                grid.scrollBy(0, boxBottom - gridBottom + dp(8));
+                grid.scrollBy(0, boxBottom - gridBottom + dp(24));
             else if (bl[1] < gl[1] + dp(56))
                 grid.scrollBy(0, bl[1] - gl[1] - dp(56));
         }, 220L);
@@ -674,6 +674,9 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             if (c == null || !HomeHelpers.candidateOk(c)) continue;
             if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
             if (HeroCarousel.isWatched(c)) continue;
+            // 24/7 loop channels are live streams dressed as movies;
+            // trending is real movies/series only (v1.121 proof).
+            if (c.name != null && c.name.trim().startsWith("24/7")) continue;
             if (!seen.add(c.key())) continue;
             if (c.kind() == Channel.KIND_MOVIE && movies.size() < 24) movies.add(c);
             else if (c.kind() == Channel.KIND_SERIES && series.size() < 24) series.add(c);
