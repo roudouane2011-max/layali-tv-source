@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.124%20(125)-D6A52C)
+![Version](https://img.shields.io/badge/version-1.125%20(126)-D6A52C)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.124 (120)**, minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.125 (120)**, minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -155,7 +155,7 @@ Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم ترند. 
 
 ```bash
 adb connect <TV-IP>:5555
-adb install -r layali-tv-v1.124.apk
+adb install -r layali-tv-v1.125.apk
 ```
 
 ### على الهاتف
@@ -271,12 +271,12 @@ supabase/                         مخططات SQL للمزامنة (تُلصق 
 
 ## حالة المشروع بصراحة
 
-**v1.124 (120)** — بوسترات أفلام/مسلسلات عائمة فوق Hero، صف «ترند الآن»
+**v1.125 (120)** — بوسترات أفلام/مسلسلات عائمة فوق Hero، صف «ترند الآن»
 بدل الأخبار، وسلّم نزول ثابت Hero ← أكمل المشاهدة ← مباريات ← ترند.
 
 غير مثبت بعد، ولا يُدّعى غيره:
 
-- **تثبيت v1.124 على الهاتف** — لم يظهر على ADB صباح 2026-12-26.
+- **تثبيت v1.125 على الهاتف** — لم يظهر على ADB صباح 2026-12-26.
 - حكم المالك بريموته في الاستعمال الطويل — هو البوابة الحاسمة.
 - أول دخول بارد لقسم أثناء تحديث الكتالوج ما زال بطيئًا بشاشة سوداء؛
   الانتقال الدافئ سريع.
@@ -286,7 +286,7 @@ supabase/                         مخططات SQL للمزامنة (تُلصق 
 
 ### خارطة الطريق
 
-- [ ] إثبات v1.124 على الهاتف (لمس + لقطات بجانب النموذج المعتمد)
+- [ ] إثبات v1.125 على الهاتف (لمس + لقطات بجانب النموذج المعتمد)
 - [ ] تسريع أول دخول بارد أثناء تحديث الكتالوج
 - [ ] تفعيل E2E بعد لصق SQL وتجربة جهازين كاملة
 - [ ] هجرة Compose صفحة صفحة فوق النواة (الإعدادات أول إثبات ناجح)

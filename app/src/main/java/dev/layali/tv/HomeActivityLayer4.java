@@ -91,11 +91,15 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
             postDelayed(() -> {
                 if (isFinishing()) return;
                 if (XtreamCatalog.hasXtreamSource()) {
-                    XtreamCatalog.loadVod(this, null);
-                    XtreamCatalog.loadSeries(this, null);
+                    // Trend pool is candidates + Xtream covers: rebuild
+                    // the row when each catalogue actually lands, not
+                    // on a fixed timer that can fire before the load.
+                    XtreamCatalog.loadVod(this, () -> { if (!isFinishing()) refreshTrendRow(); });
+                    XtreamCatalog.loadSeries(this, () -> { if (!isFinishing()) refreshTrendRow(); });
                 }
             }, 4000); // VOD prefetch deferred past first frame (v1.98)
             postDelayed(() -> { if (!isFinishing()) refreshTrendRow(); }, 7000);
+            postDelayed(() -> { if (!isFinishing()) refreshTrendRow(); }, 25000);
         }
     }
 
