@@ -295,7 +295,10 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
      *  Down looked frozen on the Hero scene (owner 2026-12-26). */
     void ensureRowVisible(final View box) {
         if (box == null || grid == null) return;
-        box.post(() -> {
+        // Measure AFTER the GONE/VISIBLE relayout settles; an
+        // immediate post read the pre-switch geometry and scrolled
+        // nothing (matches row stayed below the fold, v1.120 proof).
+        box.postDelayed(() -> {
             if (isFinishing() || box.getVisibility() != View.VISIBLE) return;
             int[] bl = new int[2]; box.getLocationOnScreen(bl);
             int[] gl = new int[2]; grid.getLocationOnScreen(gl);
@@ -305,7 +308,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
                 grid.scrollBy(0, boxBottom - gridBottom + dp(8));
             else if (bl[1] < gl[1] + dp(56))
                 grid.scrollBy(0, bl[1] - gl[1] - dp(56));
-        });
+        }, 220L);
     }
 
 
