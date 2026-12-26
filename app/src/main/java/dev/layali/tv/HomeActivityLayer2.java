@@ -698,7 +698,11 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             // VOD often has no tvg-logo and the card falls back to a
             // clean title poster (requiring logo emptied the row).
             String nm = c.name == null ? "" : c.name.trim();
-            String low = nm.toLowerCase();
+            String low = nm.toLowerCase().replaceAll("[^a-z0-9 ]", " ").trim();
+            // Real VOD titles carry a year; separator/category/live
+            // junk filed as movies does not (Alex, Sky Atlantic FHD,
+            // Germany Movies - v1.131/v1.132 proofs).
+            if (!nm.matches(".*(19|20)\\d\\d.*")) continue;
             if (nm.matches("(?i)^EP\\d+.*") || low.contains("primevideo")
                     || low.contains(" serie info") || low.endsWith(" info")
                     || nm.contains("-=") || nm.contains("=-")
