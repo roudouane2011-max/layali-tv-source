@@ -186,9 +186,9 @@ public class PhoneUiTest {
                 && nav.contains("installTopBarFocus(a, st)"));
 
         // ---- identity
-        check("version 1.128/129",
-                read("version.properties").contains("versionName=1.128")
-                && read("version.properties").contains("versionCode=129"));
+        check("version 1.129/130",
+                read("version.properties").contains("versionName=1.129")
+                && read("version.properties").contains("versionCode=130"));
 
         System.out.println("PhoneUiTest: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);

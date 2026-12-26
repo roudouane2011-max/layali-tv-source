@@ -650,6 +650,11 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
         boolean adultOn = CatalogAlternatives.adultFilterEnabled();
         java.util.List<Channel> seed = new ArrayList<>();
         if (candidates != null) seed.addAll(candidates);
+        // Resident catalogue scan behind the candidates: the first
+        // candidate page can be all 24/7/PrimeVideo junk, and a
+        // filtered-empty pool hid the row (v1.124-v1.128 proofs).
+        // The filter loop stops once both kinds are full.
+        try { seed.addAll(Catalog.get().all()); } catch (Throwable ignored) {}
         // No raw DB page seed: its order is catalogue junk first
         // (PrimeVideo Serie info/EP cards, v1.122/v1.123 proofs).
         // Candidates (resident, hero-proven) + Xtream VOD/series
@@ -676,6 +681,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             }
         } catch (Throwable ignored) { /* Xtream optional */ }
         for (Channel c : seed) {
+            if (movies.size() >= 24 && series.size() >= 24) break;
             if (c == null || !HomeHelpers.candidateOk(c)) continue;
             if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
             if (HeroCarousel.isWatched(c)) continue;
