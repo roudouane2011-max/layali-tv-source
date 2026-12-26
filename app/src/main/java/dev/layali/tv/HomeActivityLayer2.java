@@ -658,8 +658,8 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
         // live-heavy; VOD lives in SQLite). Filters skip the head.
         // Bounded: copying the whole resident catalogue here OOM-
         // exited the app on the owner's TV (v1.130 proof).
-        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_MOVIE, 200));
-        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_SERIES, 200));
+        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_MOVIE, 2000));
+        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_SERIES, 2000));
         // No raw DB page seed: its order is catalogue junk first
         // (PrimeVideo Serie info/EP cards, v1.122/v1.123 proofs).
         // Candidates (resident, hero-proven) + Xtream VOD/series
