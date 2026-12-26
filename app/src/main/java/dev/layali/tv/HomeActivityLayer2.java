@@ -654,11 +654,12 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
         // candidate page can be all 24/7/PrimeVideo junk, and a
         // filtered-empty pool hid the row (v1.124-v1.128 proofs).
         // The filter loop stops once both kinds are full.
-        try { seed.addAll(Catalog.get().all()); } catch (Throwable ignored) {}
         // Deep DB pages behind the junk head (resident list is
         // live-heavy; VOD lives in SQLite). Filters skip the head.
-        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_MOVIE, 400));
-        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_SERIES, 400));
+        // Bounded: copying the whole resident catalogue here OOM-
+        // exited the app on the owner's TV (v1.130 proof).
+        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_MOVIE, 200));
+        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_SERIES, 200));
         // No raw DB page seed: its order is catalogue junk first
         // (PrimeVideo Serie info/EP cards, v1.122/v1.123 proofs).
         // Candidates (resident, hero-proven) + Xtream VOD/series
