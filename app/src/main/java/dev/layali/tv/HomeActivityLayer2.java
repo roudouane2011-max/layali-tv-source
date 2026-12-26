@@ -698,9 +698,12 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             // VOD often has no tvg-logo and the card falls back to a
             // clean title poster (requiring logo emptied the row).
             String nm = c.name == null ? "" : c.name.trim();
-            if (nm.matches("(?i)^EP\\d+.*") || nm.toLowerCase().contains("primevideo")
-                    || nm.toLowerCase().contains(" serie info")
-                    || nm.toLowerCase().endsWith(" info")) continue;
+            String low = nm.toLowerCase();
+            if (nm.matches("(?i)^EP\\d+.*") || low.contains("primevideo")
+                    || low.contains(" serie info") || low.endsWith(" info")
+                    || nm.contains("-=") || nm.contains("=-")
+                    || low.equals("alex") || low.contains("sky cinema")
+                    || low.endsWith(" movies") || low.endsWith(" series")) continue;
             if (!seen.add(c.key())) continue;
             if (c.kind() == Channel.KIND_MOVIE && movies.size() < 24) movies.add(c);
             else if (c.kind() == Channel.KIND_SERIES && series.size() < 24) series.add(c);

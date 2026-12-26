@@ -41,7 +41,7 @@ public class MobileTest {
         check("snapshot flag only when bound", home.contains("snap != null && heroCarousel.setSnapshotItems(snap, heroActions)"));
         check("no dead hero actions before bind", cine.contains("watchButton.setVisibility(View.GONE)"));
         check("phone hero content fits actions", cine.contains("(tv ? 0.52f : 0.92f)"));
-        check("version 1.131/132", read("version.properties").contains("versionName=1.131"));
+        check("version 1.132/133", read("version.properties").contains("versionName=1.132"));
         System.out.println("MobileTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

@@ -14,7 +14,7 @@ public class FreezeTest {
         check("session not class-monitor", !sb.contains("synchronized SbSession session()"));
         check("signedIn lock-free fast path", sb.contains("volatile SbSession cached") && sb.contains("volatile boolean loaded"));
         check("no SbSync.class monitor", !sb.contains("synchronized (SbSync.class)"));
-        check("version 1.131/132", read("version.properties").contains("versionName=1.131"));
+        check("version 1.132/133", read("version.properties").contains("versionName=1.132"));
         String store=read("app/src/main/java/dev/layali/tv/StoreSources.java");
         check("sources cache fingerprint", store.contains("cachedSourcesKey") && store.contains("copySources(cachedSources)"));
         check("sources cache invalidated", store.contains("invalidateSourcesCache();"));
