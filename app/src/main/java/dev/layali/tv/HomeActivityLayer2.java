@@ -661,13 +661,16 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
                 if (movies.size() >= 24) break;
                 String url = prefix.isEmpty() ? ""
                         : prefix + it.id + "." + XtreamCatalog.extOrMp4(it.ext);
-                seed.add(new Channel(it.name, url, "",
+                // Group token carries the kind: an empty group made
+                // kind() LIVE and candidateOk dropped every Xtream
+                // title, leaving trending empty (v1.125 proof).
+                seed.add(new Channel(it.name, url, "Movies",
                         it.icon == null ? "" : it.icon, "", "", "", it.id, "",
                         it.rating == null ? "" : it.rating));
             }
             for (XtreamCatalog.SeriesItem it : XtreamCatalog.seriesItems()) {
                 if (series.size() >= 24) break;
-                seed.add(new Channel(it.name, "", "",
+                seed.add(new Channel(it.name, "", "Series",
                         it.cover == null ? "" : it.cover, "", "", "", it.id, "",
                         it.rating == null ? "" : it.rating));
             }
