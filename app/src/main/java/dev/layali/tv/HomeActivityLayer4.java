@@ -95,6 +95,7 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
                     XtreamCatalog.loadSeries(this, null);
                 }
             }, 4000); // VOD prefetch deferred past first frame (v1.98)
+            postDelayed(() -> { if (!isFinishing()) refreshTrendRow(); }, 7000);
         }
     }
 
@@ -718,7 +719,10 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
         if (cwBox == null || cwRow == null) return;
         // Only rebuild the continue-watching row if history actually changed.
         String newSig = computeContinueWatchSig();
-        if (newSig.equals(continueWatchSig)) return;
+        if (newSig.equals(continueWatchSig)
+                && (cwRow.getChildCount() == 0
+                    || cwBox.getVisibility() == View.VISIBLE
+                    || "oneRowHidden".equals(cwBox.getTag()))) return;
         continueWatchSig = newSig;
         int cwFocusIdx = getCurrentFocus() != null
                 && HomeHelpers.isInside(cwRow, getCurrentFocus())

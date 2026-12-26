@@ -357,7 +357,7 @@ public class HomeActivity extends HomeActivityLayer4 implements Catalog.Listener
             }
             runOnUiThread(() -> {
                 if (isFinishing()) return;
-                buildTrendRow(candidates);
+                buildTrendRow(trendPool(candidates));
                 PlatformCapabilities caps = UiAdaptive.capabilities(((HomeActivity) HomeActivity.this));
                 boolean tvHero = caps.tv;
                 TmdbClient.init(((HomeActivity) HomeActivity.this));

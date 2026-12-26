@@ -155,14 +155,19 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
 
     /** First focusable card inside the first row (never the See-all head). */
     boolean focusFirstRowCard() {
-        View target = HomeHelpers.firstFocusableIn(firstRowContainer);
-        if (target == null && cwBox != null
-                && cwBox.getVisibility() == View.VISIBLE)
-            target = HomeHelpers.firstFocusableIn(cwRow);
-        if (target == null) return false;
+        java.util.List<View> rows = homeRowBoxes();
+        if (rows.isEmpty()) return false;
         cancelPendingFocus();
+        activeRow = 0;
+        applyOneRow();
+        View target = rowCardAt(rows.get(0), 0);
+        if (target == null) return false;
         boolean ok = target.requestFocus();
-        if (ok) activeRow = 0;
+        if (!ok) {
+            final View t = target;
+            t.post(() -> { if (getCurrentFocus() == null) t.requestFocus(); });
+            ok = true; // landing queued; never fall to geometric search
+        }
         return ok;
     }
 
@@ -292,8 +297,8 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
         // (which may already be gone while the landing post is queued).
         int base = pendingRowIdx >= 0 ? pendingRowIdx : cur;
         if (base < 0) return false;
-        int next = base + dir;
-        if (next < 0 || next >= rows.size())
+        int next = HomeRowPolicy.step(base, rows.size(), dir);
+        if (next < 0)
             return pendingRowIdx >= 0; // consume at the pending edge
         int cardIdx = pendingRowIdx >= 0 && pendingRowCardIdx >= 0
                 ? pendingRowCardIdx : HomeHelpers.focusedRowCardIdx(focused);
@@ -607,6 +612,66 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
 
 
 
+    /** Trend pool from the owner's own sources: resident candidates
+     *  + SQLite VOD/series pages + Xtream VOD/series, interleaved,
+     *  adult/watched/live excluded, deduped. Resident catalogue alone
+     *  is live-heavy, so candidates alone left the row empty. */
+    java.util.List<Channel> trendPool(java.util.List<Channel> candidates) {
+        java.util.List<Channel> movies = new ArrayList<>();
+        java.util.List<Channel> series = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Set<String> adultAllowed =
+                CatalogAlternatives.adultAllowedLabels();
+        boolean adultOn = CatalogAlternatives.adultFilterEnabled();
+        java.util.List<Channel> seed = new ArrayList<>();
+        if (candidates != null) seed.addAll(candidates);
+        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_MOVIE, 24));
+        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_SERIES, 24));
+        try {
+            Source xs = XtreamCatalog.resolveSource();
+            String prefix = XtreamCatalog.moviePrefix(xs);
+            for (XtreamCatalog.VodItem it : XtreamCatalog.vodItems()) {
+                if (movies.size() >= 24) break;
+                String url = prefix.isEmpty() ? ""
+                        : prefix + it.id + "." + XtreamCatalog.extOrMp4(it.ext);
+                seed.add(new Channel(it.name, url, "",
+                        it.icon == null ? "" : it.icon, "", "", "", it.id, "",
+                        it.rating == null ? "" : it.rating));
+            }
+            for (XtreamCatalog.SeriesItem it : XtreamCatalog.seriesItems()) {
+                if (series.size() >= 24) break;
+                seed.add(new Channel(it.name, "", "",
+                        it.cover == null ? "" : it.cover, "", "", "", it.id, "",
+                        it.rating == null ? "" : it.rating));
+            }
+        } catch (Throwable ignored) { /* Xtream optional */ }
+        for (Channel c : seed) {
+            if (c == null || !HomeHelpers.candidateOk(c)) continue;
+            if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
+            if (HeroCarousel.isWatched(c)) continue;
+            if (!seen.add(c.key())) continue;
+            if (c.kind() == Channel.KIND_MOVIE && movies.size() < 24) movies.add(c);
+            else if (c.kind() == Channel.KIND_SERIES && series.size() < 24) series.add(c);
+        }
+        java.util.List<Channel> out = new ArrayList<>();
+        for (int i = 0; out.size() < 18
+                && (i < movies.size() || i < series.size()); i++) {
+            if (i < movies.size()) out.add(movies.get(i));
+            if (out.size() < 18 && i < series.size()) out.add(series.get(i));
+        }
+        return out;
+    }
+
+    /** Rebuild trend row off the catalogue path (Xtream prefetch
+     *  lands seconds after Home opens). */
+    void refreshTrendRow() {
+        if (liveMode) return;
+        new Thread(() -> {
+            java.util.List<Channel> pool = trendPool(null);
+            runOnUiThread(() -> { if (!isFinishing()) buildTrendRow(pool); });
+        }).start();
+    }
+
     /** Trending row (owner 2026-12-26): movies/series posters from
      *  the owner's own sources (the interleaved candidate pool:
      *  adult-blocked and watched titles already excluded). Clean
@@ -674,7 +739,17 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             A11y.describe(item, TmdbPolicy.cleanTitle(c.name));
             installCardFocus(item, null, null, 1.08f,
                     () -> showSelectedDetail(c, ""));
-            item.setOnClickListener(v -> detailsHero(c));
+            item.setOnClickListener(v -> {
+                if (c.kind() == Channel.KIND_SERIES
+                        && (c.url == null || c.url.isEmpty())
+                        && c.epgId != null && !c.epgId.isEmpty()) {
+                    Intent i = new Intent(this, SeriesDetailActivity.class);
+                    i.putExtra("seriesId", c.epgId);
+                    i.putExtra("name", c.name);
+                    i.putExtra("cover", c.logo);
+                    startActivity(i);
+                } else detailsHero(c);
+            });
             LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
                     dp(w + 2 * pad), WRAP);
             ilp.setMarginStart(i == 0 ? 0 : dp(2));

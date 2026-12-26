@@ -375,11 +375,8 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
      */
     boolean isFirstRowFocus(View focused) {
         if (focused == null) return false;
-        if (firstRowContainer != null && firstRowContainer.isAttachedToWindow())
-            return HomeHelpers.isInside(firstRowContainer, focused);
-        if (cwBox != null && cwBox.getVisibility() == View.VISIBLE)
-            return HomeHelpers.isInside(cwBox, focused);
-        return false;
+        java.util.List<View> rows = homeRowBoxes();
+        return !rows.isEmpty() && HomeHelpers.isInside(rows.get(0), focused);
     }
 
 
@@ -387,16 +384,23 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
      *  time, Down/Up replaces it, max 6, empty hidden, no indicator. */
     int activeRow = 0;
 
+    /** Fixed ladder Hero -> Continue -> Matches -> Trending (owner
+     *  2026-12-26). Presence is content-based: a row exists iff it
+     *  has cards, whatever its current visibility/tag — builder
+     *  timing can no longer make Down land on a different row or
+     *  on nothing. */
     java.util.List<View> homeRowBoxes() {
         java.util.List<View> rows = new ArrayList<>();
         if (!UiAdaptive.capabilities(this).tv) return rows;
-        if (cwBox != null && (cwBox.getVisibility() == View.VISIBLE
-                || "oneRowHidden".equals(cwBox.getTag()))) rows.add(cwBox);
-        if (matchRowBox != null && (matchRowBox.getVisibility() == View.VISIBLE
-                || "oneRowHidden".equals(matchRowBox.getTag()))) rows.add(matchRowBox);
-        if (trendBox != null && (trendBox.getVisibility() == View.VISIBLE
-                || "oneRowHidden".equals(trendBox.getTag()))) rows.add(trendBox);
-        while (rows.size() > 6) rows.remove(rows.size() - 1);
+        java.util.List<Integer> ladder = HomeRowPolicy.ladder(
+                cwRow != null && cwRow.getChildCount() > 0,
+                matchRow != null && matchRow.getChildCount() > 0,
+                trendRow != null && trendRow.getChildCount() > 0);
+        for (int id : ladder) {
+            if (id == HomeRowPolicy.ROW_CONTINUE && cwBox != null) rows.add(cwBox);
+            else if (id == HomeRowPolicy.ROW_MATCHES && matchRowBox != null) rows.add(matchRowBox);
+            else if (id == HomeRowPolicy.ROW_TREND && trendBox != null) rows.add(trendBox);
+        }
         return rows;
     }
 
@@ -655,7 +659,6 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
             }
         }
         stateBox.setVisibility(View.VISIBLE);
-        if (cwBox != null) cwBox.setVisibility(View.GONE); // state overlay would overlap it
     }
 
 

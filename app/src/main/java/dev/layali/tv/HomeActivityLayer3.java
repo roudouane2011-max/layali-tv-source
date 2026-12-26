@@ -202,9 +202,9 @@ abstract class HomeActivityLayer3 extends HomeActivityLayer2 implements Catalog.
         if (heroCarousel == null || heroCarousel.isChipFocused())
             return false;
         setRowsOverHero(true);
-        // Focus memory: return to the remembered row/card by stable
-        // key; first-card landing only when nothing is remembered.
-        if (focusMemRow > 0 && restoreFocusMemory()) return true;
+        // Fixed ladder (owner 2026-12-26): Down from Hero always
+        // lands on the first present row (Continue, else Matches,
+        // else Trending) — never a remembered row, never geometric.
         if (focusFirstRowCard()) return true;
         setRowsOverHero(false);
         return false;

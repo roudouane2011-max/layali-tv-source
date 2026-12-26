@@ -106,3 +106,4 @@ ProgrammeReminderPolicy
 SearchPolicy
 
 PlaybackSourcePolicy
+HomeRowPolicy

@@ -63,3 +63,4 @@ ProgrammeReminderPolicyTest
 SyncTwoDeviceTest
 SearchTest
 PlaybackSourcePolicyTest
+HomeRowPolicyTest
