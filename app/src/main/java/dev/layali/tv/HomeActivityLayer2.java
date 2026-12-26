@@ -705,10 +705,15 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
 
     /** Rebuild trend row off the catalogue path (Xtream prefetch
      *  lands seconds after Home opens). */
+    java.util.List<Channel> lastTrendPool = new ArrayList<>();
+
     void refreshTrendRow() {
         if (liveMode) return;
         new Thread(() -> {
-            java.util.List<Channel> pool = trendPool(null);
+            // Merge with the last proven pool: a refresh whose Xtream
+            // load has not landed must never erase a showing row
+            // (that overwrite emptied trending, v1.124-v1.127 proofs).
+            java.util.List<Channel> pool = trendPool(lastTrendPool);
             runOnUiThread(() -> { if (!isFinishing()) buildTrendRow(pool); });
         }).start();
     }
@@ -720,6 +725,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
      *  tap/OK opens details. Empty = hidden quietly. */
     void buildTrendRow(List<Channel> items) {
         if (trendBox == null || trendRow == null || liveMode) return;
+        if (items != null && !items.isEmpty()) lastTrendPool = new ArrayList<>(items);
         if (StoreSettings.settingInt("trendrow", 0) != 0) {
             trendBox.setVisibility(View.GONE);
             return;
