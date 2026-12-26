@@ -530,9 +530,9 @@ public class SettingsActivity extends LayaliActivity
             if (!Distribution.PLAY) contact.addView(aboutLink(R.drawable.ic_whatsapp,
                     s(R.string.about_whatsapp), "https://wa.me/213542562194"));
             contact.addView(aboutLink(R.drawable.ic_set_about,
-                    s(R.string.about_privacy), "https://elgoleadevl.com/layali/privacy.html"));
+                    s(R.string.about_privacy), "https://roudouane2011-max.github.io/layali-tv-source/play/privacy.html"));
             contact.addView(aboutLink(R.drawable.ic_set_about,
-                    s(R.string.about_delete_account), "https://elgoleadevl.com/layali/delete-account.html"));
+                    s(R.string.about_delete_account), "https://roudouane2011-max.github.io/layali-tv-source/play/delete-account.html"));
             contact.addView(aboutLink(R.drawable.ic_set_about,
                     s(R.string.about_website), "https://elgoleadevl.com"));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, WRAP);
