@@ -195,6 +195,11 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
 
     LinearLayout trendBox, trendRow;
 
+    // Implemented in deeper layers; declared here so the trend row
+    // (Layer2) can drive the Hero scene and open details.
+    abstract void showSelectedDetail(Channel c, String extra);
+    abstract void detailsHero(Channel c);
+
     final List<TextView> matchCountdownViews = new ArrayList<>();
 
     final List<MatchPolicy.Fixture> matchCountdownFixtures =
