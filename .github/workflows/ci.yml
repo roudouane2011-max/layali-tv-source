@@ -41,25 +41,25 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - uses: gradle/actions/setup-gradle@v4
       - name: gradlew executable bit (lost from Windows tree)
         run: chmod +x gradlew
       - name: Assemble debug + JUnit policy tests
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDirectDebug :app:testDirectDebugUnitTest :app:testPlayDebugUnitTest
       # v1.107 Gradle-equivalence: release APK, unsigned here (the
       # owner's key never enters CI), conservative R8 policy identical
       # to the manual pipeline, layaliGate fail-closed inside Gradle.
       - name: Assemble release (unsigned equivalence build)
-        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDirectRelease :app:bundlePlayRelease
       - name: Upload unsigned release APK
         uses: actions/upload-artifact@v4
         with:
           name: layali-gradle-release-unsigned
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/direct/release/*.apk
           if-no-files-found: error
       - name: Lint (NewApi / MissingPermission)
-        run: ./gradlew --no-daemon :app:lintDebug
+        run: ./gradlew --no-daemon :app:lintPlayDebug
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4

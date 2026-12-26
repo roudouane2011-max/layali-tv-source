@@ -674,4 +674,6 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="phone_home_continue">Continue watching</string>
     <string name="phone_home_matches">Today\'s matches</string>
     <string name="phone_home_trend">Trending now</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_delete_account">Delete account</string>
 </resources>

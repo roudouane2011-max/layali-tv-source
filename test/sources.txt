@@ -1,3 +1,4 @@
+Distribution
 # Pure-Java sources compiled by the test gate (tools/run-tests.sh
 # and run_tests.ps1). One class per line, relative to
 # app/src/main/java/dev/layali/tv/.

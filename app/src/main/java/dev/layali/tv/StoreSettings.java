@@ -35,7 +35,7 @@ public final class StoreSettings extends Store {
     // ---- built-in free catalogue toggle (point 3); default ON so a fresh
     // install has legal content before any subscription is added ----
     public static boolean freeCatalogOn() {
-        return sp == null || sp.getBoolean("free_catalog_on", true);
+        return !Distribution.PLAY && (sp == null || sp.getBoolean("free_catalog_on", true));
     }
 
     public static void setFreeCatalogOn(boolean on) {

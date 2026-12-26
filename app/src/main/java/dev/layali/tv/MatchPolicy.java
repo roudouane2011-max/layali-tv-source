@@ -161,6 +161,7 @@ public final class MatchPolicy {
     /** Team crest URL on our own API; "" when the name has no slug
      *  (UI then keeps the drawn initial shield). */
     public static String teamCrestUrl(String team) {
+        if (Distribution.PLAY) return ""; // no unlicensed crests on Play
         String slug = slugify(team);
         return slug.isEmpty() ? "" : CREST_BASE + "team/" + slug + ".png";
     }
@@ -197,6 +198,7 @@ public final class MatchPolicy {
     }
 
     public static String leagueCrestUrl(String league) {
+        if (Distribution.PLAY) return "";
         String slug = leagueSlug(league);
         return slug.isEmpty() ? "" : CREST_BASE + "league/" + slug + ".png";
     }

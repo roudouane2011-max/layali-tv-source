@@ -126,7 +126,7 @@ public final class CatalogAlternatives extends Catalog {
     static public java.util.Set<String> adultAllowedLabels() {
         java.util.Set<String> out = new HashSet<>();
         if (StorePins.isKidsProfile()) return out; // kids: no exemptions, ever
-        if (StoreSettings.settingInt("hideadult", 0) != 1) return out; // filter off: nothing to exempt
+        if (StoreSettings.settingInt("hideadult", Distribution.adultFilterDefault()) != 1) return out; // filter off: nothing to exempt
         try {
             for (Source s : StoreSources.loadSources()) {
                 if (s.allowAdult) out.add(CatalogSources.sourceLabel(s));
@@ -148,7 +148,7 @@ public final class CatalogAlternatives extends Catalog {
      *  tens of thousands of items must hoist this (per-item readProfiles()
      *  made Movies/Series open take >25s, 2026-12-15). */
     public static boolean adultFilterEnabled() {
-        return StoreSettings.settingInt("hideadult", 0) == 1 || StorePins.isKidsProfile();
+        return StoreSettings.settingInt("hideadult", Distribution.adultFilterDefault()) == 1 || StorePins.isKidsProfile();
     }
 
 
@@ -167,7 +167,7 @@ public final class CatalogAlternatives extends Catalog {
     /** Drop adult-blocked channels (returns the input unchanged when the filter is off). */
     static public List<Channel> filterAdultBlocked(List<Channel> list) {
         if (list == null || list.isEmpty()
-                || (StoreSettings.settingInt("hideadult", 0) != 1 && !StorePins.isKidsProfile())) return list;
+                || (StoreSettings.settingInt("hideadult", Distribution.adultFilterDefault()) != 1 && !StorePins.isKidsProfile())) return list;
         java.util.Set<String> allowed = adultAllowedLabels();
         List<Channel> kept = new ArrayList<>(list.size());
         for (Channel c : list) {

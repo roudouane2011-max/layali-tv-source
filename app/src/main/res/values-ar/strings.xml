@@ -675,4 +675,6 @@
     <string name="phone_home_continue">أكمل المشاهدة</string>
     <string name="phone_home_matches">مباريات اليوم</string>
     <string name="phone_home_trend">ترند الآن</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_delete_account">Delete account</string>
 </resources>

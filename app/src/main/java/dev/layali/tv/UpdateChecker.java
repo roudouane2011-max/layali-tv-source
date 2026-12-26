@@ -41,6 +41,7 @@ public final class UpdateChecker {
     public static void checkManual(final Activity a) { check(a, true); }
 
     private static void check(final Activity a, final boolean manual) {
+        if (Distribution.PLAY) return; // Play updates only
         long last = 0;
         try { last = Long.parseLong(StoreSession.accountPref("update_last_check")); }
         catch (Exception ignored) { }

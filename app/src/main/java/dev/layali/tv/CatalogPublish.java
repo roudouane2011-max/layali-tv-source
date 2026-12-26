@@ -209,7 +209,7 @@ public final class CatalogPublish extends Catalog {
                 // disconnected channels stay visible until sources recover.
                 if (liveKept < 20 && liveHidden > 0) disconnected = Collections.emptyMap();
             }
-            boolean adultGate = StoreSettings.settingInt("hideadult", 0) == 1 || StorePins.isKidsProfile();
+            boolean adultGate = StoreSettings.settingInt("hideadult", Distribution.adultFilterDefault()) == 1 || StorePins.isKidsProfile();
             java.util.Set<String> adultAllowed = adultGate
                     ? CatalogAlternatives.adultAllowedLabels() : Collections.emptySet();
             ArrayList<Channel> kept = new ArrayList<>(list.size());

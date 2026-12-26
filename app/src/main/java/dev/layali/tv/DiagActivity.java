@@ -62,7 +62,7 @@ public class DiagActivity extends LayaliActivity {
         root.addView(bar, new LinearLayout.LayoutParams(MATCH, WRAP));
         // Merged diagnostics (owner 2026-12-15): sending toggle + send-now +
         // last-sent live HERE; Settings keeps one Diagnostics entry only.
-        if (!StoreSettings.hasSetting("telemetry")) StoreSettings.putSetting("telemetry", 1);
+        if (!Distribution.PLAY && !StoreSettings.hasSetting("telemetry")) StoreSettings.putSetting("telemetry", 1);
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.addView(diagRow(R.drawable.ic_nav_diag,

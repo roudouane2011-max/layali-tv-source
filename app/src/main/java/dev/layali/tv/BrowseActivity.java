@@ -119,7 +119,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         String m = getIntent().getStringExtra("mode");
         if (m != null) mode = m;
         if (("movies".equals(mode) || "series".equals(mode))
-                && !LicencePolicy.premiumAllowed(StoreLicence.licenceState())) {
+                && !Distribution.PLAY && !LicencePolicy.premiumAllowed(StoreLicence.licenceState())) {
             licenseDialog = new android.app.AlertDialog.Builder(this)
                     .setTitle(R.string.lic_title)
                     .setMessage(R.string.lic_expired)
@@ -1143,7 +1143,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             if ("movies".equals(mode) && !xs.showMovies) { xtBatch = null; return; }
             if ("series".equals(mode) && !xs.showSeries) { xtBatch = null; return; }
         }
-        boolean hideAdult = StoreSettings.settingInt("hideadult", 0) == 1;
+        boolean hideAdult = StoreSettings.settingInt("hideadult", Distribution.adultFilterDefault()) == 1;
         if ("movies".equals(mode)) {
             String prefix = XtreamCatalog.moviePrefix(xs);
             HashMap<String, String> cats = new HashMap<>();

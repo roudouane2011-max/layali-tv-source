@@ -19,18 +19,29 @@ def appVersionName = versionProps.getProperty('versionName', '1.0').trim()
 
 android {
     namespace 'dev.layali.tv'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'dev.layali.tv'
         minSdk 24
         targetSdk 34
+        buildConfigField "boolean", "PLAY", "false"
         versionCode appVersionCode
         versionName appVersionName
         // Equivalence with the manual pipeline, which packages only
         // the two ARM ABIs of libtranslate_jni.so (x86/x86_64 doubled
         // the Gradle APK: 62.5MB vs 29.8MB manual, measured 2026-12-21).
         ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
+    }
+
+    flavorDimensions "distribution"
+    productFlavors {
+        direct { dimension "distribution" }
+        play {
+            dimension "distribution"
+            targetSdk 36
+            buildConfigField "boolean", "PLAY", "true"
+        }
     }
 
     buildFeatures {
@@ -105,7 +116,7 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
     implementation 'androidx.media3:media3-ui:1.4.1'
     implementation 'androidx.recyclerview:recyclerview:1.3.0'
-    implementation 'com.google.mlkit:translate:17.0.1'
+    directImplementation 'com.google.mlkit:translate:17.0.1'
     // v1.108: first Compose page (Settings) behind a rollback switch.
     // Foundation only, no Material: identity stays DesignTokens.
     implementation platform('androidx.compose:compose-bom:2024.09.03')
@@ -130,5 +141,5 @@ tasks.register('layaliGate', Exec) {
     commandLine 'bash', 'tools/gate.sh'
 }
 tasks.configureEach { t ->
-    if (t.name.startsWith('assemble')) t.dependsOn 'layaliGate'
+    if (t.name.startsWith('assemble') || t.name.startsWith('bundle')) t.dependsOn 'layaliGate'
 }

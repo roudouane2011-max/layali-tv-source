@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lic_title">Layali</string>
+    <string name="lic_expired">Add your own source to start watching.</string>
+    <string name="entry_welcome">Add your own source to start</string>
+</resources>

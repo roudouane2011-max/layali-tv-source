@@ -257,7 +257,7 @@ public class SettingsActivity extends LayaliActivity
         out.add(val(R.drawable.ic_play, R.string.m_providertrailers, R.string.d_providertrailers, G2, 0xFFFDA4AF,
                 "providertrailers", 0, vs(R.string.val_off, R.string.val_on)));
         out.add(val(R.drawable.ic_set_shield, R.string.set_hide_adult, R.string.d_hideadult, G2, 0xFFFCA5A5,
-                "hideadult", 0, vs(R.string.val_off, R.string.val_on)));
+                "hideadult", Distribution.adultFilterDefault(), vs(R.string.val_off, R.string.val_on)));
         out.add(act(R.drawable.ic_set_shield, R.string.m_kidspin, R.string.d_kidspin, G2, 0xFFE3D3A8,
                 s(R.string.v_change_pin), () -> startActivity(new Intent(this, ProfilesActivity.class))));
         out.add(val(R.drawable.ic_nav_guide, R.string.set_epg_auto, R.string.d_epg, G2, 0xFFFDA4AF,
@@ -527,8 +527,12 @@ public class SettingsActivity extends LayaliActivity
             LinearLayout contact = new LinearLayout(this);
             contact.setOrientation(LinearLayout.HORIZONTAL);
             contact.setGravity(Gravity.CENTER);
-            contact.addView(aboutLink(R.drawable.ic_whatsapp,
+            if (!Distribution.PLAY) contact.addView(aboutLink(R.drawable.ic_whatsapp,
                     s(R.string.about_whatsapp), "https://wa.me/213542562194"));
+            contact.addView(aboutLink(R.drawable.ic_set_about,
+                    s(R.string.about_privacy), "https://elgoleadevl.com/layali/privacy.html"));
+            contact.addView(aboutLink(R.drawable.ic_set_about,
+                    s(R.string.about_delete_account), "https://elgoleadevl.com/layali/delete-account.html"));
             contact.addView(aboutLink(R.drawable.ic_set_about,
                     s(R.string.about_website), "https://elgoleadevl.com"));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, WRAP);
