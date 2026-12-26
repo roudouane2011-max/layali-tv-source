@@ -743,11 +743,11 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
                 if (c.kind() == Channel.KIND_SERIES
                         && (c.url == null || c.url.isEmpty())
                         && c.epgId != null && !c.epgId.isEmpty()) {
-                    Intent i = new Intent(this, SeriesDetailActivity.class);
-                    i.putExtra("seriesId", c.epgId);
-                    i.putExtra("name", c.name);
-                    i.putExtra("cover", c.logo);
-                    startActivity(i);
+                    Intent si = new Intent(this, SeriesDetailActivity.class);
+                    si.putExtra("seriesId", c.epgId);
+                    si.putExtra("name", c.name);
+                    si.putExtra("cover", c.logo);
+                    startActivity(si);
                 } else detailsHero(c);
             });
             LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
