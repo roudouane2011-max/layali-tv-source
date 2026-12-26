@@ -132,9 +132,11 @@ public class HomeLiveLayoutTest {
         check("art contain fitCenter", art.contains("logoContain")
                 && art.contains("ImageView.ScaleType.FIT_CENTER"));
 
-        // v1.100 home composition: Hero -> Continue -> Matches -> News
-        check("home news row", home.contains("buildNewsRow")
-            && home.contains("home_news"));
+        // v1.118 home composition: Hero -> Continue -> Matches -> Trending
+        check("home trend row", home.contains("buildTrendRow")
+            && home.contains("home_trend")
+            && !home.contains("buildNewsRow")
+            && home.contains("detailsHero(c)"));
         check("home no rails build", !home.contains("buildRailViews(movies")
             && home.contains("HomeRowsSnapshot.clear(this)"));
         check("home no channel grid idle",

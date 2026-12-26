@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.117%20(118)-D6A52C)
+![Version](https://img.shields.io/badge/version-1.118%20(119)-D6A52C)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.117 (118)**, minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.118 (119)**, minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -80,8 +80,11 @@
 ### واجهة التلفاز
 
 - **رئيسية سينمائية**: Hero يغطّي الشاشة كاملة، ثم «أكمل المشاهدة» أولًا،
-  ثم مباريات مهمة وأخبار عربية — بلا صفوف قنوات/أفلام/مسلسلات. صف واحد
+  ثم مباريات مهمة وصف «ترند الآن» أفلام/مسلسلات من مصادر المستخدم نفسه
+  (الضغط يفتح التفاصيل) — بلا أخبار خارجية وبلا صفوف قنوات. صف واحد
   ظاهر والأسفل يستبدله بالتالي.
+- **أفلام/مسلسلات عائمة**: البوسترات تطفو فوق مشهد Hero بتدرّج قراءة
+  سفلي، بلا منطقة محتوى سوداء معتمة.
 - **تنقّل D-pad حتمي** مدقّق بكل مراحله: النزول لا ينحرف في الصف الأخير
   الناقص، Down ثم Right يبقى في الصف، لوحات المشغّل محبوسة التركيز وBACK
   يغلق اللوحة قبل المشغّل ويعيد التركيز لفاتحها. RTL/LTR صحيحان — لا
@@ -96,7 +99,7 @@
 ليست تصغيرًا لواجهة التلفاز: تنقّل سفلي من خمسة أقسام (**الرئيسية، البث،
 أفلام، مسلسلات، حسابي**) وحسابي خامسًا هو دائرة الحالة نفسها بحلقة حالة
 المصادر (خضراء/حمراء/كهرمانية)، والإعدادات والمصادر والمزامنة داخلها.
-Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم أخبار. بث بمعاينة ثابتة: لمسة
+Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم ترند. بث بمعاينة ثابتة: لمسة
 قناة مختلفة تبدّل المعاينة فورًا، ولمسة المختارة تشغّل. أفلام/مسلسلات
 بشبكة ملصقات وتفاصيل وحلقات، ومشغّل لمس بورقات صوت/ترجمة/جودة.
 
@@ -152,7 +155,7 @@ Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم أخبار
 
 ```bash
 adb connect <TV-IP>:5555
-adb install -r layali-tv-v1.117.apk
+adb install -r layali-tv-v1.118.apk
 ```
 
 ### على الهاتف

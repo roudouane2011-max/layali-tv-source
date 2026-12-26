@@ -251,8 +251,8 @@ public class SettingsActivity extends LayaliActivity
                 "freecat", -1, vs(R.string.val_off, R.string.val_on)));
         out.add(val(R.drawable.ic_nav_live, R.string.m_radiohome, R.string.d_radiohome, G2, 0xFFE8C766,
                 "radiohome", 0, vs(R.string.val_on, R.string.val_off)));
-        out.add(val(R.drawable.ic_nav_guide, R.string.m_newsrow, R.string.d_newsrow, G2, 0xFF6EE7B7,
-                "newsrow", 0, vs(R.string.val_on, R.string.val_off)));
+        out.add(val(R.drawable.ic_nav_guide, R.string.m_trendrow, R.string.d_trendrow, G2, 0xFF6EE7B7,
+                "trendrow", 0, vs(R.string.val_on, R.string.val_off)));
         // Provider promo trailers: OFF by default (owner 2026-12-23).
         out.add(val(R.drawable.ic_play, R.string.m_providertrailers, R.string.d_providertrailers, G2, 0xFFFDA4AF,
                 "providertrailers", 0, vs(R.string.val_off, R.string.val_on)));

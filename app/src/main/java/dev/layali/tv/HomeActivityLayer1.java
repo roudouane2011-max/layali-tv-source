@@ -193,9 +193,7 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
 
     LinearLayout matchRowBox, matchRow;
 
-    LinearLayout newsBox, newsRow;
-
-    boolean newsLoaded;
+    LinearLayout trendBox, trendRow;
 
     final List<TextView> matchCountdownViews = new ArrayList<>();
 
@@ -391,8 +389,8 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
                 || "oneRowHidden".equals(cwBox.getTag()))) rows.add(cwBox);
         if (matchRowBox != null && (matchRowBox.getVisibility() == View.VISIBLE
                 || "oneRowHidden".equals(matchRowBox.getTag()))) rows.add(matchRowBox);
-        if (newsBox != null && (newsBox.getVisibility() == View.VISIBLE
-                || "oneRowHidden".equals(newsBox.getTag()))) rows.add(newsBox);
+        if (trendBox != null && (trendBox.getVisibility() == View.VISIBLE
+                || "oneRowHidden".equals(trendBox.getTag()))) rows.add(trendBox);
         while (rows.size() > 6) rows.remove(rows.size() - 1);
         return rows;
     }
@@ -855,45 +853,6 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
         long minutes = totalMin % 60L;
         return hours > 0 ? getString(R.string.dur_hm, hours, minutes)
                 : getString(R.string.dur_m, minutes);
-    }
-
-
-    /** News summary inside the app: image, title, text, source, time. */
-    void showNewsSummary(NewsPolicy.Item n) {
-        boolean ar = UiAdaptive.isRtl(this);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(16), dp(24), dp(8));
-        if (n.image != null && !n.image.isEmpty()) {
-            android.widget.ImageView img = new android.widget.ImageView(this);
-            img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            box.addView(img, new LinearLayout.LayoutParams(MATCH, dp(220)));
-            ImageLoader.load(img, n.image, dp(720), dp(405));
-        }
-        String rel = NewsPolicy.relative(n.pubMs,
-                System.currentTimeMillis(), ar);
-        TextView meta = Theme.text(this,
-                n.source + (rel.isEmpty() ? "" : "  \u00B7  " + rel),
-                12, Theme.GOLD, true);
-        LinearLayout.LayoutParams mlp =
-                new LinearLayout.LayoutParams(MATCH, WRAP);
-        mlp.topMargin = dp(12);
-        box.addView(meta, mlp);
-        if (n.summary != null && !n.summary.isEmpty()) {
-            TextView body = Theme.text(this, n.summary, 15, Theme.TEXT, false);
-            body.setLineSpacing(0, 1.3f);
-            LinearLayout.LayoutParams blp =
-                    new LinearLayout.LayoutParams(MATCH, WRAP);
-            blp.topMargin = dp(8);
-            box.addView(body, blp);
-        }
-        android.widget.ScrollView sv = new android.widget.ScrollView(this);
-        sv.addView(box);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(n.title)
-                .setView(sv)
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
     }
 
 

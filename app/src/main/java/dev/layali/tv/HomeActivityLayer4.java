@@ -69,17 +69,9 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
                 ProgrammeReminder.rescheduleAll(this);
                 refreshMatch();
             }, 1500);
-            // News row: cache paints first, fetch deferred past first
-            // frame (owner 2026-12-20). Setting off = row never builds.
-            if (StoreSettings.settingInt("newsrow", 0) == 0) {
-                buildNewsRow(NewsClient.cached(this));
-                postDelayed(() -> {
-                    if (isFinishing()) return;
-                    NewsClient.fetch(this, items -> {
-                        if (!isFinishing()) buildNewsRow(items);
-                    });
-                }, 2500);
-            }
+            // Trend row (owner 2026-12-26) replaces the news row: it
+            // builds from the catalogue candidates in rebuildDiscovery,
+            // no external fetch. Setting off = row never builds.
         }
         final long createAt = System.nanoTime();
         getWindow().getDecorView().post(() -> Guard.log(Level.INFO, "startup",
@@ -366,36 +358,34 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
         matchRowBox.addView(matchSv, mslp);
         discoveryBox.addView(matchRowBox, new LinearLayout.LayoutParams(MATCH, WRAP));
 
-        // ---- important news row (owner 2026-12-20): general Arabic
-        // news, Algerian + world. Home is Hero -> Continue -> Matches
-        // -> News; channels/movies/series rows left Home for good.
-        // Phone model (2026-12-23) keeps this exact order under the
-        // compact Hero, with أكمل المشاهدة / مباريات اليوم /
-        // أخبار عربية titles (phone strings above).
-        newsBox = new LinearLayout(this);
-        newsBox.setOrientation(LinearLayout.VERTICAL);
-        newsBox.setGravity(Gravity.START);
-        newsBox.setPadding(dp(tv ? 48 : 14), 0, dp(tv ? 48 : 14), 0);
-        if (fixedHero) newsBox.setBackground(null);
-        newsBox.setVisibility(View.GONE);
-        TextView newsTitle = Theme.text(this, getString(tv ? R.string.home_news
-                : R.string.phone_home_news),
+        // ---- trending row (owner 2026-12-26): replaces the news row.
+        // Home is Hero -> Continue -> Matches -> Trending movies/series
+        // from the owner's own sources; tap opens details. No external
+        // uncontrolled content on Home any more.
+        trendBox = new LinearLayout(this);
+        trendBox.setOrientation(LinearLayout.VERTICAL);
+        trendBox.setGravity(Gravity.START);
+        trendBox.setPadding(dp(tv ? 48 : 14), 0, dp(tv ? 48 : 14), 0);
+        if (fixedHero) trendBox.setBackground(null);
+        trendBox.setVisibility(View.GONE);
+        TextView trendTitle = Theme.text(this, getString(tv ? R.string.home_trend
+                : R.string.phone_home_trend),
                 18, Theme.TEXT, true);
-        newsTitle.setPaddingRelative(dp(7), dp(6), dp(28), dp(2));
-        if (tv) newsTitle.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
+        trendTitle.setPaddingRelative(dp(7), dp(6), dp(28), dp(2));
+        if (tv) trendTitle.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
         LinearLayout.LayoutParams ntlp = new LinearLayout.LayoutParams(WRAP, WRAP);
         ntlp.topMargin = dp(16);
-        newsBox.addView(newsTitle, ntlp);
-        HorizontalScrollView newsSv = new HorizontalScrollView(this);
-        newsSv.setHorizontalScrollBarEnabled(false);
-        Theme.clipToBounds(newsSv);
-        newsSv.setPadding(0, dp(12), 0, dp(6));
-        newsRow = new LinearLayout(this);
-        newsRow.setOrientation(LinearLayout.HORIZONTAL);
-        newsRow.setClipChildren(false); newsRow.setTag("posterRow");
-        newsSv.addView(newsRow);
-        newsBox.addView(newsSv, new LinearLayout.LayoutParams(MATCH, WRAP));
-        discoveryBox.addView(newsBox, new LinearLayout.LayoutParams(MATCH, WRAP));
+        trendBox.addView(trendTitle, ntlp);
+        HorizontalScrollView trendSv = new HorizontalScrollView(this);
+        trendSv.setHorizontalScrollBarEnabled(false);
+        Theme.clipToBounds(trendSv);
+        trendSv.setPadding(0, dp(12), 0, dp(6));
+        trendRow = new LinearLayout(this);
+        trendRow.setOrientation(LinearLayout.HORIZONTAL);
+        trendRow.setClipChildren(false); trendRow.setTag("posterRow");
+        trendSv.addView(trendRow);
+        trendBox.addView(trendSv, new LinearLayout.LayoutParams(MATCH, WRAP));
+        discoveryBox.addView(trendBox, new LinearLayout.LayoutParams(MATCH, WRAP));
 
         // ---- content rails removed from Home (owner 2026-12-20);
         // railsBox stays empty/gone, sections keep their own pages.

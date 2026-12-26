@@ -90,10 +90,10 @@ public class PhoneUiTest {
         check("home phone titles exact",
                 ar.contains(">أكمل المشاهدة<")
                 && ar.contains(">مباريات اليوم<")
-                && ar.contains(">أخبار عربية<")
+                && ar.contains(">ترند الآن<")
                 && home.contains("R.string.phone_home_continue")
                 && home.contains("R.string.phone_home_matches")
-                && home.contains("R.string.phone_home_news"));
+                && home.contains("R.string.phone_home_trend"));
         check("home idle has no channel grid",
                 home.contains("boolean homeIdle = !live && q.isEmpty()")
                 && home.contains("shown = homeIdle ? new ArrayList<>() : out"));
@@ -186,9 +186,9 @@ public class PhoneUiTest {
                 && nav.contains("installTopBarFocus(a, st)"));
 
         // ---- identity
-        check("version 1.117/118",
-                read("version.properties").contains("versionName=1.117")
-                && read("version.properties").contains("versionCode=118"));
+        check("version 1.118/119",
+                read("version.properties").contains("versionName=1.118")
+                && read("version.properties").contains("versionCode=119"));
 
         System.out.println("PhoneUiTest: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);

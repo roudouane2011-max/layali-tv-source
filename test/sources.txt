@@ -52,7 +52,6 @@ TopBarPolicy
 HeroSnapshotPolicy
 HomePolicy
 MatchPolicy
-NewsPolicy
 DiagPolicy
 TrustPolicy
 PlatformCapabilities

@@ -790,6 +790,20 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                     miniHero.setTextAlpha(1f);
                 scheduleScrollSnap();
             });
+            // Owner 2026-12-26: posters float over the Hero scene —
+            // no opaque black content zone. A bottom readability
+            // gradient (transparent -> near-black) sits between the
+            // Hero backdrop and the scrolling chips/sort/grid so
+            // titles and chips stay legible over bright artwork.
+            View floatScrim = new View(this);
+            floatScrim.setFocusable(false);
+            floatScrim.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{0x00050505, 0x59050505, 0xCC050505}));
+            FrameLayout.LayoutParams fslp = new FrameLayout.LayoutParams(
+                    MATCH, Math.round(getResources().getDisplayMetrics().heightPixels * 0.55f),
+                    Gravity.BOTTOM);
+            root.addView(floatScrim, fslp);
             root.addView(browseScroll, new FrameLayout.LayoutParams(MATCH, MATCH));
             browseScroll.addView(col, new ScrollView.LayoutParams(MATCH, WRAP));
             View heroSpacer = new View(this);
@@ -906,7 +920,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         hs.setHorizontalScrollBarEnabled(false);
         Theme.clipToBounds(hs);
         if (tv) hs.setPadding(dp(48), dp(8), dp(48), dp(6)); // bottom room for scaled chip
-        if (fullHero) hs.setBackgroundColor(Theme.BG); // opaque content zone over Hero
+        if (fullHero) hs.setBackground(null); // chips float over Hero (owner 2026-12-26)
         chipRow = new LinearLayout(this);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         hs.addView(chipRow);
@@ -920,8 +934,9 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         sortRow.setOrientation(LinearLayout.HORIZONTAL);
         sortRow.setGravity(Gravity.CENTER_VERTICAL);
         if (tv) sortRow.setPadding(dp(48), 0, dp(48), 0);
-        if (fullHero) sortRow.setBackgroundColor(Theme.BG);
+        if (fullHero) sortRow.setBackground(null); // sort floats over Hero
         TextView sortLabel = Theme.text(this, getString(R.string.sort_label) + ":", 12, Theme.MUTED, false);
+        if (fullHero) sortLabel.setShadowLayer(dp(4), 0, dp(1), 0xCC000000); // legible over Hero
         sortRow.addView(sortLabel);
         sortPills = new TextView[3];
         int[] sortRes = {R.string.sort_default, R.string.sort_name, R.string.sort_quality};
@@ -959,6 +974,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         // above the single visible poster row on TV.
         countText = Theme.text(this, "", 12, Theme.MUTED, false);
         countText.setGravity(Gravity.END);
+        if (fullHero) countText.setShadowLayer(dp(4), 0, dp(1), 0xCC000000);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, WRAP, 1f);
         clp.setMarginStart(dp(12));
         sortRow.addView(countText, clp);
@@ -975,7 +991,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         // can never peek in; padding is the focused poster's
         // scale/shadow headroom. Other modes keep free overflow.
         grid.setClipChildren(fullHero); grid.setClipToPadding(false);
-        if (fullHero) grid.setBackgroundColor(Theme.BG);
+        if (fullHero) grid.setBackground(null); // posters float over Hero
         grid.setPadding(dp(tv ? 48 : 14), dp(14), dp(tv ? 48 : 14), dp(22));
         if (fullHero) {
             // Exactly ONE visible poster row (owner 2026-12-17):

@@ -179,7 +179,7 @@ abstract class HomeActivityLayer3 extends HomeActivityLayer2 implements Catalog.
 
     boolean switchRowAction(int dir, View focused) {
         if (switchRow(dir)) return true;
-        // Home ends at the news row: Down at the last row is consumed,
+        // Home ends at the trend row: Down at the last row is consumed,
         // never a fall into chips/grid (deleted from Home, v1.99).
         if (dir > 0 && !liveMode
                 && search.getText().toString().trim().isEmpty()) return true;

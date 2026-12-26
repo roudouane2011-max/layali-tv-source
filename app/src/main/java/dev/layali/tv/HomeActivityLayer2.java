@@ -607,77 +607,85 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
 
 
 
-    /** Important-news row (owner 2026-12-20). Empty = hidden quietly. */
-    void buildNewsRow(List<NewsPolicy.Item> items) {
-        if (newsBox == null || newsRow == null || liveMode) return;
-        if (StoreSettings.settingInt("newsrow", 0) != 0) {
-            newsBox.setVisibility(View.GONE);
+    /** Trending row (owner 2026-12-26): movies/series posters from
+     *  the owner's own sources (the interleaved candidate pool:
+     *  adult-blocked and watched titles already excluded). Clean
+     *  posters like Continue Watching; focus drives the Hero scene,
+     *  tap/OK opens details. Empty = hidden quietly. */
+    void buildTrendRow(List<Channel> items) {
+        if (trendBox == null || trendRow == null || liveMode) return;
+        if (StoreSettings.settingInt("trendrow", 0) != 0) {
+            trendBox.setVisibility(View.GONE);
             return;
         }
         int focusIdx = getCurrentFocus() != null
-                && HomeHelpers.isInside(newsRow, getCurrentFocus())
+                && HomeHelpers.isInside(trendRow, getCurrentFocus())
                 ? HomeHelpers.focusedRowCardIdx(getCurrentFocus()) : -1;
         boolean hadFocus = focusIdx >= 0;
-        newsRow.removeAllViews();
-        if (items == null || items.isEmpty()) {
-            newsBox.setVisibility(View.GONE);
-            if ("oneRowHidden".equals(newsBox.getTag())) newsBox.setTag(null);
+        trendRow.removeAllViews();
+        java.util.List<Channel> shownItems = new ArrayList<>();
+        if (items != null) for (Channel c : items) {
+            if (c == null || c.kind() == Channel.KIND_LIVE) continue;
+            shownItems.add(c);
+            if (shownItems.size() >= 18) break;
+        }
+        if (shownItems.isEmpty()) {
+            trendBox.setVisibility(View.GONE);
+            if ("oneRowHidden".equals(trendBox.getTag())) trendBox.setTag(null);
             return;
         }
-        newsLoaded = true;
         final boolean tv = UiAdaptive.capabilities(this).tv;
-        final boolean ar = UiAdaptive.isRtl(this);
-        long now = System.currentTimeMillis();
-        int i = 0;
-        for (final NewsPolicy.Item n : items) {
-            LinearLayout card = new LinearLayout(this);
-            card.setTag(n.key()); // stable focus-memory identity
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setFocusable(true);
-            card.setClickable(true);
-            card.setBackground(Theme.rounded(this, 0xE6171717, 14));
-            card.setClipChildren(true);
-            card.setOutlineProvider(new android.view.ViewOutlineProvider() {
+        final int w = tv ? 120 : 104;
+        final int pad = 7;
+        for (int i = 0; i < shownItems.size(); i++) {
+            final Channel c = shownItems.get(i);
+            LinearLayout item = new LinearLayout(this);
+            item.setTag(c.key()); // stable focus-memory identity
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setPadding(dp(pad), dp(8), dp(pad), dp(6));
+            item.setBackground(null);
+            item.setForeground(null);
+            item.setClipChildren(false);
+            Theme.noClip(item);
+            item.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v,
+                        android.graphics.Outline o) {
+                    o.setRoundRect(dp(pad), dp(8),
+                            dp(pad) + dp(w), dp(8) + dp(w * 3 / 2),
+                            dp(14));
+                }
+            });
+            PosterPlate plate = new PosterPlate(this); // 2:3 poster
+            plate.setClipChildren(true);
+            plate.setClipToPadding(true);
+            plate.setOutlineProvider(new android.view.ViewOutlineProvider() {
                 @Override public void getOutline(View v,
                         android.graphics.Outline o) {
                     o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(14));
                 }
             });
-            card.setClipToOutline(true);
-            android.widget.ImageView img = new android.widget.ImageView(this);
-            img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            img.setBackgroundColor(0xFF111111);
-            card.addView(img, new LinearLayout.LayoutParams(MATCH, dp(tv ? 120 : 96)));
-            if (n.image != null && !n.image.isEmpty())
-                ImageLoader.load(img, n.image, dp(320), dp(180));
-            TextView title = Theme.text(this, n.title, tv ? 14 : 13,
-                    Theme.TEXT, true);
-            title.setMaxLines(2);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            title.setPadding(dp(12), dp(8), dp(12), 0);
-            card.addView(title, new LinearLayout.LayoutParams(MATCH, WRAP));
-            String rel = NewsPolicy.relative(n.pubMs, now, ar);
-            TextView meta = Theme.text(this,
-                    n.source + (rel.isEmpty() ? "" : "  \u00B7  " + rel),
-                    11, Theme.GOLD, true);
-            meta.setMaxLines(1);
-            meta.setPadding(dp(12), dp(4), dp(12), dp(10));
-            card.addView(meta, new LinearLayout.LayoutParams(MATCH, WRAP));
-            installCardFocus(card, title, null, 1.05f,
-                    () -> setRowsOverHero(true));
-            card.setOnClickListener(v -> showNewsSummary(n));
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                    dp(tv ? 320 : 260), dp(tv ? 216 : 188));
-            clp.setMarginStart(i == 0 ? 0 : dp(12));
-            newsRow.addView(card, clp);
-            i++;
+            plate.setClipToOutline(true);
+            item.addView(plate, new LinearLayout.LayoutParams(dp(w), WRAP));
+            ChannelArt art = new ChannelArt(this, 14, w, w * 3 / 2);
+            art.setFillCrop(true);
+            art.setHideInitials(true);
+            plate.addView(art, new FrameLayout.LayoutParams(MATCH, MATCH));
+            art.bind(c);
+            A11y.describe(item, TmdbPolicy.cleanTitle(c.name));
+            installCardFocus(item, null, null, 1.08f,
+                    () -> showSelectedDetail(c, ""));
+            item.setOnClickListener(v -> detailsHero(c));
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                    dp(w + 2 * pad), WRAP);
+            ilp.setMarginStart(i == 0 ? 0 : dp(2));
+            trendRow.addView(item, ilp);
         }
-        newsBox.setVisibility(View.VISIBLE);
+        trendBox.setVisibility(View.VISIBLE);
         applyOneRow();
         if (hadFocus && getCurrentFocus() == null
-                && newsRow.getChildCount() > 0)
-            newsRow.getChildAt(Math.max(0, Math.min(focusIdx,
-                    newsRow.getChildCount() - 1))).requestFocus();
+                && trendRow.getChildCount() > 0)
+            trendRow.getChildAt(Math.max(0, Math.min(focusIdx,
+                    trendRow.getChildCount() - 1))).requestFocus();
     }
 
 

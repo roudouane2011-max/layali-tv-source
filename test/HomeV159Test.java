@@ -151,7 +151,7 @@ public class HomeV159Test {
         check("left guard no R jump", home.contains("must NOT jump to the R hub"));
         check("press again exit", home.contains("press_again_exit"));
         check("home rails removed v1.100", !home.contains("buildRailViews")
-                && home.contains("buildNewsRow"));
+                && home.contains("buildTrendRow"));
         check("chips split semicolon", home.contains("g.split(\";\")")
                 && home.contains("groupMatches"));
 

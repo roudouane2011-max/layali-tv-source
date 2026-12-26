@@ -616,11 +616,11 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="tmdb_saved">TMDB connected. Artwork will enrich as you browse.</string>
     <string name="tmdb_removed">Own key removed. Built-in service active.</string>
     <string name="set_simple_mode">Simple mode (cafe)</string><string name="d_simple_mode">Big live channels only, no discovery rows</string><string name="m_reset_group">Reset this section</string>
-    <string name="home_news">Important news</string>
-    <string name="m_newsrow">News on home</string>
+    <string name="home_trend">Trending now</string>
+    <string name="m_trendrow">Trending row on home</string>
     <string name="m_providertrailers">Provider trailers</string>
     <string name="d_providertrailers">Promo trailer links sent by the provider panel</string>
-    <string name="d_newsrow">General Arabic news row on Home</string>
+    <string name="d_trendrow">Trending movies and series from your sources on Home</string>
     <string name="pin_locked">Too many wrong PINs — try again in %1$d s</string>
     <string name="telemetry_allow">Allow</string>
     <string name="m_uiaudit">Layout audit</string>
@@ -673,5 +673,5 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="phone_nav_account">My account</string>
     <string name="phone_home_continue">Continue watching</string>
     <string name="phone_home_matches">Today\'s matches</string>
-    <string name="phone_home_news">Arabic news</string>
+    <string name="phone_home_trend">Trending now</string>
 </resources>
