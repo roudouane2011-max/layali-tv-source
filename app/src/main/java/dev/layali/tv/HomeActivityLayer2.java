@@ -677,6 +677,13 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             // 24/7 loop channels are live streams dressed as movies;
             // trending is real movies/series only (v1.121 proof).
             if (c.name != null && c.name.trim().startsWith("24/7")) continue;
+            // Trending posters must be real posters: no logo = no
+            // card, and episode/info junk never trends (v1.122 proof
+            // showed EP05/PrimeVideo info cards with empty posters).
+            if (c.logo == null || c.logo.isEmpty()) continue;
+            String nm = c.name == null ? "" : c.name.trim();
+            if (nm.matches("(?i)^EP\\d+.*") || nm.toLowerCase().contains(" serie info")
+                    || nm.toLowerCase().endsWith(" info")) continue;
             if (!seen.add(c.key())) continue;
             if (c.kind() == Channel.KIND_MOVIE && movies.size() < 24) movies.add(c);
             else if (c.kind() == Channel.KIND_SERIES && series.size() < 24) series.add(c);
