@@ -160,6 +160,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
         cancelPendingFocus();
         activeRow = 0;
         applyOneRow();
+        ensureRowVisible(rows.get(0));
         View target = rowCardAt(rows.get(0), 0);
         if (target == null) return false;
         boolean ok = target.requestFocus();
@@ -288,6 +289,26 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
     }
 
 
+    /** Scroll the header grid so the active row is fully on screen.
+     *  Row heights differ (Continue posters vs match cards vs trend
+     *  posters); without this the focused row sat below the fold and
+     *  Down looked frozen on the Hero scene (owner 2026-12-26). */
+    void ensureRowVisible(final View box) {
+        if (box == null || grid == null) return;
+        box.post(() -> {
+            if (isFinishing() || box.getVisibility() != View.VISIBLE) return;
+            int[] bl = new int[2]; box.getLocationOnScreen(bl);
+            int[] gl = new int[2]; grid.getLocationOnScreen(gl);
+            int gridBottom = gl[1] + grid.getHeight();
+            int boxBottom = bl[1] + box.getHeight();
+            if (boxBottom > gridBottom)
+                grid.scrollBy(0, boxBottom - gridBottom + dp(8));
+            else if (bl[1] < gl[1] + dp(56))
+                grid.scrollBy(0, bl[1] - gl[1] - dp(56));
+        });
+    }
+
+
     boolean switchRow(int dir) {
         recordFocusMemory();
         java.util.List<View> rows = homeRowBoxes();
@@ -322,6 +343,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             rows.get(i).setVisibility(View.GONE);
             rows.get(i).setTag("oneRowHidden");
         }
+        ensureRowVisible(target);
         if (landed) {
             if (pendingRowIdx == next) pendingRowIdx = -1;
         } else {
