@@ -99,6 +99,38 @@ public final class NavPolicyTest {
            FocusDirectionPolicy.Dir.DOWN),
            FocusDirectionPolicy.Action.PENDING_GRID_STEP, "table pending grid down");
         eq(FocusDirectionPolicy.memoryKey(2, "k1"), "2|k1", "memory key stable");
+        // Lost focus (2026-12-27): TV arrows never reach the platform
+        // geometric search; landing owns it, else consume + restore.
+        eq(NavPolicy.lostFocusAction(true, true),
+           NavPolicy.LOST_FOCUS_CONSUME_LANDING, "tv lost+landing consume");
+        eq(NavPolicy.lostFocusAction(true, false),
+           NavPolicy.LOST_FOCUS_CONSUME_RESTORE, "tv lost consume+restore");
+        eq(NavPolicy.lostFocusAction(false, true),
+           NavPolicy.LOST_FOCUS_PLATFORM, "phone lost platform");
+        eq(NavPolicy.lostFocusAction(false, false),
+           NavPolicy.LOST_FOCUS_PLATFORM, "phone lost no landing platform");
+        // Header count has no 8 cap: 12 full-span headers counted.
+        eq(FocusDirectionPolicy.leadingFullSpanCount(
+               i -> i < 12 ? 6 : 1, 40, 6), 12, "12 headers counted");
+        eq(FocusDirectionPolicy.leadingFullSpanCount(
+               i -> i < 1 ? 6 : 1, 25, 6), 1, "1 header counted");
+        eq(FocusDirectionPolicy.leadingFullSpanCount(
+               i -> 1, 25, 6), 0, "no header counted");
+        eq(FocusDirectionPolicy.leadingFullSpanCount(
+               i -> 6, 5, 6), 5, "all full-span counted");
+        eq(FocusDirectionPolicy.leadingFullSpanCount(
+               i -> 6, 25, 1), 0, "span 1 no header concept");
+        eq(FocusDirectionPolicy.leadingFullSpanCount(
+               null, 25, 6), 0, "null lookup safe");
+        // Grid math stays correct beyond the old cap (header 12).
+        eq(NavPolicy.gridTarget(12, 40, 6, 12, NavPolicy.Key.LEFT, true),
+           13, "12-header first card rtl left");
+        eq(NavPolicy.gridTarget(17, 40, 6, 12, NavPolicy.Key.LEFT, true),
+           -1, "12-header last col edge no wrap");
+        eq(NavPolicy.gridTarget(12, 40, 6, 12, NavPolicy.Key.UP, true),
+           -1, "12-header first row up no header target");
+        eq(NavPolicy.gridTarget(18, 40, 6, 12, NavPolicy.Key.UP, true),
+           12, "12-header second row up");
         System.out.println("NavPolicyTest " + (checks - fails) + "/" + checks);
         if (fails > 0) System.exit(1);
     }

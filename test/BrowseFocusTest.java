@@ -184,8 +184,20 @@ public class BrowseFocusTest {
                 browse.contains("gridEntryPos = pos;"));
         String layali=read(pkg+"LayaliActivity.java");
         check("base router recycled holder consumes",
-                layali.contains("binding position -1")
-                && layali.contains("if (focused == null) return navLandingPending();"));
+                layali.contains("binding position -1"));
+        // Lost-focus fix (2026-12-27): consume + restore on TV, never
+        // platform geometric search; monotonic landing expiry; the
+        // header scan has no 8-item cap.
+        check("base router lost focus consume restore",
+                layali.contains("NavPolicy.lostFocusAction(")
+                && layali.contains("LOST_FOCUS_CONSUME_RESTORE")
+                && layali.contains("ensureVisibleFocus();")
+                && !layali.contains(
+                    "if (focused == null) return navLandingPending();"));
+        check("base landing monotonic expiry wired",
+                layali.contains("landing.expireIfStale(")
+                && layali.contains("SystemClock.elapsedRealtime()")
+                && !layali.contains("header < 8"));
         String appnav=read(pkg+"AppNav.java");
         check("appnav restore landing guard",
                 appnav.contains("navLandingPending()")

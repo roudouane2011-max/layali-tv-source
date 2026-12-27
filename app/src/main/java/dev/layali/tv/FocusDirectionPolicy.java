@@ -40,6 +40,23 @@ public final class FocusDirectionPolicy {
     }
 
     /**
+     * Leading full-span items before the first card, with NO cap:
+     * the old scan stopped at 8, so a future screen with more than
+     * 8 full-span headers would misread header items as cards and
+     * the row math would jump. Stops at the first non-full-span
+     * item; span <= 1 (single column) has no header concept.
+     */
+    public static int leadingFullSpanCount(
+            java.util.function.IntUnaryOperator spanSizeAt,
+            int count, int span) {
+        if (spanSizeAt == null || span <= 1 || count <= 0) return 0;
+        int header = 0;
+        while (header < count && spanSizeAt.applyAsInt(header) >= span)
+            header++;
+        return header;
+    }
+
+    /**
      * Target inside a grid whose adapter has {@code headerCount}
      * full-span items before the first card (Home grid: 1 header;
      * Live grid: 0). The header offset is part of the row math: the

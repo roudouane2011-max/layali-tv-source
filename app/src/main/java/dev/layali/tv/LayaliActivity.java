@@ -6,6 +6,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -66,7 +67,12 @@ public class LayaliActivity extends Activity {
      *  the target holder is not attached yet). Surface repair and the
      *  resume timers must not steal focus during a landing, so the
      *  screens also report their pending row/grid targets here. */
-    protected boolean navLandingPending() { return landing.isPending(); }
+    protected boolean navLandingPending() {
+        // Explicit monotonic expiry at the use site: a landing whose
+        // retries never ran must not stay pending forever.
+        landing.expireIfStale(SystemClock.elapsedRealtime());
+        return landing.isPending();
+    }
 
     @Override protected void attachBaseContext(Context base) {
         appliedLang = AppLocale.storedIndex(base);
@@ -414,11 +420,20 @@ public class LayaliActivity extends Activity {
         if ("PlayerActivity".equals(getClass().getSimpleName()))
             return false;
         View focused = getCurrentFocus();
-        // Focus dropped while a landing is in flight: the landing
-        // owns the next position. An unconsumed arrow here fell to
-        // the platform's geometric search from stale geometry
-        // (Browse Down-then-Right defect, 2026-12-24).
-        if (focused == null) return navLandingPending();
+        // No current focus: the arrow must NEVER fall through to the
+        // platform geometric search (it ignores NavPolicy and jumps
+        // from stale geometry). A pending landing owns the next
+        // position; otherwise consume AND restore a visible focus
+        // (remembered/fallback/first) so the remote is never dead.
+        // Phone keeps platform handling (touch-first).
+        if (focused == null) {
+            int lost = NavPolicy.lostFocusAction(
+                    UiAdaptive.isTV(this), navLandingPending());
+            if (lost == NavPolicy.LOST_FOCUS_PLATFORM) return false;
+            if (lost == NavPolicy.LOST_FOCUS_CONSUME_RESTORE)
+                ensureVisibleFocus();
+            return true;
+        }
         boolean rtl = UiAdaptive.isRtl(this);
         // Horizontal poster row (Home rails): core owns Left/Right
         // only; Up/Down are ladder exits for the screen/platform.
@@ -505,23 +520,24 @@ public class LayaliActivity extends Activity {
         int span = lm.getSpanCount();
         if (span <= 1) return 0;
         int count = rv.getAdapter().getItemCount();
-        int header = 0;
-        while (header < count && header < 8
-                && lm.getSpanSizeLookup().getSpanSize(header) >= span)
-            header++;
-        return header;
+        // No 8-item cap (owner-approved fix 2026-12-27): a screen
+        // with more full-span headers must not misread them as cards.
+        return FocusDirectionPolicy.leadingFullSpanCount(
+                lm.getSpanSizeLookup()::getSpanSize, count, span);
     }
 
     private void focusAdapterPosition(final RecyclerView rv, final int target) {
         if (rv == null || rv.getAdapter() == null
                 || target < 0 || target >= rv.getAdapter().getItemCount())
             return;
-        final int gen = landing.begin(target);
+        final int gen = landing.begin(target,
+                SystemClock.elapsedRealtime());
         focusAdapterPosition(rv, target, 0, gen);
     }
 
     private void focusAdapterPosition(final RecyclerView rv, final int target,
             final int attempt, final int gen) {
+        landing.expireIfStale(SystemClock.elapsedRealtime());
         if (!landing.accepts(gen, target)) return;
         RecyclerView.ViewHolder tvh =
                 rv.findViewHolderForAdapterPosition(target);

@@ -276,6 +276,23 @@ public final class NavPolicy {
         return FocusDirectionPolicy.isFirstGridRow(pos, span, headerCount);
     }
 
+    // Lost-focus arrow decision (owner-approved fix 2026-12-27):
+    // an arrow with NO current focus must never fall through to the
+    // platform geometric search, which knows nothing of this table
+    // and jumps from stale geometry. On TV the press is consumed:
+    // a pending landing owns the next position, otherwise visible
+    // focus is restored (remembered/fallback) by the caller. The
+    // phone keeps platform handling (touch-first, no D-pad contract).
+    public static final int LOST_FOCUS_PLATFORM = 0;
+    public static final int LOST_FOCUS_CONSUME_LANDING = 1;
+    public static final int LOST_FOCUS_CONSUME_RESTORE = 2;
+
+    public static int lostFocusAction(boolean tv, boolean landingPending) {
+        if (!tv) return LOST_FOCUS_PLATFORM;
+        return landingPending ? LOST_FOCUS_CONSUME_LANDING
+                              : LOST_FOCUS_CONSUME_RESTORE;
+    }
+
     /** True when no card row exists below {@code pos}. */
     public static boolean isLastGridRow(int pos, int count, int span) {
         return span > 0 && pos >= 0 && pos + span >= count;
