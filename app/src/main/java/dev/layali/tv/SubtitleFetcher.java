@@ -200,18 +200,187 @@ public final class SubtitleFetcher {
         }
     }
 
-    /** Normalize a full language name ("Arabic") or code ("ar") to a 2-letter code. */
+    /** Normalize a full language name ("Arabic") or code ("ar",
+     *  "ara", "ar-EG") to a 2-letter code. ISO 639-2 codes from
+     *  embedded tracks / Stremio addons ("ara", "eng", "fra") used
+     *  to survive as-is, so an Arabic track never matched the "ar"
+     *  preference and was never auto-selected (audit 2026-12-27). */
     public static String normLang(String lang) {
         if (lang == null) return "";
         String l = lang.trim().toLowerCase(java.util.Locale.ROOT);
-        if (l.contains("arab")) return "ar";
-        if (l.contains("eng")) return "en";
-        if (l.contains("fra") || l.contains("fran")) return "fr";
+        if (l.isEmpty()) return "";
+        if (l.startsWith("arab") || l.contains("\u0627\u0644\u0639\u0631\u0628\u064a\u0629")) return "ar";
+        if (l.startsWith("engl")) return "en";
+        if (l.startsWith("fran") || l.startsWith("fran\u00e7")) return "fr";
         int us = l.indexOf('_');
         int dash = l.indexOf('-');
         int cut = l.length();
         if (us >= 0) cut = Math.min(cut, us);
         if (dash >= 0) cut = Math.min(cut, dash);
-        return l.substring(0, cut);
+        String code = l.substring(0, cut);
+        // ISO 639-2 (bibliographic variants included) -> 639-1 for
+        // the languages this app actually meets in tracks/addons.
+        switch (code) {
+            case "ara": case "arb": return "ar";
+            case "eng": return "en";
+            case "fra": case "fre": return "fr";
+            case "spa": return "es";
+            case "deu": case "ger": return "de";
+            case "ita": return "it";
+            case "por": return "pt";
+            case "rus": return "ru";
+            case "tur": return "tr";
+            case "fas": case "per": return "fa";
+            case "urd": return "ur";
+            case "hin": return "hi";
+            case "zho": case "chi": return "zh";
+            case "jpn": return "ja";
+            case "kor": return "ko";
+            case "nld": case "dut": return "nl";
+            default: return code;
+        }
+    }
+
+    /** True when a track language carries no usable identity. */
+    public static boolean isUndetermined(String lang) {
+        String l = normLang(lang);
+        return l.isEmpty() || "und".equals(l) || "unknown".equals(l)
+                || "undefined".equals(l);
+    }
+
+    /** Panel label for a subtitle language (Arabic-first UI). */
+    public static String langLabel(String lang) {
+        String l = normLang(lang);
+        switch (l) {
+            case "ar": return "\u0627\u0644\u0639\u0631\u0628\u064a\u0629";
+            case "en": return "English";
+            case "fr": return "Fran\u00e7ais";
+            case "es": return "Espa\u00f1ol";
+            case "de": return "Deutsch";
+            case "it": return "Italiano";
+            case "pt": return "Portugu\u00eas";
+            case "ru": return "\u0420\u0443\u0441\u0441\u043a\u0438\u0439";
+            case "tr": return "T\u00fcrk\u00e7e";
+            case "fa": return "\u0641\u0627\u0631\u0633\u06cc";
+            case "ur": return "\u0627\u0631\u062f\u0648";
+            case "": case "und": case "unknown": case "undefined":
+                return "\u063a\u064a\u0631 \u0645\u062d\u062f\u062f\u0629";
+            default: return l;
+        }
+    }
+
+    /** Merge external subtitles: dedupe by URL (first wins),
+     *  normalize languages, sort by language priority. Pure. */
+    public static List<Sub> mergeSubs(List<Sub> existing, List<Sub> incoming,
+                                      String[] prio) {
+        List<Sub> out = new ArrayList<>();
+        addAllUnique(out, existing);
+        addAllUnique(out, incoming);
+        out.sort((a, b) -> {
+            int pa = prioIndex(prio, a.lang);
+            int pb = prioIndex(prio, b.lang);
+            if (pa != pb) return Integer.compare(pa, pb);
+            return a.lang.compareTo(b.lang);
+        });
+        return out;
+    }
+
+    private static void addAllUnique(List<Sub> out, List<Sub> in) {
+        if (in == null) return;
+        for (Sub s : in) {
+            if (s == null || s.url == null || s.url.isEmpty()) continue;
+            boolean seen = false;
+            for (Sub o : out) if (o.url.equals(s.url)) { seen = true; break; }
+            if (!seen) out.add(new Sub(s.url, normLang(s.lang)));
+        }
+    }
+
+    /** Priority index of a language (normalized on both sides). */
+    public static int prioIndex(String[] prio, String lang) {
+        if (prio == null) return 0;
+        String l = normLang(lang);
+        for (int i = 0; i < prio.length; i++) {
+            if (l.equals(normLang(prio[i]))) return i;
+        }
+        return prio.length;
+    }
+
+    public static boolean hasLang(List<Sub> subs, String lang) {
+        if (subs == null) return false;
+        String l = normLang(lang);
+        for (Sub s : subs) if (s != null && l.equals(normLang(s.lang))) return true;
+        return false;
+    }
+
+    /** Language list for the panel status line. Pure. */
+    public static String langsLabel(List<Sub> subs) {
+        StringBuilder sb = new StringBuilder();
+        if (subs != null) {
+            for (Sub s : subs) {
+                if (s == null) continue;
+                if (sb.length() > 0) sb.append("\u060c ");
+                sb.append(langLabel(s.lang));
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Auto-pick score for an embedded/external text track when the
+     * track selector selected nothing (undetermined language and
+     * no DEFAULT flag used to mean no subtitles at all). Higher
+     * wins; -1 = not eligible. Preferred language beats
+     * undetermined, which beats a foreign DEFAULT track; a sole
+     * text track is always eligible (the viewer can switch it off,
+     * and that choice is saved per title). Pure.
+     */
+    public static int textTrackScore(String lang, String[] prio,
+                                     boolean isDefault, boolean isForced,
+                                     boolean soleTrack) {
+        int score;
+        int idx = prioIndex(prio, lang);
+        if (prio != null && idx < prio.length) {
+            score = 1000 - idx * 100;
+        } else if (isUndetermined(lang)) {
+            score = 500;
+        } else if (isDefault) {
+            score = 400;
+        } else if (soleTrack) {
+            score = 100;
+        } else {
+            return -1;
+        }
+        if (isDefault) score += 50;
+        if (isForced) score -= 200; // forced-only lines lose to a full track
+        return score;
+    }
+
+    // External-subtitle fetch states shown in the subtitle panel.
+    public static final int SUB_IDLE = 0;
+    public static final int SUB_SEARCHING = 1;
+    public static final int SUB_ATTACHED = 2;
+    public static final int SUB_NONE = 3;
+    public static final int SUB_NO_KEYS = 4;
+    public static final int SUB_FAILED = 5;
+
+    /** Visible panel status for the external-subtitle fetch. Pure.
+     *  Failure / missing keys used to be completely silent. */
+    public static String subStatusText(int state, String attachedLangs) {
+        switch (state) {
+            case SUB_SEARCHING:
+                return "\u062c\u0627\u0631\u064d \u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u062a\u0631\u062c\u0645\u0629 \u062e\u0627\u0631\u062c\u064a\u0629\u2026 \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0644\u0627 \u064a\u0646\u062a\u0638\u0631\u0647\u0627";
+            case SUB_ATTACHED:
+                return "\u062a\u0631\u062c\u0645\u0629 \u062e\u0627\u0631\u062c\u064a\u0629 \u0645\u0648\u0635\u0648\u0644\u0629"
+                        + (attachedLangs == null || attachedLangs.isEmpty()
+                                ? "" : ": " + attachedLangs);
+            case SUB_NO_KEYS:
+                return "\u0644\u0645 \u062a\u064f\u0648\u062c\u062f \u062a\u0631\u062c\u0645\u0629\u060c \u0648\u0644\u0627 \u0645\u0641\u0627\u062a\u064a\u062d OpenSubtitles/SubDL \u0644\u0644\u0628\u062d\u062b \u0627\u0644\u062e\u0627\u0631\u062c\u064a (\u0623\u0636\u0641\u0647\u0627 \u0645\u0646 \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a)";
+            case SUB_FAILED:
+                return "\u0641\u0634\u0644 \u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u0627\u0644\u062a\u0631\u062c\u0645\u0629 \u0627\u0644\u062e\u0627\u0631\u062c\u064a\u0629";
+            case SUB_NONE:
+                return "\u0644\u0645 \u062a\u064f\u0648\u062c\u062f \u062a\u0631\u062c\u0645\u0629 \u062e\u0627\u0631\u062c\u064a\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u0639\u0646\u0648\u0627\u0646";
+            default:
+                return "\u0627\u0644\u062a\u0631\u062c\u0645\u0629 \u0627\u0644\u062e\u0627\u0631\u062c\u064a\u0629 \u0644\u0645 \u062a\u064f\u0637\u0644\u0628 \u0628\u0639\u062f";
+        }
     }
 }

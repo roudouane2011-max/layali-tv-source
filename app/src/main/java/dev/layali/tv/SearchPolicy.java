@@ -22,6 +22,13 @@ public final class SearchPolicy {
         boolean accept(Channel c);
     }
 
+    /** Latest-only cancellation probe, checked inside every scan loop
+     *  (resident, SQLite paging, Xtream) so a stale query stops within
+     *  one row instead of finishing a full catalogue scan. */
+    public interface Cancelled {
+        boolean cancelled();
+    }
+
     /** Arabic-aware normalization: diacritics/tatweel removed, letter variants folded. */
     public static String normalize(String s) {
         if (s == null) return "";
@@ -98,6 +105,25 @@ public final class SearchPolicy {
     }
 
     /**
+     * SQL LIKE pattern for the stored normalized columns
+     * (name_norm/group_norm): the stored value already went through
+     * normalize(), so the pattern is exact — no '_' fold wildcards,
+     * no lower() per row, and far fewer false candidates for
+     * matches() to reject. Only LIKE metacharacters are escaped.
+     */
+    public static String normPattern(String qn) {
+        StringBuilder sb = new StringBuilder("%");
+        if (qn != null) {
+            for (int i = 0; i < qn.length(); i++) {
+                char c = qn.charAt(i);
+                if (c == '\\' || c == '%' || c == '_') sb.append('\\').append(c);
+                else sb.append(c);
+            }
+        }
+        return sb.append('%').toString();
+    }
+
+    /**
      * Buckets + exact deduped counts for one query, fed from every
      * catalogue in turn. Dedupe is by kind + compact normalized name,
      * the same identity the representative publish merges on, so a
@@ -107,13 +133,43 @@ public final class SearchPolicy {
         public final List<Channel> movies = new ArrayList<>();
         public final List<Channel> series = new ArrayList<>();
         public final List<Channel> live = new ArrayList<>();
-        /** Exact deduped match counts, indexed by Channel.KIND_*. */
+        /** Deduped match counts, indexed by Channel.KIND_*. Exact
+         *  unless truncated (scan stopped early at the cap), when
+         *  they are a lower bound and the UI shows them with '+'. */
         public final int[] counts = new int[3];
+        /** True when a scan stopped early because every in-scope
+         *  bucket reached the cap: more matches may exist. */
+        public boolean truncated;
         private final Set<String> seen = new HashSet<>();
 
         public int total() {
             return counts[Channel.KIND_LIVE] + counts[Channel.KIND_MOVIE]
                     + counts[Channel.KIND_SERIES];
+        }
+
+        /** True when every bucket this scope displays already holds
+         *  cap rows: further scanning cannot change what is shown,
+         *  so every stage stops instead of counting the catalogue. */
+        public boolean full(String scope, int cap) {
+            if (cap <= 0) return true;
+            if ("movies".equals(scope)) return movies.size() >= cap;
+            if ("series".equals(scope)) return series.size() >= cap;
+            return movies.size() >= cap && series.size() >= cap
+                    && live.size() >= cap;
+        }
+
+        /** Immutable-enough copy for progressive rendering: the
+         *  background scan keeps mutating this Result while the UI
+         *  renders the snapshot of the stage that just finished. */
+        public Result snapshot() {
+            Result s = new Result();
+            s.movies.addAll(movies);
+            s.series.addAll(series);
+            s.live.addAll(live);
+            System.arraycopy(counts, 0, s.counts, 0, counts.length);
+            s.truncated = truncated;
+            s.seen.addAll(seen);
+            return s;
         }
 
         /**
@@ -141,10 +197,24 @@ public final class SearchPolicy {
     /** Run one query over a row list: the exact path the screen uses. */
     public static Result search(Iterable<Channel> rows, String query,
                                 String scope, int cap) {
+        return search(rows, query, scope, cap, null);
+    }
+
+    /** Same scan with latest-only cancellation (checked per row) and
+     *  early stop once every in-scope bucket reaches the cap. */
+    public static Result search(Iterable<Channel> rows, String query,
+                                String scope, int cap, Cancelled cancelled) {
         Result res = new Result();
         String qn = normalize(query == null ? "" : query.trim());
         if (qn.isEmpty() || rows == null) return res;
-        for (Channel c : rows) {
+        java.util.Iterator<Channel> it = rows.iterator();
+        while (it.hasNext()) {
+            if (cancelled != null && cancelled.cancelled()) break;
+            if (res.full(scope, cap)) {
+                res.truncated = true;
+                break;
+            }
+            Channel c = it.next();
             if (matches(c, qn)) res.add(c, -1, scope, cap);
         }
         return res;

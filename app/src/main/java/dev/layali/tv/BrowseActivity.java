@@ -107,6 +107,10 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     private final java.util.concurrent.ExecutorService bg =
             java.util.concurrent.Executors.newSingleThreadExecutor();
     private volatile int filterGen;
+    /** Bumped on every in-place Movies/Series switch: load callbacks
+     *  and bg filter tasks from the leaving mode must not build (and
+     *  poison xtBuilt for) the entering mode before its load lands. */
+    private volatile int modeGen;
     private volatile boolean fullShown;
     private volatile boolean filterRunning;
     private volatile boolean instantShown;
@@ -145,11 +149,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         if (presetQuery != null && !presetQuery.isEmpty() && search != null) search.setText(presetQuery);
         if (("movies".equals(mode) || "series".equals(mode)) && XtreamCatalog.hasXtreamSource()) {
             xtreamMode = true;
-            Runnable after = new Runnable() {
-                @Override public void run() { scheduleFilter(true); focusFirstGrid(); }
-            };
-            if ("movies".equals(mode)) XtreamCatalog.loadVod(this, after);
-            else XtreamCatalog.loadSeries(this, after);
+            loadXtreamForMode();
         }
         // Instant loading state: VOD fetch can take ~30s on this provider;
         // never a silent empty page (movies study P0).
@@ -159,10 +159,102 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         String m = intent.getStringExtra("mode");
-        if (m != null && !m.equals(mode)) {
-            setIntent(intent);
-            recreate();
+        if (m == null || m.equals(mode)) return;
+        setIntent(intent);
+        // Movies <-> Series switch in place (perf audit 2026-12-27):
+        // both modes share this screen's whole structure, so a full
+        // recreate() (activity teardown, executor shutdown, view
+        // tree + focus machinery rebuilt from zero) bought nothing.
+        // Any other mode change keeps the old recreate path, as does
+        // a licence that no longer allows VOD (onCreate's dialog).
+        boolean vodSwitch = ("movies".equals(mode) || "series".equals(mode))
+                && ("movies".equals(m) || "series".equals(m));
+        if (vodSwitch && licenseDialog == null
+                && (Distribution.PLAY
+                        || LicencePolicy.premiumAllowed(
+                                StoreLicence.licenceState())))
+            switchVodMode(m, intent);
+        else recreate();
+    }
+
+    /** In-place Movies <-> Series switch: reset every per-mode field
+     *  to its onCreate value, rebuild the content view for the new
+     *  mode, then run the same first-page + load sequence onCreate
+     *  runs. Static section caches (xtCache/shownCache) and the bg
+     *  executor survive, which is the point. */
+    private void switchVodMode(String m, Intent intent) {
+        // Leaving section's place (onPause saves group/sort the same
+        // way; poster position is saved on focus).
+        savedGroup.put(mode, curGroup);
+        savedSort.put(mode, sortMode);
+        // Invalidate in-flight work from the old mode: the bg filter
+        // task is generation-guarded, and clearing filterRunning
+        // lets the new mode schedule its own pass behind it on the
+        // single-thread executor instead of being turned away.
+        focusGen++;
+        filterGen++;
+        modeGen++;
+        filterRunning = false;
+        cancelDelayed(filterTask);
+        cancelDelayed(miniSettle);
+        cancelDelayed(scrollSnap);
+        mode = m;
+        curGroup = savedGroup.get(mode);
+        Integer ss = savedSort.get(mode);
+        sortMode = ss == null ? 0 : ss;
+        Integer sp = savedPos.get(mode);
+        restorePos = sp == null ? -1 : sp;
+        lastGridPos = Math.max(0, restorePos);
+        gridEntryPos = lastGridPos;
+        shown = new ArrayList<>();
+        window = 0;
+        lastFilterKey = null;
+        chipsBuiltForKey = false;
+        chipViews.clear();
+        chipGroups.clear();
+        disconnectedLabels = Collections.emptySet();
+        xtBatch = null;
+        xtBuilt = false;
+        fullShown = false;
+        instantShown = false;
+        focusedOnce = false;
+        pendingGridFocus = false;
+        pendingGridPos = -1;
+        pendingMiniChannel = null;
+        heroChannel = null;
+        setContentView(build());
+        resetSurface("browse-switch");
+        if (fullHero) getWindow().getDecorView().post(() -> AppNav.focusTopBar(this));
+        if (miniHero != null) miniHero.resetVisibility();
+        AppNav.refreshAccountHub(accountHub);
+        showInstantFirstPage();
+        String presetQuery = intent.getStringExtra("query");
+        if (presetQuery != null && !presetQuery.isEmpty() && search != null)
+            search.setText(presetQuery);
+        xtreamMode = XtreamCatalog.hasXtreamSource();
+        if (xtreamMode) {
+            loadXtreamForMode();
+        } else {
+            // No catalogue listener re-fires on an in-place switch
+            // (onStart does not run again), so schedule the pass
+            // onCatalog(READY) would have scheduled.
+            scheduleFilter(true);
+            focusFirstGrid();
         }
+        if (shown.isEmpty()) showLoading(); // never a silent black page
+    }
+
+    /** Load this mode's Xtream catalogue; the completion is dropped
+     *  if an in-place switch has since moved to the other mode. */
+    private void loadXtreamForMode() {
+        final int gen = modeGen;
+        Runnable after = () -> {
+            if (gen != modeGen) return;
+            scheduleFilter(true);
+            focusFirstGrid();
+        };
+        if ("movies".equals(mode)) XtreamCatalog.loadVod(this, after);
+        else XtreamCatalog.loadSeries(this, after);
     }
 
     @Override public void onConfigurationChanged(android.content.res.Configuration c) {
@@ -1277,17 +1369,26 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         }
         filterRunning = true;
         final int gen = ++filterGen;
+        final int mGen = modeGen;
         final String q = q0;
         final String group = curGroup;
         final int sort = sortMode;
         final long scanStartMs = android.os.SystemClock.elapsedRealtime();
         bg.execute(() -> {
-            if (xtreamMode && !xtBuilt) { buildXtreamChannels(); xtBuilt = true; }
+            // Leaving mode's task: its side effects (buildXtreamChannels
+            // reading the new mode field, shownCache writes) must not
+            // land in the entering mode. filterRunning is owned by
+            // the entering mode's pass by now; do not clear it here.
+            if (mGen != modeGen) return;
+            if (xtreamMode && !xtBuilt) {
+                buildXtreamChannels();
+                if (mGen == modeGen) xtBuilt = true;
+            }
             if (xtreamMode && xtBatch != null && !fullShown && !instantShown) {
                 final java.util.List<Channel> page =
                         new ArrayList<>(xtBatch.subList(0, Math.min(72, xtBatch.size())));
                 h.post(() -> {
-                    if (!fullShown && !isFinishing()) {
+                    if (mGen == modeGen && !fullShown && !isFinishing()) {
                         shown = page;
                         window = PerfPolicy.initialWindow(shown.size());
                         notifyGridPreservingFocus();

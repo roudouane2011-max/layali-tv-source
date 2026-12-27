@@ -426,6 +426,14 @@ abstract class PlayerActivityLayer4 extends PlayerActivityLayer3 {
         audioTrackDisabled = false;
         textTrackDisabled = false;
         pendingSubs = null;
+        // Catch-up is a different programme on the same channel:
+        // external subtitles fetched for another title must not
+        // ride it, and the text selector starts clean.
+        attachedSubs = null;
+        subTitleKey = c.key() + "#catchup";
+        subFetchState = SubtitleFetcher.SUB_IDLE;
+        subFetchAttempted = false;
+        resetTextSelectorForTitle();
         playbackStartedAt = SystemClock.elapsedRealtime();
         errorBox.setVisibility(View.GONE);
         spinner.setVisibility(View.VISIBLE);

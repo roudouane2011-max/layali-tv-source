@@ -69,16 +69,27 @@ import dev.layali.tv.guard.Watchdog;
 /** Extracted static helpers from PlayerActivity.java. */
 public final class PlayerFormats {
     private PlayerFormats() {}
-    /** Player flavour by content: series episodes and movie files get their own behaviour. */
+    /** Player flavour by content: series episodes and movie files get their own behaviour.
+     *  URL shape wins when it is explicit; otherwise Channel.kind()
+     *  (group/name classification) decides, so an HLS or
+     *  extensionless movie filed under a movies group is no longer
+     *  misread as live and denied subtitle fetching (audit
+     *  2026-12-27). kind() itself reads live brands filed inside
+     *  VOD groups as live, so those stay live here too. */
     public static String contentModeOf(Channel c) {
+        if (c == null) return "live";
         String u = c.url == null ? "" : c.url.toLowerCase(Locale.ROOT);
         if (u.contains("/series/")) return "series";
         if (u.contains("/movie/") || "movie-file".equals(kindOf(c.url))) return "movies";
+        int kind = c.kind();
+        if (kind == Channel.KIND_SERIES) return "series";
+        if (kind == Channel.KIND_MOVIE) return "movies";
         return "live";
     }
 
     public static String trackDescriptor(Format f, int type) {
-        String lang = f.language == null ? "" : f.language;
+        // Normalized so an "ara" track and its saved "ar" choice match.
+        String lang = SubtitleFetcher.normLang(f.language);
         String mime = f.sampleMimeType == null ? "" : f.sampleMimeType;
         String extra = type == C.TRACK_TYPE_AUDIO ? String.valueOf(f.channelCount)
                 : type == C.TRACK_TYPE_VIDEO ? (f.width + "x" + f.height + "@" + f.bitrate)
@@ -86,17 +97,27 @@ public final class PlayerFormats {
         return lang + "|" + mime + "|" + extra;
     }
 
-    /** Subtitle language priority from the "sublang" setting (0=auto/device, 1=ar>…, 2=en>…). */
+    /** Subtitle language priority from the "sublang" setting
+     *  (0=auto, 1=ar>…, 2=en>…). Auto is Arabic-first: this is an
+     *  Arabic-first player, and an English device language used to
+     *  rank English subtitles above Arabic ones. The device
+     *  language still follows Arabic. (Audio keeps its own
+     *  device-first order in preferredLangs().) */
     public static String[] preferredSubLangs() {
         int mode = StoreSettings.settingInt("sublang", 0);
         if (mode == 1) return new String[]{"ar", "en", "fr"};
         if (mode == 2) return new String[]{"en", "ar", "fr"};
-        return preferredLangs();
+        LinkedHashSet<String> s = new LinkedHashSet<>();
+        s.add("ar");
+        String d = SubtitleFetcher.normLang(Locale.getDefault().getLanguage());
+        if (!d.isEmpty() && !"und".equals(d)) s.add(d);
+        s.add("en");
+        s.add("fr");
+        return s.toArray(new String[0]);
     }
 
     public static int prioIndex(String[] prio, String lang) {
-        for (int i = 0; i < prio.length; i++) if (prio[i].equals(lang)) return i;
-        return prio.length;
+        return SubtitleFetcher.prioIndex(prio, lang);
     }
 
     public static String shortMime(String mime) {
@@ -145,7 +166,8 @@ public final class PlayerFormats {
         StringBuilder sb = new StringBuilder();
         if (f.label != null && !f.label.isEmpty()) sb.append(f.label);
         else {
-            sb.append(f.language == null || f.language.isEmpty() ? "und" : f.language);
+            String lang = SubtitleFetcher.normLang(f.language);
+            sb.append(lang.isEmpty() ? "und" : lang);
             sb.append(' ').append(shortMime(f.sampleMimeType));
         }
         if (type == C.TRACK_TYPE_AUDIO) {

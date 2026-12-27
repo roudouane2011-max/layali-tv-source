@@ -261,6 +261,31 @@ abstract class PlayerActivityLayer1 extends LayaliActivity {
 
     java.util.List<SubtitleFetcher.Sub> pendingSubs;
 
+    /** External subtitles already merged into the current title's
+     *  source (sidecar / OpenSubtitles / SubDL / Stremio addon).
+     *  Playback starts immediately and late arrivals are attached
+     *  to the playing item (audit 2026-12-27); the list survives
+     *  failover/rebuild of the SAME title and is cleared when the
+     *  title changes. */
+    java.util.List<SubtitleFetcher.Sub> attachedSubs;
+
+    /** Channel key attachedSubs / subFetchState belong to. */
+    String subTitleKey = "";
+
+    /** SubtitleFetcher.SUB_* state shown in the subtitle panel. */
+    int subFetchState = SubtitleFetcher.SUB_IDLE;
+
+    /** One external fetch per title per player session (retries
+     *  and rebuilds must not re-hammer the providers); the panel
+     *  offers an explicit re-search that forces a new fetch. */
+    boolean subFetchAttempted;
+
+    /** Title key whose external fetch is currently in flight. */
+    String subFetchInFlightKey;
+
+    /** Stream URL of the item currently set on the player. */
+    String currentStreamUrl;
+
     final Set<String> triedUrls = new HashSet<>();
 
     long playbackStartedAt;
@@ -278,34 +303,27 @@ abstract class PlayerActivityLayer1 extends LayaliActivity {
      *  a classified error, never spin infinitely. Checked in tick(). */
     static final long BUFFER_TIMEOUT_MS = 20_000L;
 
-    /** VOD subtitle probe cap: playback must not wait on sidecar /
-     *  OpenSubtitles lookups. Past this, start without subtitles;
-     *  the late probe result is discarded by token (see below). */
-    static final long SUBTITLE_PROBE_TIMEOUT_MS = 3_000L;
-
     long bufferDeadlineAt;
 
     int bufferDeadlineGen = -1;
 
-    /** Async start (stalker/stremio resolve or VOD subtitle probe)
-     *  in flight for the current generation. The buffer deadline
-     *  is armed BEFORE the thread starts and is NOT re-armed by
-     *  startWithUrl, so resolve/probe + buffering share one
-     *  overall ~20 s deadline instead of stacking two. While
-     *  pending the player is stopped (IDLE, playWhenReady false)
-     *  by design, so checkBufferTimeout must not treat IDLE /
-     *  paused as "clear/extend the deadline" in this state. */
+    /** Async start (stalker/stremio resolve) in flight for the
+     *  current generation. The buffer deadline is armed BEFORE
+     *  the thread starts and is NOT re-armed by startWithUrl, so
+     *  resolve + buffering share one overall ~20 s deadline
+     *  instead of stacking two. While pending the player is
+     *  stopped (IDLE, playWhenReady false) by design, so
+     *  checkBufferTimeout must not treat IDLE / paused as
+     *  "clear/extend the deadline" in this state. External
+     *  subtitles no longer gate the start at all: playback begins
+     *  immediately and they attach late (fetchExternalSubs). */
     boolean asyncStartPending;
-
-    boolean asyncIsProbe;
 
     String asyncMarker;
 
-    /** Token per async start: the subtitle-probe cap and zap/stop
-     *  bump it, so a late probe/resolve result for a start that
-     *  already began (or was abandoned) is discarded even when
-     *  playGen itself did not change (probe cap starts playback
-     *  under the SAME generation and mediaId). */
+    /** Token per async start: zap/stop bump it, so a late resolve
+     *  result for a start that was abandoned is discarded even
+     *  when playGen itself did not change. */
     int asyncToken;
 
     boolean firstFrameSeen;
@@ -586,10 +604,18 @@ abstract class PlayerActivityLayer1 extends LayaliActivity {
 
 
     boolean applyDescriptor(Tracks tracks, int type, String wanted) {
+        // Saved descriptors from before language normalization may
+        // carry "ara|…"; trackDescriptor now emits "ar|…".
+        String wantedNorm = wanted;
+        int bar = wanted == null ? -1 : wanted.indexOf('|');
+        if (bar > 0) {
+            wantedNorm = SubtitleFetcher.normLang(wanted.substring(0, bar))
+                    + wanted.substring(bar);
+        }
         for (Tracks.Group g : tracks.getGroups()) {
             if (g.getType() != type || !g.isSupported()) continue;
             for (int i = 0; i < g.length; i++) {
-                if (g.isTrackSupported(i) && wanted.equals(PlayerFormats.trackDescriptor(g.getTrackFormat(i), type))) {
+                if (g.isTrackSupported(i) && wantedNorm.equals(PlayerFormats.trackDescriptor(g.getTrackFormat(i), type))) {
                     DefaultTrackSelector.Parameters.Builder b = trackSelector.buildUponParameters();
                     if (type == C.TRACK_TYPE_TEXT) b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
                     b.setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), i));

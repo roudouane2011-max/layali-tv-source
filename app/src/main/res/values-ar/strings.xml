@@ -677,4 +677,5 @@
     <string name="phone_home_trend">ترند الآن</string>
     <string name="about_privacy">Privacy policy</string>
     <string name="about_delete_account">Delete account</string>
+    <string name="search_searching">جارٍ البحث…</string>
 </resources>

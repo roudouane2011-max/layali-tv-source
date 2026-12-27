@@ -11,6 +11,20 @@ public class TmdbTest {
         check("clean prefix", TmdbPolicy.cleanTitle("EN - Oppenheimer (2023) 1080p").equals("Oppenheimer"));
         check("clean episode", TmdbPolicy.cleanTitle("Breaking Bad S01E01").equals("Breaking Bad"));
         check("clean arabic kept", TmdbPolicy.cleanTitle("الهيبة (2021)").equals("الهيبة"));
+        // Static-pattern rewrite must keep the exact old semantics.
+        check("clean bracket+quality tail", TmdbPolicy.cleanTitle("Film [HD] [Geo-blocked] 1080p x264").equals("Film"));
+        check("clean dangling bracket", TmdbPolicy.cleanTitle("Movie Name (2026").equals("Movie Name"));
+        check("clean junk only falls back", TmdbPolicy.cleanTitle("[HD]").equals("[HD]"));
+        check("clean null/empty", TmdbPolicy.cleanTitle(null).isEmpty()
+                && TmdbPolicy.cleanTitle("").isEmpty());
+        check("clean repeat stable (memo)", TmdbPolicy.cleanTitle("EN - Dune (2021) 4K")
+                .equals(TmdbPolicy.cleanTitle("EN - Dune (2021) 4K"))
+                && TmdbPolicy.cleanTitle("EN - Dune (2021) 4K").equals("Dune"));
+        Channel ch = new Channel("EN - Dune (2021) 4K", "u", "Movies", "");
+        check("channel cleanTitle cached", ch.cleanTitle().equals("Dune")
+                && ch.cleanTitle() == ch.cleanTitle());
+        check("channel copy keeps cleanTitle",
+                ch.withSource("src").cleanTitle() == ch.cleanTitle());
         check("normalize accents/the", TmdbPolicy.normalize("The Amélie!").equals("amelie"));
         check("exact+year accepted", TmdbPolicy.accept(TmdbPolicy.score(
             "Dune (2021) 2160p","2021","Dune","Dune","2021")));

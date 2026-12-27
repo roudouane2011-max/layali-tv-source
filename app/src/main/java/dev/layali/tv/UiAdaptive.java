@@ -79,27 +79,60 @@ public final class UiAdaptive {
                 cfg.smallestScreenWidthDp, cfg.screenWidthDp);
     }
 
-    /** True when the device is likely low-end (32-bit, ≤2GB RAM, no GMS TV features).
-     * Used to disable expensive animations and auto-carousels on cheap boxes like IRIS 4K. */
+    /** Low-end thresholds (perf audit 2026-12-27): RAM ≤2GB or a
+     *  ≤256MB heap. The old <1600MB line missed the owner's TV
+     *  (1684MB reported), so it decoded ARGB_8888 posters at double
+     *  size and the image cache held ~21 posters. */
+    static final long LOW_END_RAM_BYTES = 2048L * 1024 * 1024;
+    static final long LOW_END_HEAP_BYTES = 256L * 1024 * 1024;
+
+    /** Pure low-end rule: small RAM or small heap is low-end even on
+     *  a 64-bit SoC; otherwise only a 32-bit process counts. A zero
+     *  reading means "unknown" and never decides by itself. */
+    static boolean isLowEnd(long totalMemBytes, long maxHeapBytes,
+                            boolean is64Bit) {
+        if (totalMemBytes > 0 && totalMemBytes <= LOW_END_RAM_BYTES)
+            return true;
+        if (maxHeapBytes > 0 && maxHeapBytes <= LOW_END_HEAP_BYTES)
+            return true;
+        return !is64Bit;
+    }
+
+    /** Device fact, computed once: isLowEnd is asked per poster bind
+     *  (ImageLoader) and each ask queried ActivityManager. -1 unknown. */
+    private static volatile int lowEndCache = -1;
+
+    /** True when the device is likely low-end (≤2GB RAM, ≤256MB heap,
+     *  or a 32-bit process). Used to disable expensive animations and
+     *  auto-carousels and to halve poster bitmaps on cheap boxes. */
     public static boolean isLowEnd(Context c) {
+        int cached = lowEndCache;
+        if (cached >= 0) return cached == 1;
+        long totalMem = 0;
         try {
             ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
             if (am != null) {
                 ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
                 am.getMemoryInfo(mi);
-                // ≤ ~1.5GB total RAM usually indicates a low-end box
-                if (mi.totalMem < 1600L * 1024 * 1024) return true;
+                totalMem = mi.totalMem;
             }
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
+        long maxHeap = 0;
+        try {
+            maxHeap = Runtime.getRuntime().maxMemory();
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
         // 32-bit process indicator: no 64-bit native support
+        boolean is64 = false;
         try {
             String abi = android.os.Build.CPU_ABI;
             String abi2 = android.os.Build.CPU_ABI2;
-            if (abi.contains("64") || abi2.contains("64") || abi.contains("x86_64")
-                    || abi.contains("arm64") || abi2.contains("arm64"))
-                return false; // 64-bit capable
-        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
-        return true; // assume low-end if we can't confirm 64-bit
+            is64 = abi.contains("64") || abi2.contains("64")
+                    || abi.contains("x86_64") || abi.contains("arm64")
+                    || abi2.contains("arm64");
+        } catch (Exception ignored) { /* assume low-end if we can't confirm 64-bit */ }
+        boolean low = isLowEnd(totalMem, maxHeap, is64);
+        lowEndCache = low ? 1 : 0;
+        return low;
     }
 
     /** Gather device facts into the one capability model (v1.97). */

@@ -1,5 +1,9 @@
 package dev.layali.tv;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+
 /** v1.110 performance phase fixtures: paged window, repeated
  *  full-content rebuild guard, sync calming, source health
  *  classification and the additive catalogue migration plan. */
@@ -8,6 +12,13 @@ public class PerfTest {
 
     private static void check(String name, boolean ok) {
         if (ok) { pass++; } else { fail++; System.out.println("FAIL " + name); }
+    }
+
+    private static String read(String rel) {
+        try {
+            return new String(Files.readAllBytes(Paths.get(rel)),
+                    StandardCharsets.UTF_8);
+        } catch (Exception e) { return ""; }
     }
 
     public static void main(String[] args) {
@@ -212,6 +223,39 @@ public class PerfTest {
         check("merge takes newer real progress",
                 merged.entries.size() == 1
                         && merged.entries.get(0).positionMs == 45 * 60_000L);
+
+        // ---- light-build wiring (perf audit 2026-12-27) ----
+        // Android-side rules the pure gate cannot execute are pinned
+        // by source scan, the established pattern in this suite set.
+        String pkg = "app/src/main/java/dev/layali/tv/";
+        String home4 = read(pkg + "HomeActivityLayer4.java");
+        String home2 = read(pkg + "HomeActivityLayer2.java");
+        String ui = read(pkg + "UiAdaptive.java");
+        String browse = read(pkg + "BrowseActivity.java");
+        String tmdb = read(pkg + "TmdbPolicy.java");
+        check("home does not prefetch VOD/series",
+                !home4.contains("XtreamCatalog.loadVod")
+                        && !home4.contains("XtreamCatalog.loadSeries"));
+        check("section entry still loads its catalogue",
+                browse.contains("XtreamCatalog.loadVod")
+                        && browse.contains("XtreamCatalog.loadSeries"));
+        check("trending seed bounded + pool computed once",
+                home2.contains("TREND_XTREAM_SEED_MAX")
+                        && home2.contains("trendPoolCache")
+                        && !home2.contains("seed.add(new Channel"));
+        check("low-end is RAM<=2GB or heap<=256MB",
+                ui.contains("2048L * 1024 * 1024")
+                        && ui.contains("256L * 1024 * 1024")
+                        && ui.contains("maxMemory()")
+                        && !ui.contains("1600L"));
+        check("movies/series switch in place, mode-guarded",
+                browse.contains("switchVodMode")
+                        && browse.contains("modeGen")
+                        && browse.contains("vodSwitch"));
+        check("cleanTitle patterns compiled once + bounded memo",
+                tmdb.contains("Pattern.compile")
+                        && tmdb.contains("CLEAN_CACHE_MAX")
+                        && !tmdb.contains(".replaceAll(\"(?i)"));
 
         System.out.println("PerfTest " + pass + "/" + (pass + fail));
         if (fail > 0) System.exit(1);

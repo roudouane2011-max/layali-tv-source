@@ -15,37 +15,76 @@ import java.util.List;
 public final class SubsHub {
     private SubsHub() {}
 
+    /** Partial-result sink for the staged fetch: called on the
+     *  fetching thread after each provider, done=true on the last
+     *  call. The player attaches an Arabic partial immediately
+     *  instead of waiting for the second provider's whole budget. */
+    public interface Sink {
+        void onSubs(List<SubtitleFetcher.Sub> subs, boolean done);
+    }
+
+    /** True when at least one external provider has keys saved.
+     *  Without keys only the disk cache / sidecars can answer,
+     *  and the subtitle panel must say so instead of failing
+     *  silently (audit 2026-12-27). */
+    public static boolean anyConfigured() {
+        try {
+            return OpenSubsClient.configured() || SubDlClient.configured();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public static List<SubtitleFetcher.Sub> fetchAll(Context ctx, String channelName,
                                                      String group, String[] langs) {
+        final List<SubtitleFetcher.Sub>[] box = new List[1];
+        fetchStaged(ctx, channelName, group, langs,
+                (subs, done) -> { if (done) box[0] = subs; });
+        return box[0] != null ? box[0] : new ArrayList<>();
+    }
+
+    /** Staged fetch: OpenSubtitles first (its result is reported
+     *  as a partial), SubDL only for languages still missing. */
+    public static void fetchStaged(Context ctx, String channelName,
+                                   String group, String[] langs, Sink sink) {
         List<SubtitleFetcher.Sub> out = new ArrayList<>();
-        if (langs == null || langs.length == 0) return out;
+        if (langs == null || langs.length == 0) {
+            if (sink != null) sink.onSubs(out, true);
+            return;
+        }
         try {
             for (SubtitleFetcher.Sub s : OpenSubsClient.fetchFor(ctx, channelName, group, langs)) {
                 addMissing(out, s);
             }
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
-        if (!hasAll(out, langs)) {
-            try {
-                for (SubtitleFetcher.Sub s : SubDlClient.fetchFor(ctx, channelName, group, langs)) {
-                    addMissing(out, s);
-                }
-            } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
+        if (hasAll(out, langs)) {
+            if (sink != null) sink.onSubs(new ArrayList<>(out), true);
+            return;
         }
-        return out;
+        // Partial: whatever OpenSubtitles found (Arabic first in
+        // the language order) can attach while SubDL still runs.
+        if (sink != null && !out.isEmpty()) sink.onSubs(new ArrayList<>(out), false);
+        try {
+            for (SubtitleFetcher.Sub s : SubDlClient.fetchFor(ctx, channelName, group, langs)) {
+                addMissing(out, s);
+            }
+        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
+        if (sink != null) sink.onSubs(new ArrayList<>(out), true);
     }
 
     private static void addMissing(List<SubtitleFetcher.Sub> out, SubtitleFetcher.Sub s) {
         if (s == null || s.lang == null) return;
-        for (SubtitleFetcher.Sub o : out) if (o.lang.equals(s.lang)) return;
-        out.add(s);
+        String lang = SubtitleFetcher.normLang(s.lang);
+        for (SubtitleFetcher.Sub o : out) {
+            if (lang.equals(SubtitleFetcher.normLang(o.lang))) return;
+        }
+        out.add(new SubtitleFetcher.Sub(s.url, lang));
     }
 
     private static boolean hasAll(List<SubtitleFetcher.Sub> out, String[] langs) {
         for (String l : langs) {
             if (l == null || l.isEmpty()) continue;
-            boolean found = false;
-            for (SubtitleFetcher.Sub s : out) if (l.equals(s.lang)) { found = true; break; }
-            if (!found) return false;
+            if (!SubtitleFetcher.hasLang(out, l)) return false;
         }
         return true;
     }

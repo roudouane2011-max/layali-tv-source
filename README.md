@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.136%20(137)-D6A52C)
+![Version](https://img.shields.io/badge/version-1.137%20(138)-D6A52C)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.136 (137)**, minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.137 (138)**, minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -155,7 +155,7 @@ Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم ترند. 
 
 ```bash
 adb connect <TV-IP>:5555
-adb install -r layali-tv-v1.136.apk
+adb install -r layali-tv-v1.137.apk
 ```
 
 ### على الهاتف
@@ -271,16 +271,17 @@ supabase/                         مخططات SQL للمزامنة (تُلصق 
 
 ## حالة المشروع بصراحة
 
-**v1.136 (137)** — بوسترات أفلام/مسلسلات عائمة فوق Hero، صف «ترند الآن»
-بدل الأخبار، وسلّم نزول ثابت Hero ← أكمل المشاهدة ← مباريات ← ترند.
-نكهة Play نظيفة: مصادر المستخدم فقط، بلا كتالوج جاهز/تحديث ذاتي/إذن
-تثبيت/شعارات فرق/اشتراك خارجي، targetSdk 36 وAAB — أصول وخصوصية في
-[`docs/play/`](docs/play/README.md). الرفع لمسار اختبار فقط، لا إنتاج.
-
-في المصدر بعد v1.136 (غير مبني بعد، بقرار المالك): ثلاثة إصلاحات تنقل
-ريموت — سهم بلا تركيز حالي يُستهلك مع استعادة تركيز مرئي بدل بحث
-النظام الهندسي، مهلة رتيبة 3 ثوانٍ لهبوط التركيز، وإزالة حد 8 عناصر
-من مسح رأس الشبكة. بوابة 64/64؛ الإثبات على التلفاز عند البناء القادم.
+**v1.137 (138)** — بناء خفيف واحد: Trending ببذرة محدودة مرة واحدة،
+إلغاء جلب VOD/Series المسبق من الرئيسية، تصنيف تلفاز 2GB منخفضًا
+(بوسترات نصف الحجم)، أنماط Regex ثابتة وعنوان منظّف مخزّن، تبديل
+أفلام↔مسلسلات بلا إعادة إنشاء الشاشة، بحث بتغذية فورية وعرض تدريجي
+وإلغاء حقيقي واسم مطبّع، وترجمة بإلحاق متأخر وعزل مضيف وتصفير لكل
+عنوان وحالة مرئية في اللوحة. معه إصلاحات التنقل الثلاثة (سهم بلا
+تركيز يُستهلك مع استعادة مرئية، مهلة رتيبة لهبوط التركيز، مسح رأس
+شبكة بلا حد). بوابة 64/64. نكهة Play نظيفة: مصادر المستخدم فقط، بلا
+كتالوج جاهز/تحديث ذاتي/إذن تثبيت/شعارات فرق/اشتراك خارجي،
+targetSdk 36 وAAB — أصول وخصوصية في [`docs/play/`](docs/play/README.md).
+لا رفع Play في هذا البناء؛ الإنتاج قرار المالك وحده.
 
 غير مثبت بعد، ولا يُدّعى غيره:
 

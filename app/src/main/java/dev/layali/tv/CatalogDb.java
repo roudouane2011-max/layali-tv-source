@@ -30,7 +30,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "name TEXT, url TEXT, group_name TEXT, logo TEXT, epg_id TEXT,"
                 + "source_name TEXT, ua TEXT, referrer TEXT, cookie TEXT, unified_key TEXT,"
-                + " kind INTEGER DEFAULT -1)");
+                + " kind INTEGER DEFAULT -1, name_norm TEXT, group_norm TEXT)");
         db.execSQL("CREATE INDEX idx_channels_key ON channels(unified_key)");
         db.execSQL("CREATE INDEX idx_channels_key_id ON channels(unified_key, id)");
         db.execSQL("CREATE INDEX idx_channels_source ON channels(source_name)");
@@ -61,6 +61,13 @@ public final class CatalogDb extends SQLiteOpenHelper {
 
     private volatile boolean schemaReady;
     private volatile boolean kindColumnReady;
+    /** name_norm/group_norm exist (additive, no version bump): the
+     *  search prefilter then matches SearchPolicy.normalize() output
+     *  exactly instead of lower()+fold-wildcards over raw names.
+     *  No index: LIKE '%q%' cannot use a B-tree, and an FTS/trigram
+     *  table over 272k rows is a size/migration risk not taken here;
+     *  the win is no per-row lower() and no wildcard over-matching. */
+    private volatile boolean normColumnReady;
 
     private static boolean hasColumn(SQLiteDatabase db, String table,
                                      String column) {
@@ -116,6 +123,33 @@ public final class CatalogDb extends SQLiteOpenHelper {
                     + " ON channels(kind, id)");
         }
         kindColumnReady = hasColumn(db, "channels", "kind");
+        // Normalized search columns: same additive pattern as kind.
+        // No VERSION bump (ensureSchema retries on every writable
+        // open), no row rewrite here — backfillKind fills them in
+        // resumable batches and search falls back per-row while a
+        // row is still NULL, so a failed ALTER only keeps the old
+        // prefilter. Downgrade builds ignore the extra columns.
+        if (!hasColumn(db, "channels", "name_norm")) {
+            db.execSQL("ALTER TABLE channels ADD COLUMN name_norm TEXT");
+        }
+        if (!hasColumn(db, "channels", "group_norm")) {
+            db.execSQL("ALTER TABLE channels ADD COLUMN group_norm TEXT");
+        }
+        normColumnReady = hasColumn(db, "channels", "name_norm")
+                && hasColumn(db, "channels", "group_norm");
+    }
+
+    /** True when the normalized columns exist; checked (and cached
+     *  once true) on the readable handle search runs on. */
+    private boolean normReady(SQLiteDatabase db) {
+        if (normColumnReady) return true;
+        try {
+            normColumnReady = hasColumn(db, "channels", "name_norm")
+                    && hasColumn(db, "channels", "group_norm");
+        } catch (Throwable ignored) {
+            // intentional: legacy prefilter serves
+        }
+        return normColumnReady;
     }
 
     /** Best-effort schema ensure on a writable handle (same pattern
@@ -165,12 +199,19 @@ public final class CatalogDb extends SQLiteOpenHelper {
             SQLiteDatabase db = getWritableDatabase();
             ensureSchema(db);
             if (!kindColumnReady) return 0;
+            // Same resumable batches also fill name_norm/group_norm
+            // for rows written before those columns existed, so the
+            // existing background trigger needs no new caller. Rows
+            // still NULL keep matching through the legacy prefilter.
+            boolean norm = normColumnReady;
             for (int batch = 0; batch < maxBatches; batch++) {
                 java.util.List<long[]> ids = new ArrayList<>();
                 java.util.List<Channel> rows = new ArrayList<>();
                 Cursor c = db.rawQuery(
                         "SELECT id,name,url,group_name FROM channels"
                                 + " WHERE kind IS NULL OR kind<0"
+                                + (norm ? " OR name_norm IS NULL"
+                                        + " OR group_norm IS NULL" : "")
                                 + " ORDER BY id ASC LIMIT 4000", null);
                 try {
                     while (c.moveToNext()) {
@@ -185,11 +226,21 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 db.beginTransaction();
                 android.database.sqlite.SQLiteStatement upd = null;
                 try {
-                    upd = db.compileStatement(
-                            "UPDATE channels SET kind=? WHERE id=?");
+                    upd = db.compileStatement(norm
+                            ? "UPDATE channels SET kind=?,name_norm=?,"
+                                    + "group_norm=? WHERE id=?"
+                            : "UPDATE channels SET kind=? WHERE id=?");
                     for (int i = 0; i < rows.size(); i++) {
                         upd.bindLong(1, rows.get(i).kind());
-                        upd.bindLong(2, ids.get(i)[0]);
+                        if (norm) {
+                            upd.bindString(2,
+                                    SearchPolicy.normalize(rows.get(i).name));
+                            upd.bindString(3,
+                                    SearchPolicy.normalize(rows.get(i).group));
+                            upd.bindLong(4, ids.get(i)[0]);
+                        } else {
+                            upd.bindLong(2, ids.get(i)[0]);
+                        }
                         upd.executeUpdateDelete();
                         upd.clearBindings();
                     }
@@ -509,33 +560,86 @@ public final class CatalogDb extends SQLiteOpenHelper {
      * handed to the sink. Background thread only.
      */
     public int searchChannels(String qn, SearchPolicy.Sink sink) {
+        return searchChannels(qn, sink, null);
+    }
+
+    /**
+     * Keyset-paged search: every SQL statement carries LIMIT (bounded
+     * CursorWindow, no unbounded 272k-row cursor), pages advance by
+     * primary key, and cancellation is checked per row and between
+     * pages so a stale query — or a sink whose buckets reached the
+     * cap — stops the scan instead of walking the whole catalogue.
+     * With name_norm/group_norm present the prefilter is the exact
+     * normalized pattern; rows not backfilled yet (NULL) still match
+     * through the legacy lower()+fold-wildcard branch, so no row is
+     * hidden during migration. matches() verifies every candidate.
+     */
+    public int searchChannels(String qn, SearchPolicy.Sink sink,
+                              SearchPolicy.Cancelled cancelled) {
         if (qn == null || qn.isEmpty() || sink == null) return 0;
-        String pat = SearchPolicy.likePattern(qn);
         SQLiteDatabase db = getReadableDatabase();
-        Cursor c = db.rawQuery(
-                "SELECT id,unified_key,name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
-                        + " FROM channels WHERE lower(name) LIKE ? ESCAPE '\\'"
+        boolean norm = normReady(db);
+        String pat = SearchPolicy.likePattern(qn);
+        String npat = SearchPolicy.normPattern(qn);
+        String where = norm
+                ? "(name_norm LIKE ? ESCAPE '\\'"
+                        + " OR group_norm LIKE ? ESCAPE '\\'"
+                        + " OR ((name_norm IS NULL OR group_norm IS NULL)"
+                        + " AND (lower(name) LIKE ? ESCAPE '\\'"
                         + " OR lower(group_name) LIKE ? ESCAPE '\\'"
                         + " OR name LIKE ? ESCAPE '\\'"
-                        + " OR group_name LIKE ? ESCAPE '\\'"
-                        + " ORDER BY id ASC",
-                new String[]{pat, pat, pat, pat});
+                        + " OR group_name LIKE ? ESCAPE '\\')))"
+                : "(lower(name) LIKE ? ESCAPE '\\'"
+                        + " OR lower(group_name) LIKE ? ESCAPE '\\'"
+                        + " OR name LIKE ? ESCAPE '\\'"
+                        + " OR group_name LIKE ? ESCAPE '\\')";
         java.util.HashSet<String> seen = new java.util.HashSet<>();
         int matched = 0;
-        try {
-            while (c.moveToNext()) {
-                if (!SearchPolicy.matches(c.getString(2), c.getString(4), qn))
-                    continue;
-                String key = c.getString(1);
-                if (key != null && !key.isEmpty() && !seen.add(key)) continue;
-                matched++;
-                if (!sink.accept(rowChannel(c))) break;
+        long lastId = 0;
+        boolean stop = false;
+        while (!stop) {
+            if (cancelled != null && cancelled.cancelled()) break;
+            String[] args = norm
+                    ? new String[]{String.valueOf(lastId),
+                            npat, npat, pat, pat, pat, pat}
+                    : new String[]{String.valueOf(lastId),
+                            pat, pat, pat, pat};
+            Cursor c = db.rawQuery(
+                    "SELECT id,unified_key,name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
+                            + " FROM channels WHERE id>? AND " + where
+                            + " ORDER BY id ASC LIMIT " + SEARCH_PAGE,
+                    args);
+            int rows = 0;
+            try {
+                while (c.moveToNext()) {
+                    rows++;
+                    lastId = c.getLong(0);
+                    if (cancelled != null && cancelled.cancelled()) {
+                        stop = true;
+                        break;
+                    }
+                    if (!SearchPolicy.matches(c.getString(2),
+                            c.getString(4), qn))
+                        continue;
+                    String key = c.getString(1);
+                    if (key != null && !key.isEmpty() && !seen.add(key))
+                        continue;
+                    matched++;
+                    if (!sink.accept(rowChannel(c))) {
+                        stop = true;
+                        break;
+                    }
+                }
+            } finally {
+                c.close();
             }
-        } finally {
-            c.close();
+            if (rows < SEARCH_PAGE) break;
         }
         return matched;
     }
+
+    /** Candidates per SQL page in searchChannels (LIMIT bound). */
+    private static final int SEARCH_PAGE = 1500;
 
     /** All stored records for one unified key (alternatives, best first as inserted). */
     public java.util.List<Channel> loadByKey(String key) {
@@ -629,6 +733,23 @@ public final class CatalogDb extends SQLiteOpenHelper {
      * or rewritten, so a partial refresh costs O(changed source), not
      * O(whole catalogue) in memory and IO.
      */
+    /** Insert statement with normalized columns when they exist;
+     *  legacy shape otherwise so a failed ALTER never breaks writes. */
+    private String insertSql() {
+        return normColumnReady
+                ? "INSERT INTO channels(name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie,unified_key,kind,name_norm,group_norm)"
+                        + " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)"
+                : "INSERT INTO channels(name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie,unified_key,kind)"
+                        + " VALUES(?,?,?,?,?,?,?,?,?,?,?)";
+    }
+
+    private void bindNorm(android.database.sqlite.SQLiteStatement ins,
+                          Channel c) {
+        if (!normColumnReady) return;
+        ins.bindString(12, SearchPolicy.normalize(c.name));
+        ins.bindString(13, SearchPolicy.normalize(c.group));
+    }
+
     public void replaceSource(String sourceName, java.util.List<Channel> rows) {
         // AUDIT P0-3: second line of defence at the DB boundary.
         if (rows == null || shrinkRejected(countBySource(sourceName), rows.size()))
@@ -641,9 +762,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
         try {
             db.delete("channels", "source_name=?",
                     new String[]{sourceName == null ? "" : sourceName});
-            ins = db.compileStatement(
-                    "INSERT INTO channels(name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie,unified_key,kind)"
-                            + " VALUES(?,?,?,?,?,?,?,?,?,?,?)");
+            ins = db.compileStatement(insertSql());
             for (Channel c : rows) {
                 ins.bindString(1, c.name == null ? "" : c.name);
                 ins.bindString(2, c.url == null ? "" : c.url);
@@ -656,6 +775,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 ins.bindString(9, c.cookie == null ? "" : c.cookie);
                 ins.bindString(10, CatalogAlternatives.unifiedKey(c));
                 ins.bindLong(11, c.kind());
+                bindNorm(ins, c);
                 ins.executeInsert();
                 ins.clearBindings();
             }
@@ -685,9 +805,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
         try {
             db.delete("channels", "source_name=?",
                     new String[]{sourceName == null ? "" : sourceName});
-            ins = db.compileStatement(
-                    "INSERT INTO channels(name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie,unified_key,kind)"
-                            + " VALUES(?,?,?,?,?,?,?,?,?,?,?)");
+            ins = db.compileStatement(insertSql());
             for (int pass = 0; pass < 2; pass++) {
             for (Channel c : list) {
                 if ((c.kind() == Channel.KIND_LIVE) != (pass == 0)) continue;
@@ -707,6 +825,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 ins.bindString(9, c.cookie == null ? "" : c.cookie);
                 ins.bindString(10, k);
                 ins.bindLong(11, c.kind());
+                bindNorm(ins, c);
                 ins.executeInsert();
                 ins.clearBindings();
                 rows++;

@@ -1,7 +1,10 @@
 package dev.layali.tv;
 
 import java.text.Normalizer;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Pure TMDB matching rules (unit-testable, no Android, no network).
  *  Enrichment only ever ADDS artwork/overview/rating when a confident
@@ -17,24 +20,76 @@ public final class TmdbPolicy {
     /** Client-side rate limit: at most ~4 requests/second. */
     public static final long MIN_INTERVAL_MS = 250;
 
+    // Patterns compiled ONCE (perf audit 2026-12-27): cleanTitle runs
+    // per poster bind, and String.replaceAll recompiled 8 regexes on
+    // every call (16 per bind with the second caller). Same regex
+    // strings, same semantics, zero per-call compilation.
+    private static final Pattern P_LANG_PREFIX = Pattern.compile(
+            "(?i)^\\s*(EN|AR|FR|DE|ES|IT|TR|NL|PT|RU|HI|UR|MULTI|VOSTFR|VF|VO)\\s*[-|:]\\s*");
+    private static final Pattern P_EPISODE = Pattern.compile(
+            "(?i)\\bS\\d{1,2}\\s*E\\d{1,3}\\b.*$");
+    private static final Pattern P_YEAR_TAIL = Pattern.compile(
+            "\\s*\\(\\d{4}\\).*$");
+    private static final Pattern P_BRACKET_TAG = Pattern.compile(
+            "\\s*\\[[^\\]]*\\]");
+    private static final Pattern P_JUNK_WORD = Pattern.compile(
+            "(?i)\\b(undefined|geo[- ]?blocked|not 24/7)\\b");
+    private static final Pattern P_QUALITY_TAIL = Pattern.compile(
+            "(?i)\\s*[-|:]?\\s*(WEB-DL|WEBRip|BluRay|BRRip|HDRip|DVDRip|HDTV|CAM|TS|4K|2160p|1080p|720p|480p|x264|x265|HEVC|HDR|DUBBED|SUBBED|MULTI|PROPER|REPACK).*$");
+    private static final Pattern P_SPACES = Pattern.compile("\\s+");
+    private static final Pattern P_DANGLING = Pattern.compile(
+            "[\\s\\-|:(\\[]+$");
+    private static final Pattern P_MARKS = Pattern.compile("\\p{Mn}+");
+    private static final Pattern P_NON_WORD = Pattern.compile(
+            "[^\\p{L}\\p{N} ]+");
+    private static final Pattern P_ARTICLE = Pattern.compile(
+            "^(the|a|an) ");
+
+    /** Bounded memo for cleanTitle: poster binds repeat the same
+     *  provider names as the grid recycles, so a small LRU turns the
+     *  repeat binds into a map hit for every existing caller without
+     *  touching them. 512 entries cap the residency (keys are the
+     *  catalogue's own name strings, already resident). Channel also
+     *  caches its own clean title (Channel.cleanTitle). */
+    private static final int CLEAN_CACHE_MAX = 512;
+    private static final Map<String, String> CLEAN_CACHE =
+            new LinkedHashMap<String, String>(128, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(
+                        Map.Entry<String, String> eldest) {
+                    return size() > CLEAN_CACHE_MAX;
+                }
+            };
+
     /** Strip provider tails: year brackets, quality/codec/language tags,
      *  episode markers, leading category prefixes like "EN - ". */
     public static String cleanTitle(String name) {
         if (name == null) return "";
+        synchronized (CLEAN_CACHE) {
+            String hit = CLEAN_CACHE.get(name);
+            if (hit != null) return hit;
+        }
+        String cleaned = cleanTitleUncached(name);
+        synchronized (CLEAN_CACHE) {
+            CLEAN_CACHE.put(name, cleaned);
+        }
+        return cleaned;
+    }
+
+    private static String cleanTitleUncached(String name) {
         String t = name.trim();
-        t = t.replaceAll("(?i)^\\s*(EN|AR|FR|DE|ES|IT|TR|NL|PT|RU|HI|UR|MULTI|VOSTFR|VF|VO)\\s*[-|:]\\s*", "");
-        t = t.replaceAll("(?i)\\bS\\d{1,2}\\s*E\\d{1,3}\\b.*$", "");
-        t = t.replaceAll("\\s*\\(\\d{4}\\).*$", "");
+        t = P_LANG_PREFIX.matcher(t).replaceAll("");
+        t = P_EPISODE.matcher(t).replaceAll("");
+        t = P_YEAR_TAIL.matcher(t).replaceAll("");
         // Provider bracket tags anywhere: [Not 24/7] [Geo-blocked] [HD]...
-        t = t.replaceAll("\\s*\\[[^\\]]*\\]", " ");
-        t = t.replaceAll("(?i)\\b(undefined|geo[- ]?blocked|not 24/7)\\b", " ");
-        t = t.replaceAll("(?i)\\s*[-|:]?\\s*(WEB-DL|WEBRip|BluRay|BRRip|HDRip|DVDRip|HDTV|CAM|TS|4K|2160p|1080p|720p|480p|x264|x265|HEVC|HDR|DUBBED|SUBBED|MULTI|PROPER|REPACK).*$", "");
-        t = t.replaceAll("\\s+", " ").trim();
+        t = P_BRACKET_TAG.matcher(t).replaceAll(" ");
+        t = P_JUNK_WORD.matcher(t).replaceAll(" ");
+        t = P_QUALITY_TAIL.matcher(t).replaceAll("");
+        t = P_SPACES.matcher(t).replaceAll(" ").trim();
         // Dangling open bracket left by tail stripping ("Title ("): cut it.
         int open = Math.max(t.lastIndexOf('('), t.lastIndexOf('['));
         if (open >= 0 && t.indexOf(open == t.lastIndexOf('(') ? ')' : ']', open) < 0)
             t = t.substring(0, open).trim();
-        t = t.replaceAll("[\\s\\-|:(\\[]+$", "").trim();
+        t = P_DANGLING.matcher(t).replaceAll("").trim();
         return t.isEmpty() ? name.trim() : t;
     }
 
@@ -46,13 +101,12 @@ public final class TmdbPolicy {
     /** Lowercase, accent-folded, punctuation-free form for comparison. */
     public static String normalize(String s) {
         if (s == null) return "";
-        String n = Normalizer.normalize(s, Normalizer.Form.NFD)
-                .replaceAll("\\p{Mn}+", "");
-        n = n.toLowerCase(Locale.ROOT)
-                .replace("&", " and ")
-                .replaceAll("[^\\p{L}\\p{N} ]+", " ")
-                .replaceAll("\\s+", " ").trim();
-        n = n.replaceFirst("^(the|a|an) ", "");
+        String n = P_MARKS.matcher(
+                Normalizer.normalize(s, Normalizer.Form.NFD)).replaceAll("");
+        n = n.toLowerCase(Locale.ROOT).replace("&", " and ");
+        n = P_NON_WORD.matcher(n).replaceAll(" ");
+        n = P_SPACES.matcher(n).replaceAll(" ").trim();
+        n = P_ARTICLE.matcher(n).replaceFirst("");
         return n;
     }
 
@@ -83,8 +137,8 @@ public final class TmdbPolicy {
         if (c.startsWith(p + " ") || p.startsWith(c + " ")) return 82;
         if (c.contains(p) || p.contains(c)) return 68;
         // Token overlap (Jaccard) for word-order / extra-word variants.
-        java.util.Set<String> a = new java.util.HashSet<>(java.util.Arrays.asList(p.split(" ")));
-        java.util.Set<String> b = new java.util.HashSet<>(java.util.Arrays.asList(c.split(" ")));
+        java.util.Set<String> a = new java.util.HashSet<>(java.util.Arrays.asList(P_SPACES.split(p)));
+        java.util.Set<String> b = new java.util.HashSet<>(java.util.Arrays.asList(P_SPACES.split(c)));
         java.util.Set<String> inter = new java.util.HashSet<>(a);
         inter.retainAll(b);
         java.util.Set<String> union = new java.util.HashSet<>(a);

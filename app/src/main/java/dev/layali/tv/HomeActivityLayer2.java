@@ -637,95 +637,175 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
 
 
 
+    // Trending bounds (perf audit 2026-12-27). The old seed built a
+    // Channel for EVERY Xtream item (~47k) on every rebuild: its stop
+    // conditions read movies/series lists that only the later filter
+    // loop filled, so they never fired. Now the seed is staged and
+    // bounded, each stage filtered before the next is even read, and
+    // a full pool is computed once per Home instance.
+    private static final int TREND_PER_KIND = 24;
+    private static final int TREND_TARGET = 18;
+    private static final int TREND_XTREAM_SEED_MAX = 480;
+    private static final java.util.regex.Pattern TREND_NON_WORD =
+            java.util.regex.Pattern.compile("[^a-z0-9 ]");
+    private static final java.util.regex.Pattern TREND_EP =
+            java.util.regex.Pattern.compile("(?i)^EP\\d+.*");
+    private final Object trendPoolLock = new Object();
+    private java.util.List<Channel> trendPoolCache; // guarded by trendPoolLock
+    private volatile boolean trendPoolCacheAdultOn;
+
     /** Trend pool from the owner's own sources: resident candidates
      *  + SQLite VOD/series pages + Xtream VOD/series, interleaved,
      *  adult/watched/live excluded, deduped. Resident catalogue alone
-     *  is live-heavy, so candidates alone left the row empty. */
+     *  is live-heavy, so candidates alone left the row empty.
+     *  Computed once while full (adult-filter toggle reopens it);
+     *  an incomplete pool may retry when more data has landed. */
     java.util.List<Channel> trendPool(java.util.List<Channel> candidates) {
+        boolean adultOn = CatalogAlternatives.adultFilterEnabled();
+        synchronized (trendPoolLock) {
+            if (trendPoolCache != null
+                    && trendPoolCache.size() >= TREND_TARGET
+                    && adultOn == trendPoolCacheAdultOn)
+                return new ArrayList<>(trendPoolCache);
+            java.util.List<Channel> pool =
+                    computeTrendPool(candidates, adultOn);
+            // Never shrink a proven pool on a thinner retry, and
+            // never serve a pool filtered under the other adult rule.
+            if (trendPoolCache == null
+                    || adultOn != trendPoolCacheAdultOn
+                    || pool.size() > trendPoolCache.size()) {
+                trendPoolCache = pool;
+                trendPoolCacheAdultOn = adultOn;
+            }
+            return new ArrayList<>(trendPoolCache);
+        }
+    }
+
+    private java.util.List<Channel> computeTrendPool(
+            java.util.List<Channel> candidates, boolean adultOn) {
         java.util.List<Channel> movies = new ArrayList<>();
         java.util.List<Channel> series = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         java.util.Set<String> adultAllowed =
                 CatalogAlternatives.adultAllowedLabels();
-        boolean adultOn = CatalogAlternatives.adultFilterEnabled();
-        java.util.List<Channel> seed = new ArrayList<>();
-        if (candidates != null) seed.addAll(candidates);
-        // Resident catalogue scan behind the candidates: the first
-        // candidate page can be all 24/7/PrimeVideo junk, and a
-        // filtered-empty pool hid the row (v1.124-v1.128 proofs).
-        // The filter loop stops once both kinds are full.
-        // Deep DB pages behind the junk head (resident list is
-        // live-heavy; VOD lives in SQLite). Filters skip the head.
-        // Bounded: copying the whole resident catalogue here OOM-
-        // exited the app on the owner's TV (v1.130 proof).
-        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_MOVIE, 2000));
-        seed.addAll(CatalogPublish.dbPageByKind(Channel.KIND_SERIES, 2000));
-        // No raw DB page seed: its order is catalogue junk first
-        // (PrimeVideo Serie info/EP cards, v1.122/v1.123 proofs).
-        // Candidates (resident, hero-proven) + Xtream VOD/series
-        // with real covers are the trending pool.
+        // Stage order is the old seed order (candidates, DB movies,
+        // DB series, Xtream), but a stage is only read while its
+        // kind still has room: a full kind costs no SQLite page and
+        // no Xtream scan. Deep DB pages sit behind the junk head
+        // (resident list is live-heavy; VOD lives in SQLite) and the
+        // filters skip that head (v1.124-v1.128 proofs). Bounded:
+        // copying the whole resident catalogue here OOM-exited the
+        // app on the owner's TV (v1.130 proof).
+        if (candidates != null)
+            trendAdd(candidates, movies, series, seen, adultAllowed, adultOn);
+        if (movies.size() < TREND_PER_KIND)
+            trendAdd(CatalogPublish.dbPageByKind(Channel.KIND_MOVIE, 2000),
+                    movies, series, seen, adultAllowed, adultOn);
+        if (series.size() < TREND_PER_KIND)
+            trendAdd(CatalogPublish.dbPageByKind(Channel.KIND_SERIES, 2000),
+                    movies, series, seen, adultAllowed, adultOn);
+        // Xtream covers only fill a remaining gap, capped per kind:
+        // 480 constructed Channels worst case, never the whole
+        // ~47k catalogue. Items are resident only if the viewer has
+        // entered Movies/Series (no Home prefetch any more).
         try {
             Source xs = XtreamCatalog.resolveSource();
             String prefix = XtreamCatalog.moviePrefix(xs);
-            for (XtreamCatalog.VodItem it : XtreamCatalog.vodItems()) {
-                if (movies.size() >= 24) break;
-                String url = prefix.isEmpty() ? ""
-                        : prefix + it.id + "." + XtreamCatalog.extOrMp4(it.ext);
-                // Group token carries the kind: an empty group made
-                // kind() LIVE and candidateOk dropped every Xtream
-                // title, leaving trending empty (v1.125 proof).
-                seed.add(new Channel(it.name, url, "Movies",
-                        it.icon == null ? "" : it.icon, "", "", "", it.id, "",
-                        it.rating == null ? "" : it.rating));
+            if (movies.size() < TREND_PER_KIND) {
+                int seeded = 0;
+                for (XtreamCatalog.VodItem it : XtreamCatalog.vodItems()) {
+                    if (seeded >= TREND_XTREAM_SEED_MAX
+                            || movies.size() >= TREND_PER_KIND) break;
+                    seeded++;
+                    String url = prefix.isEmpty() ? ""
+                            : prefix + it.id + "." + XtreamCatalog.extOrMp4(it.ext);
+                    // Group token carries the kind: an empty group made
+                    // kind() LIVE and candidateOk dropped every Xtream
+                    // title, leaving trending empty (v1.125 proof).
+                    trendAddOne(new Channel(it.name, url, "Movies",
+                            it.icon == null ? "" : it.icon, "", "", "", it.id, "",
+                            it.rating == null ? "" : it.rating),
+                            movies, series, seen, adultAllowed, adultOn);
+                }
             }
-            for (XtreamCatalog.SeriesItem it : XtreamCatalog.seriesItems()) {
-                if (series.size() >= 24) break;
-                seed.add(new Channel(it.name, "", "Series",
-                        it.cover == null ? "" : it.cover, "", "", "", it.id, "",
-                        it.rating == null ? "" : it.rating));
+            if (series.size() < TREND_PER_KIND) {
+                int seeded = 0;
+                for (XtreamCatalog.SeriesItem it : XtreamCatalog.seriesItems()) {
+                    if (seeded >= TREND_XTREAM_SEED_MAX
+                            || series.size() >= TREND_PER_KIND) break;
+                    seeded++;
+                    trendAddOne(new Channel(it.name, "", "Series",
+                            it.cover == null ? "" : it.cover, "", "", "", it.id, "",
+                            it.rating == null ? "" : it.rating),
+                            movies, series, seen, adultAllowed, adultOn);
+                }
             }
         } catch (Throwable ignored) { /* Xtream optional */ }
-        for (Channel c : seed) {
-            if (movies.size() >= 24 && series.size() >= 24) break;
-            if (c == null || !HomeHelpers.candidateOk(c)) continue;
-            if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
-            if (HeroCarousel.isWatched(c)) continue;
-            // 24/7 loop channels are live streams dressed as movies;
-            // trending is real movies/series only (v1.121 proof).
-            if (c.name != null && c.name.trim().startsWith("24/7")) continue;
-            // Episode/info junk never trends (v1.122 proof showed
-            // EP05/PrimeVideo info cards). No-logo titles stay: M3U
-            // VOD often has no tvg-logo and the card falls back to a
-            // clean title poster (requiring logo emptied the row).
-            String nm = c.name == null ? "" : c.name.trim();
-            String low = nm.toLowerCase().replaceAll("[^a-z0-9 ]", " ").trim();
-            // Live channels misfiled as movies carry quality tokens.
-            if (low.contains(" fhd") || low.contains(" hd ")
-                    || low.startsWith("n1 ") || low.contains(" play ")) continue;
-            if (nm.matches("(?i)^EP\\d+.*") || low.contains("primevideo")
-                    || low.contains(" serie info") || low.endsWith(" info")
-                    || nm.contains("-=") || nm.contains("=-")
-                    || low.equals("alex") || low.contains("sky cinema")
-                    || low.endsWith(" movies") || low.endsWith(" series")) continue;
-            if (!seen.add(low)) continue; // Alex xN dedupe by title
-            if (c.kind() == Channel.KIND_MOVIE && movies.size() < 24) movies.add(c);
-            else if (c.kind() == Channel.KIND_SERIES && series.size() < 24) series.add(c);
-        }
         java.util.List<Channel> out = new ArrayList<>();
-        for (int i = 0; out.size() < 18
+        for (int i = 0; out.size() < TREND_TARGET
                 && (i < movies.size() || i < series.size()); i++) {
             if (i < movies.size()) out.add(movies.get(i));
-            if (out.size() < 18 && i < series.size()) out.add(series.get(i));
+            if (out.size() < TREND_TARGET && i < series.size())
+                out.add(series.get(i));
         }
         return out;
     }
 
-    /** Rebuild trend row off the catalogue path (Xtream prefetch
-     *  lands seconds after Home opens). */
+    private void trendAdd(java.util.List<Channel> seed,
+            java.util.List<Channel> movies, java.util.List<Channel> series,
+            java.util.Set<String> seen,
+            java.util.Set<String> adultAllowed, boolean adultOn) {
+        if (seed == null) return;
+        for (Channel c : seed) {
+            if (movies.size() >= TREND_PER_KIND
+                    && series.size() >= TREND_PER_KIND) break;
+            trendAddOne(c, movies, series, seen, adultAllowed, adultOn);
+        }
+    }
+
+    private void trendAddOne(Channel c,
+            java.util.List<Channel> movies, java.util.List<Channel> series,
+            java.util.Set<String> seen,
+            java.util.Set<String> adultAllowed, boolean adultOn) {
+        if (c == null || !HomeHelpers.candidateOk(c)) return;
+        if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) return;
+        if (HeroCarousel.isWatched(c)) return;
+        // 24/7 loop channels are live streams dressed as movies;
+        // trending is real movies/series only (v1.121 proof).
+        if (c.name != null && c.name.trim().startsWith("24/7")) return;
+        // Episode/info junk never trends (v1.122 proof showed
+        // EP05/PrimeVideo info cards). No-logo titles stay: M3U
+        // VOD often has no tvg-logo and the card falls back to a
+        // clean title poster (requiring logo emptied the row).
+        String nm = c.name == null ? "" : c.name.trim();
+        String low = TREND_NON_WORD.matcher(
+                nm.toLowerCase(Locale.ROOT)).replaceAll(" ").trim();
+        // Live channels misfiled as movies carry quality tokens.
+        if (low.contains(" fhd") || low.contains(" hd ")
+                || low.startsWith("n1 ") || low.contains(" play ")) return;
+        if (TREND_EP.matcher(nm).matches() || low.contains("primevideo")
+                || low.contains(" serie info") || low.endsWith(" info")
+                || nm.contains("-=") || nm.contains("=-")
+                || low.equals("alex") || low.contains("sky cinema")
+                || low.endsWith(" movies") || low.endsWith(" series")) return;
+        if (!seen.add(low)) return; // Alex xN dedupe by title
+        if (c.kind() == Channel.KIND_MOVIE && movies.size() < TREND_PER_KIND)
+            movies.add(c);
+        else if (c.kind() == Channel.KIND_SERIES
+                && series.size() < TREND_PER_KIND) series.add(c);
+    }
+
+    /** Rebuild trend row off the catalogue path while the pool is
+     *  still incomplete (catalogue landing seconds after Home opens).
+     *  A full row is final for this Home instance: no thread, no
+     *  recompute, no view rebuild (perf audit 2026-12-27). */
     java.util.List<Channel> lastTrendPool = new ArrayList<>();
 
     void refreshTrendRow() {
         if (liveMode) return;
+        if (lastTrendPool.size() >= TREND_TARGET
+                && CatalogAlternatives.adultFilterEnabled()
+                        == trendPoolCacheAdultOn) return;
         new Thread(() -> {
             // Merge with the last proven pool: a refresh whose Xtream
             // load has not landed must never erase a showing row
@@ -742,27 +822,37 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
      *  tap/OK opens details. Empty = hidden quietly. */
     void buildTrendRow(List<Channel> items) {
         if (trendBox == null || trendRow == null || liveMode) return;
+        // Same pool objects already on screen: rebuilding 18 cards
+        // (and rebinding their posters) on every refresh/republish
+        // was pure churn. Identity, not title equality, so a source
+        // refresh with new objects still rebuilds.
+        boolean samePool = items != null
+                && items.size() == lastTrendPool.size() && !items.isEmpty();
+        if (samePool) for (int i = 0; i < items.size(); i++)
+            if (items.get(i) != lastTrendPool.get(i)) { samePool = false; break; }
         if (items != null && !items.isEmpty()) lastTrendPool = new ArrayList<>(items);
         if (StoreSettings.settingInt("trendrow", 0) != 0) {
             trendBox.setVisibility(View.GONE);
             return;
         }
-        int focusIdx = getCurrentFocus() != null
-                && HomeHelpers.isInside(trendRow, getCurrentFocus())
-                ? HomeHelpers.focusedRowCardIdx(getCurrentFocus()) : -1;
-        boolean hadFocus = focusIdx >= 0;
-        trendRow.removeAllViews();
         java.util.List<Channel> shownItems = new ArrayList<>();
         if (items != null) for (Channel c : items) {
             if (c == null || c.kind() == Channel.KIND_LIVE) continue;
             shownItems.add(c);
-            if (shownItems.size() >= 18) break;
+            if (shownItems.size() >= TREND_TARGET) break;
         }
         if (shownItems.isEmpty()) {
             trendBox.setVisibility(View.GONE);
             if ("oneRowHidden".equals(trendBox.getTag())) trendBox.setTag(null);
             return;
         }
+        if (samePool && trendBox.getVisibility() == View.VISIBLE
+                && trendRow.getChildCount() == shownItems.size()) return;
+        int focusIdx = getCurrentFocus() != null
+                && HomeHelpers.isInside(trendRow, getCurrentFocus())
+                ? HomeHelpers.focusedRowCardIdx(getCurrentFocus()) : -1;
+        boolean hadFocus = focusIdx >= 0;
+        trendRow.removeAllViews();
         final boolean tv = UiAdaptive.capabilities(this).tv;
         final int w = tv ? 120 : 104;
         final int pad = 7;
@@ -800,7 +890,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             art.setHideInitials(true);
             plate.addView(art, new FrameLayout.LayoutParams(MATCH, MATCH));
             art.bind(c);
-            A11y.describe(item, TmdbPolicy.cleanTitle(c.name));
+            A11y.describe(item, c.cleanTitle());
             installCardFocus(item, null, null, 1.08f,
                     () -> showSelectedDetail(c, ""));
             item.setOnClickListener(v -> {

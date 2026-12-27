@@ -86,18 +86,13 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
         else {
             CatalogSources.ensureLoaded(this);
             catalogDataSig = computeCatalogSig();
-            // Prefetch Movies/Series catalogues in background so first open
-            // is warm (disk-cache parse off the section-open path).
-            postDelayed(() -> {
-                if (isFinishing()) return;
-                if (XtreamCatalog.hasXtreamSource()) {
-                    // Trend pool is candidates + Xtream covers: rebuild
-                    // the row when each catalogue actually lands, not
-                    // on a fixed timer that can fire before the load.
-                    XtreamCatalog.loadVod(this, () -> { if (!isFinishing()) refreshTrendRow(); });
-                    XtreamCatalog.loadSeries(this, () -> { if (!isFinishing()) refreshTrendRow(); });
-                }
-            }, 4000); // VOD prefetch deferred past first frame (v1.98)
+            // No VOD/Series prefetch from Home (perf audit 2026-12-27):
+            // the old 4s timer loaded both Xtream catalogues (~47k
+            // items resident) even when the viewer only watched Live,
+            // crowding the first minute. Each catalogue now loads on
+            // first entry to its section (BrowseActivity.onCreate),
+            // where the instant first page covers the parse; Trending
+            // seeds from candidates + SQLite pages meanwhile.
             postDelayed(() -> { if (!isFinishing()) refreshTrendRow(); }, 7000);
             postDelayed(() -> { if (!isFinishing()) refreshTrendRow(); }, 25000);
         }

@@ -108,6 +108,11 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         pb.setPreferredAudioLanguages(langs);
         pb.setPreferredAudioMimeTypes("audio/mp4a-latm", "audio/mpeg", "audio/ac3", "audio/eac3", "audio/vnd.dts", "audio/opus");
         pb.setPreferredTextLanguages(PlayerFormats.preferredSubLangs());
+        // Undetermined-language and DEFAULT-flagged text tracks
+        // must be selectable (they used to be skipped silently);
+        // the scored fallback in applySavedChoices covers the rest.
+        pb.setSelectUndeterminedTextLanguage(true);
+        pb.setIgnoredTextSelectionFlags(0);
         // Subtitles auto-select by preferred language (saved per-channel choice wins);
         // only the global Off setting (sublang=3) disables the text renderer.
         pb.setTrackTypeDisabled(C.TRACK_TYPE_TEXT,
@@ -345,6 +350,18 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         audioTrackDisabled = false;
         textTrackDisabled = false;
         pendingSubs = null;
+        // Per-title subtitle state: a new title starts with no
+        // attached external subtitles, no fetch attempt, and a
+        // clean text selector (the previous title's manual Off /
+        // override must not leak into it). Same title (manual
+        // server switch, reopen) keeps its attached subtitles.
+        if (!c.key().equals(subTitleKey)) {
+            subTitleKey = c.key();
+            attachedSubs = null;
+            subFetchState = SubtitleFetcher.SUB_IDLE;
+            subFetchAttempted = false;
+        }
+        resetTextSelectorForTitle();
         playbackStartedAt = SystemClock.elapsedRealtime();
         if (errorText != null) errorText.setText(R.string.player_failed);
         errorBox.setVisibility(View.GONE);
@@ -394,18 +411,28 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         hideTracks();
         hideGuide();
         Channel ch = list.get(pos);
+        // A stale auto-pick override from the previous copy must
+        // not block this copy's selection; a saved manual choice
+        // (descriptor or "off") re-applies in applySavedChoices.
+        if (trackSelector != null
+                && StoreTracks.trackChoice(ch.key(), C.TRACK_TYPE_TEXT).isEmpty()) {
+            DefaultTrackSelector.Parameters.Builder b =
+                    trackSelector.buildUponParameters();
+            b.clearOverridesOfType(C.TRACK_TYPE_TEXT);
+            trackSelector.setParameters(b.build());
+        }
         String marker = forcedUrl != null ? forcedUrl : (ch.url == null ? "" : ch.url);
         if (marker.startsWith("stalker://") || marker.startsWith("stremio://")) {
             stopOldSource(); // nothing plays under the resolve spinner
             spinner.setVisibility(View.VISIBLE);
-            // Overall deadline covers resolve (incl. the subtitle
-            // fetch inside it) + buffering: a hung addon must fail
-            // over / error, never spin forever (checkBufferTimeout).
-            final int token = beginAsyncStart(false, marker);
+            // Overall deadline covers resolve + buffering: a hung
+            // addon must fail over / error, never spin forever
+            // (checkBufferTimeout). Subtitles are NOT part of it:
+            // they fetch in the background after playback starts.
+            final int token = beginAsyncStart(marker);
             new Thread(() -> {
                 String resolved = null;
                 String err = null;
-                java.util.List<SubtitleFetcher.Sub> osSubs = null;
                 try {
                     // Resolve through the record's ORIGIN source (its label), not the
                     // active source — a stremio:// rep from a non-active addon must
@@ -420,11 +447,6 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                     resolved = marker.startsWith("stalker://")
                             ? StalkerClient.resolveStream(s, marker.substring("stalker://".length()))
                             : StremioClient.resolveStreamUrl(s, marker);
-                    if (resolved != null && StremioClient.subsForStream(resolved).isEmpty()) {
-                        try {
-                            osSubs = SubsHub.fetchAll(getApplicationContext(), ch.name, ch.group, PlayerFormats.preferredSubLangs());
-                        } catch (Exception ignored) { Guard.ignored("player", ignored); }
-                    }
                 } catch (Exception e) {
                     err = e.getMessage() != null && !e.getMessage().isEmpty()
                             ? e.getMessage() : e.getClass().getSimpleName();
@@ -432,20 +454,26 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                 }
                 final String r = resolved;
                 final String fe = err;
-                final java.util.List<SubtitleFetcher.Sub> osFinal = osSubs;
                 h.post(() -> {
                     if (player == null || gen != playGen
                             || token != asyncToken) return; // stale/timed out
                     endAsyncStart();
                     if (r != null) {
-                        java.util.List<SubtitleFetcher.Sub> sl = StremioClient.subsForStream(r);
-                        if (sl.isEmpty() && osFinal != null) sl = osFinal;
-                        if (!sl.isEmpty() && StoreSettings.settingInt("sublang", 0) != 3) {
-                            String[] prio = PlayerFormats.preferredSubLangs();
-                            sl.sort((a, b) -> Integer.compare(PlayerFormats.prioIndex(prio, a.lang), PlayerFormats.prioIndex(prio, b.lang)));
-                            pendingSubs = sl;
+                        // Addon subtitles ride the first start,
+                        // cross-host included (isolated factory in
+                        // buildSource, never dropped).
+                        java.util.List<SubtitleFetcher.Sub> sl =
+                                StremioClient.subsForStream(r);
+                        if (!sl.isEmpty()
+                                && StoreSettings.settingInt("sublang", 0) != 3) {
+                            pendingSubs = SubtitleFetcher.mergeSubs(null,
+                                    sl, PlayerFormats.preferredSubLangs());
                         }
                         startWithUrl(r);
+                        // Missing top language (or none at all):
+                        // background fetch, late attach. No sidecar
+                        // probe against an addon CDN URL.
+                        fetchExternalSubs(false, false, null);
                     } else {
                         // Resolve failed (e.g. addon returns no-stream): try the next
                         // alternative of the SAME channel before giving up/zapping away.
@@ -461,49 +489,16 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
             }).start();
             return;
         }
-        // VOD (any container incl. HLS): probe sidecar subtitles first, then OpenSubtitles.
-        if (StoreSettings.settingInt("sublang", 0) != 3 && !"live".equals(contentModeStr)) {
-            stopOldSource(); // nothing plays under the subtitle probe
-            spinner.setVisibility(View.VISIBLE);
-            final String directUrl = marker;
-            final int token = beginAsyncStart(true, directUrl);
-            // Probe cap (~3 s): subtitles are optional, playback is
-            // not. Past the cap start without subs under the same
-            // generation/deadline; endAsyncStart bumps the token so
-            // the late probe result cannot restart playback.
-            postDelayed(() -> {
-                if (player == null || gen != playGen
-                        || token != asyncToken || !asyncStartPending) return;
-                Guard.log(Level.WARN, "player",
-                        "subtitle probe cap: starting without subtitles");
-                endAsyncStart();
-                pendingSubs = null;
-                startWithUrl(directUrl);
-            }, SUBTITLE_PROBE_TIMEOUT_MS);
-            new Thread(() -> {
-                java.util.List<SubtitleFetcher.Sub> subs =
-                        SubtitleFetcher.probeSidecars(directUrl, PlayerFormats.preferredSubLangs());
-                if (subs.isEmpty()) {
-                    try {
-                        subs = SubsHub.fetchAll(getApplicationContext(), ch.name, ch.group, PlayerFormats.preferredSubLangs());
-                    } catch (Exception ignored) { Guard.ignored("player", ignored); }
-                }
-                final java.util.List<SubtitleFetcher.Sub> fsubs = subs;
-                h.post(() -> {
-                    if (player == null || gen != playGen
-                            || token != asyncToken
-                            || pos < 0 || pos >= list.size()) return; // stale/capped
-                    endAsyncStart();
-                    pendingSubs = fsubs.isEmpty() ? null : fsubs;
-                    startWithUrl(directUrl);
-                });
-            }).start();
-            return;
-        }
+        // Direct URL (live or VOD, any container incl. HLS):
+        // playback starts NOW. External subtitles for VOD fetch in
+        // the background and attach late — the old 3 s probe cap
+        // discarded results whose provider budget is 9 s, which
+        // is why subtitles silently never appeared (audit
+        // 2026-12-27).
         asyncStartPending = false;
         startWithUrl(marker);
+        fetchExternalSubs(false, true, marker);
     }
-
 
     void toggleTracks(int type) {
         if (trackPanel != null && trackPanel.getVisibility() == View.VISIBLE && currentTrackType == type) {
@@ -594,23 +589,15 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
     }
 
 
-    /** Overall async-start deadline expired (~20 s of resolve /
-     *  probe with no playback started). A subtitle probe that
-     *  somehow outlived its ~3 s cap simply starts without subs;
-     *  a hung resolve invalidates the generation (its late result
-     *  is discarded) and fails over to another copy or errors. */
+    /** Overall async-start deadline expired (~20 s of resolve
+     *  with no playback started): a hung resolve invalidates the
+     *  generation (its late result is discarded) and fails over
+     *  to another copy or errors. Subtitles never gate the start,
+     *  so they have no timeout path here. */
     void onAsyncStartTimeout() {
         String marker = asyncMarker;
-        boolean probe = asyncIsProbe;
         endAsyncStart(); // token bump: late result is discarded
         bufferDeadlineAt = 0;
-        if (probe) {
-            Guard.log(Level.WARN, "player",
-                    "subtitle probe overall timeout: starting without subtitles");
-            pendingSubs = null;
-            if (marker != null && !marker.isEmpty()) startWithUrl(marker);
-            return;
-        }
         Guard.count("player.resolveTimeout");
         Guard.log(Level.ERROR, "player",
                 "stream resolve exceeded overall deadline ("
@@ -945,6 +932,10 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
             audioTrackDisabled = false;
             textTrackDisabled = false;
             pendingSubs = null;
+            // Same title, new copy: attached external subtitles
+            // stay, but the text selector starts clean (a text
+            // error on the old copy must not disable this one).
+            resetTextSelectorForTitle();
             recovery.reset();
             qualityDowngraded = false;
             playbackStartedAt = SystemClock.elapsedRealtime();

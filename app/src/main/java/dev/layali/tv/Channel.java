@@ -16,6 +16,11 @@ public final class Channel {
 
     /** Cached content classification (live/movie/series), -1 until first use. */
     private int kindCache = -1;
+    /** Cached clean title (TmdbPolicy.cleanTitle), null until first
+     *  use: poster binds asked for it repeatedly and each ask ran 8
+     *  regexes on the UI thread (perf audit 2026-12-27). Lazy, so a
+     *  resident catalogue that is never bound pays nothing. */
+    private volatile String cleanTitleCache;
     public static final int KIND_LIVE = 0;
     public static final int KIND_MOVIE = 1;
     public static final int KIND_SERIES = 2;
@@ -57,7 +62,19 @@ public final class Channel {
 
     /** Copy of this channel tagged with its origin source (for unified alternatives). */
     public Channel withSource(String source) {
-        return new Channel(name, url, group, logo, ua, referrer, cookie, epgId, source, rating);
+        Channel copy = new Channel(name, url, group, logo, ua, referrer, cookie, epgId, source, rating);
+        copy.cleanTitleCache = cleanTitleCache; // same name, same clean title
+        return copy;
+    }
+
+    /** Provider name with tails stripped, computed once per channel. */
+    public String cleanTitle() {
+        String t = cleanTitleCache;
+        if (t == null) {
+            t = TmdbPolicy.cleanTitle(name);
+            cleanTitleCache = t;
+        }
+        return t;
     }
 
     /** Stable key used for favourites / last played. Never contains credentials. */

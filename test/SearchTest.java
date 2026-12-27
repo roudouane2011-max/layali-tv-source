@@ -124,6 +124,45 @@ public class SearchTest {
         check("like pattern escapes",
                 "%a\\%b\\_c\\\\d%".equals(SearchPolicy.likePattern("a%b_c\\d")));
 
+        // --- Audit 2026-12-27 fix 7: early stop, cancellation,
+        // snapshot, normalized-column pattern. ---
+        // Cap reached in the only in-scope bucket: scan stops early,
+        // stored rail bounded, count is a lower bound (truncated).
+        java.util.List<Channel> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 50; i++)
+            many.add(new Channel("Star Film " + i,
+                    "http://x/movie/" + i + ".mp4", "Movies", ""));
+        r = SearchPolicy.search(many, "star", "movies", 3);
+        check("early stop at cap", r.movies.size() == 3 && r.truncated
+                && r.counts[Channel.KIND_MOVIE] == 3);
+        check("full scope logic",
+                r.full("movies", 3) && !r.full("", 3) && !r.full("series", 3));
+        // Exact fit at end of rows is not truncated.
+        r = SearchPolicy.search(many.subList(0, 3), "star", "movies", 3);
+        check("exact cap not truncated", r.movies.size() == 3 && !r.truncated);
+        // Cancellation reaches the loop: probe flips after 5 rows,
+        // so only the first rows are ever examined.
+        final int[] probes = {0};
+        r = SearchPolicy.search(many, "star", "movies", 300,
+                () -> ++probes[0] > 5);
+        check("cancellation stops scan", r.movies.size() == 5
+                && probes[0] == 6);
+        // Snapshot is independent of later mutation (progressive UI).
+        SearchPolicy.Result live = SearchPolicy.search(rows, "star", "", 300);
+        SearchPolicy.Result snap = live.snapshot();
+        live.add(new Channel("Star Extra", "http://x/movie/99.mp4",
+                "Movies", ""), -1, "", 300);
+        check("snapshot independent", snap.movies.size() == 2
+                && live.movies.size() == 3
+                && snap.counts[Channel.KIND_MOVIE] == 2);
+        // Normalized-column pattern: exact Arabic (no fold wildcards),
+        // LIKE metacharacters still escaped.
+        check("norm pattern arabic exact",
+                "%الجزيره%".equals(SearchPolicy.normPattern(
+                        SearchPolicy.normalize("الجزيرة"))));
+        check("norm pattern escapes",
+                "%a\\%b\\_c\\\\d%".equals(SearchPolicy.normPattern("a%b_c\\d")));
+
         // Wiring: the screen must read SQLite + both Xtream lists and
         // trigger their loads; resident-only was the defect.
         String pkg = "app/src/main/java/dev/layali/tv/";
@@ -140,6 +179,21 @@ public class SearchTest {
                         && search.contains("XtreamCatalog.loadSeries"));
         check("search reruns on catalogue publish",
                 search.contains("onCatalog") && search.contains("lastSearchGeneration"));
+        // Fix 7 wiring: instant feedback, latest-only single thread,
+        // staged publish, LIMIT-paged SQL over normalized columns.
+        check("search instant feedback",
+                search.contains("جارٍ البحث") && search.contains("showSearching()"));
+        check("search latest-only executor",
+                search.contains("newSingleThreadExecutor")
+                        && !search.contains("new Thread("));
+        check("search staged publish",
+                search.contains("publishStage(token, res, xtSer, false)"));
+        check("db search limit paged",
+                db.contains("LIMIT \" + SEARCH_PAGE")
+                        && db.contains("id>? AND "));
+        check("db normalized columns",
+                db.contains("name_norm") && db.contains("group_norm")
+                        && db.contains("normPattern"));
 
         System.out.println("SearchTest: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);

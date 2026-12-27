@@ -19,6 +19,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -49,8 +50,17 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
     private EditText search;
     private LinearLayout resultsBox;
     private TextView stateText;
+    private LinearLayout searchStatus; // spinner + «جارٍ البحث…» row
     private View accountHub;
     private volatile int searchToken; // read by the search thread to abort stale scans
+    /** Latest-only: ONE search thread ever. A queued stale query
+     *  sees its token superseded and never scans; a running stale
+     *  query is cancelled inside every loop via the token probe.
+     *  The old code spawned a thread per keystroke-query, so full
+     *  catalogue scans piled up concurrently. */
+    private final java.util.concurrent.ExecutorService searchExec =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final int CAP = 300; // stored rows per kind bucket
     private List<Channel> lastMovies = new ArrayList<>();
     private List<Channel> lastSeries = new ArrayList<>();
     private List<Channel> lastLive = new ArrayList<>();
@@ -99,6 +109,12 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
     @Override protected void onStop() {
         Catalog.clearListener(this);
         super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        searchToken++; // cancel any running scan inside its loops
+        searchExec.shutdownNow();
+        super.onDestroy();
     }
 
     /** Catalogue arrived/changed after the last search ran (it was
@@ -161,11 +177,43 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
         LinearLayout.LayoutParams toolp = new LinearLayout.LayoutParams(MATCH, WRAP);
         toolp.topMargin = dp(10);
         col.addView(tools, toolp);
+
+        // Instant visible feedback (audit 2026-12-27: search looked
+        // dead — no spinner, the start hint stayed up during the
+        // scan). Gold spinner + label in the column flow, so partial
+        // results below stay visible while later stages still run.
+        searchStatus = new LinearLayout(this);
+        searchStatus.setOrientation(LinearLayout.HORIZONTAL);
+        searchStatus.setGravity(Gravity.CENTER_VERTICAL);
+        searchStatus.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
+        ProgressBar spin = new ProgressBar(this);
+        spin.setIndeterminateTintList(
+                android.content.res.ColorStateList.valueOf(Theme.BRAND));
+        searchStatus.addView(spin, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        TextView searching = Theme.text(this,
+                getString(R.string.search_searching), 14, Theme.BRAND_SOFT, true);
+        LinearLayout.LayoutParams sglp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        sglp.setMarginStart(dp(8));
+        searchStatus.addView(searching, sglp);
+        searchStatus.setVisibility(View.GONE);
+        LinearLayout.LayoutParams sslp = new LinearLayout.LayoutParams(MATCH, WRAP);
+        sslp.topMargin = dp(10);
+        col.addView(searchStatus, sslp);
+
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c2) {}
             @Override public void onTextChanged(CharSequence s, int a, int b2, int c2) {}
             @Override public void afterTextChanged(Editable ed) {
                 cancelDelayed(searchTask);
+                if (ed.toString().trim().isEmpty()) {
+                    searchToken++; // kill any running scan now
+                    hideSearching();
+                    renderIdle();
+                    return;
+                }
+                // Feedback NOW, on the keystroke — not after the
+                // 250ms debounce and not after the slowest stage.
+                showSearching();
                 postDelayed(searchTask, 250);
             }
         });
@@ -262,42 +310,84 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
         }
     }
 
+    /** UI thread only. */
+    private void showSearching() {
+        if (searchStatus != null) searchStatus.setVisibility(View.VISIBLE);
+        if (stateText != null) stateText.setVisibility(View.GONE);
+    }
+
+    /** UI thread only. */
+    private void hideSearching() {
+        if (searchStatus != null) searchStatus.setVisibility(View.GONE);
+    }
+
+    /** One finished stage (or the final result) to the screen:
+     *  snapshot on the search thread, render on the UI thread, and
+     *  only while this query is still the latest. */
+    private void publishStage(int token, SearchPolicy.Result res,
+                              Set<Channel> xtSer, boolean done) {
+        SearchPolicy.Result snap = res.snapshot();
+        Set<Channel> xtSnap = Collections.newSetFromMap(new IdentityHashMap<>());
+        xtSnap.addAll(xtSer);
+        runOnUiThread(() -> {
+            if (isFinishing() || token != searchToken) return;
+            lastMovies = snap.movies;
+            lastSeries = snap.series;
+            lastLive = snap.live;
+            xtSeries = xtSnap;
+            if (done) hideSearching();
+            renderResults(snap, done);
+        });
+    }
+
     private void runSearch(final String q) {
         final int token = ++searchToken;
+        // Drop the pending debounce only when it would re-run this
+        // same query; a newer keystroke's debounce must survive a
+        // catalogue/Xtream callback re-running an older text.
+        if (search != null && q.equals(search.getText().toString().trim()))
+            cancelDelayed(searchTask);
         if (q.isEmpty()) {
-            renderIdle();
+            runOnUiThread(() -> {
+                if (token != searchToken) return;
+                hideSearching();
+                renderIdle();
+            });
             return;
         }
+        runOnUiThread(this::showSearching);
         lastSearchGeneration = Catalog.generation();
         maybeLoadXtream();
         final String scopeF = scope;
-        new Thread(() -> {
-            SearchPolicy.Result res = new SearchPolicy.Result();
-            Set<Channel> xtSer = Collections.newSetFromMap(new IdentityHashMap<>());
-            try {
-                collectResults(q, scopeF, token, res, xtSer);
-            } catch (Throwable t) {
-                // Never die silently with stale results on screen.
-                Guard.log(Level.WARN, "search", "search failed: "
-                        + t.getClass().getSimpleName());
-            }
-            runOnUiThread(() -> {
-                if (isFinishing() || token != searchToken) return;
-                lastMovies = res.movies;
-                lastSeries = res.series;
-                lastLive = res.live;
-                xtSeries = xtSer;
-                renderResults(res);
+        try {
+            searchExec.execute(() -> {
+                // Queued behind a newer query: never scan at all.
+                if (token != searchToken) return;
+                SearchPolicy.Result res = new SearchPolicy.Result();
+                Set<Channel> xtSer = Collections.newSetFromMap(new IdentityHashMap<>());
+                try {
+                    collectResults(q, scopeF, token, res, xtSer);
+                } catch (Throwable t) {
+                    // Never die silently with stale results on screen.
+                    Guard.log(Level.WARN, "search", "search failed: "
+                            + t.getClass().getSimpleName());
+                }
+                if (token == searchToken) publishStage(token, res, xtSer, true);
             });
-        }).start();
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // Screen destroyed while a catalogue callback re-ran us.
+            Guard.ignored("search", ignored);
+        }
     }
 
     /**
-     * One query over EVERY catalogue, deduped into res: resident
-     * representatives, the full SQLite catalogue (the resident list
-     * is live-first and capped, so VOD past the cap only exists
-     * there), Xtream VOD and Xtream series (series was never searched
-     * at all before). Background thread only.
+     * One query over EVERY catalogue, deduped into res, published
+     * stage by stage so the fast resident results are on screen
+     * while SQLite/Xtream still scan (the old code rendered once at
+     * the end: the fastest stage was hostage to the slowest).
+     * Latest-only: the token probe is checked inside every loop, and
+     * every stage stops early once all in-scope buckets hit the cap.
+     * Background thread only.
      */
     private void collectResults(String q, String scopeF, int token,
                                 SearchPolicy.Result res, Set<Channel> xtSer) {
@@ -305,15 +395,19 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
         final Set<String> adultAllowed = CatalogAlternatives.adultAllowedLabels();
         boolean adultOn = CatalogAlternatives.adultFilterEnabled();
         final boolean hideBad = StoreSettings.hideUnavailable();
-        final int cap = 300;
+        final SearchPolicy.Cancelled cancelled = () -> token != searchToken;
 
-        // 1) Resident representatives (already publish-gated).
+        // 1) Resident representatives (already publish-gated) — fast.
         for (Channel c : Catalog.get().all()) {
+            if (cancelled.cancelled()) return;
+            if (res.full(scopeF, CAP)) { res.truncated = true; break; }
             if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
             if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
-            if (SearchPolicy.matches(c, qn)) res.add(c, -1, scopeF, cap);
+            if (SearchPolicy.matches(c, qn)) res.add(c, -1, scopeF, CAP);
         }
-        if (token != searchToken) return;
+        if (cancelled.cancelled()) return;
+        publishStage(token, res, xtSer, false);
+        if (res.full(scopeF, CAP)) { res.truncated = true; return; }
 
         // 2) Full SQLite catalogue. DB rows are ungated, so the same
         // display gates the publish pass applies are re-applied here:
@@ -338,8 +432,12 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
                 Map<String, Boolean> disconnected = hideBad
                         ? CatalogHealth.disconnectedLabels()
                         : Collections.emptyMap();
+                // Mid-scan publish, throttled: a long DB scan still
+                // grows the rails instead of one silent wait.
+                final long[] lastPublish = {System.currentTimeMillis()};
+                final int[] lastTotal = {res.total()};
                 d.searchChannels(qn, c -> {
-                    if (token != searchToken) return false; // stale query: stop scan
+                    if (cancelled.cancelled()) return false; // stale: stop scan
                     if (!CatalogDb.labelPublishable(c.sourceName, enabledLabels,
                             sourcesUnreadable)) return true;
                     Source src = byLabel.get(c.sourceName);
@@ -352,15 +450,28 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
                     if (disconnected.containsKey(c.sourceName)) return true;
                     if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) return true;
                     if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) return true;
-                    res.add(c, -1, scopeF, cap);
+                    res.add(c, -1, scopeF, CAP);
+                    if (res.full(scopeF, CAP)) {
+                        res.truncated = true;
+                        return false; // cap reached: stop the SQL scan
+                    }
+                    long now = System.currentTimeMillis();
+                    if (res.total() > lastTotal[0]
+                            && now - lastPublish[0] >= 400) {
+                        lastPublish[0] = now;
+                        lastTotal[0] = res.total();
+                        publishStage(token, res, xtSer, false);
+                    }
                     return true;
-                });
+                }, cancelled);
             }
         } catch (Throwable t) {
             Guard.log(Level.WARN, "search", "db search failed: "
                     + t.getClass().getSimpleName());
         }
-        if (token != searchToken) return;
+        if (cancelled.cancelled()) return;
+        publishStage(token, res, xtSer, false);
+        if (res.full(scopeF, CAP)) { res.truncated = true; return; }
 
         // 3) Xtream VOD + series, honouring the source's own selection.
         Source xs = XtreamCatalog.resolveSource();
@@ -372,6 +483,8 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
                 cats.put(cat.id, cat.name);
             String prefix = XtreamCatalog.moviePrefix(xs);
             for (XtreamCatalog.VodItem it : XtreamCatalog.vodItems()) {
+                if (cancelled.cancelled()) return;
+                if (res.full(scopeF, CAP)) { res.truncated = true; break; }
                 String g = cats.get(it.categoryId);
                 if (Channel.looksLive(it.name, g == null ? "" : g)) continue;
                 if (!SearchPolicy.matches(it.name, g, qn)) continue;
@@ -381,8 +494,11 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
                         it.icon == null ? "" : it.icon, "", "", "", it.id, xsLabel,
                         it.rating == null ? "" : it.rating);
                 if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
-                res.add(c, Channel.KIND_MOVIE, scopeF, cap);
+                res.add(c, Channel.KIND_MOVIE, scopeF, CAP);
             }
+            if (cancelled.cancelled()) return;
+            publishStage(token, res, xtSer, false);
+            if (res.full(scopeF, CAP)) { res.truncated = true; return; }
         }
         if (("series".equals(scopeF) || scopeF.isEmpty())
                 && (xs == null || xs.showSeries)) {
@@ -390,21 +506,23 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
             for (XtreamCatalog.Category cat : XtreamCatalog.seriesCategories())
                 cats.put(cat.id, cat.name);
             for (XtreamCatalog.SeriesItem it : XtreamCatalog.seriesItems()) {
+                if (cancelled.cancelled()) return;
+                if (res.full(scopeF, CAP)) { res.truncated = true; break; }
                 String g = cats.get(it.categoryId);
                 if (!SearchPolicy.matches(it.name, g, qn)) continue;
                 Channel c = new Channel(it.name, "", g == null ? "" : g,
                         it.cover == null ? "" : it.cover, "", "", "", it.id, xsLabel,
                         it.rating == null ? "" : it.rating);
                 if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
-                if (res.add(c, Channel.KIND_SERIES, scopeF, cap)) xtSer.add(c);
+                if (res.add(c, Channel.KIND_SERIES, scopeF, CAP)) xtSer.add(c);
             }
         }
     }
 
-
     // ------------------------------------------------------------------ rendering
 
     private void renderIdle() {
+        hideSearching();
         resultsBox.removeAllViews();
         boolean tv = UiAdaptive.isTV(this);
         List<String> recents = loadRecents();
@@ -452,27 +570,40 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
         h.post(() -> { if (tv) { /* keep focus in field */ } });
     }
 
-    private void renderResults(SearchPolicy.Result res) {
+    private void renderResults(SearchPolicy.Result res, boolean done) {
         resultsBox.removeAllViews();
         boolean any = res.total() > 0;
+        if (!any && !done) {
+            // Still scanning later stages: the «جارٍ البحث…» row is
+            // the feedback; never flash "no results" mid-search.
+            stateText.setVisibility(View.GONE);
+            return;
+        }
         stateText.setVisibility(any ? View.GONE : View.VISIBLE);
         if (!any) {
             stateText.setText(R.string.state_no_results);
             return;
         }
-        if (!"series".equals(scope) && !lastMovies.isEmpty()) addRail(getString(R.string.mode_movies), lastMovies, res.counts[Channel.KIND_MOVIE], false, "movies");
-        if (!"movies".equals(scope) && !lastSeries.isEmpty()) addRail(getString(R.string.mode_series), lastSeries, res.counts[Channel.KIND_SERIES], false, "series");
-        if (scope.isEmpty() && !lastLive.isEmpty()) addRail(getString(R.string.nav_live), lastLive, res.counts[Channel.KIND_LIVE], true, "live");
+        // Counts are exact unless the scan stopped at the cap, when
+        // they are a lower bound and carry '+'.
+        String plus = res.truncated ? "+" : "";
+        if (!"series".equals(scope) && !lastMovies.isEmpty()) addRail(getString(R.string.mode_movies), lastMovies, res.counts[Channel.KIND_MOVIE], plus, false, "movies");
+        if (!"movies".equals(scope) && !lastSeries.isEmpty()) addRail(getString(R.string.mode_series), lastSeries, res.counts[Channel.KIND_SERIES], plus, false, "series");
+        if (scope.isEmpty() && !lastLive.isEmpty()) addRail(getString(R.string.nav_live), lastLive, res.counts[Channel.KIND_LIVE], plus, true, "live");
     }
 
     private LinearLayout addSectionTitle(String title, int count) {
+        return addSectionTitle(title, count, "");
+    }
+
+    private LinearLayout addSectionTitle(String title, int count, String plus) {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = Theme.text(this, title, 18, Theme.TEXT, true);
         head.addView(t, new LinearLayout.LayoutParams(0, WRAP, 1f));
         if (count >= 0) {
-            TextView c = Theme.text(this, String.valueOf(count), 12, Theme.MUTED, false);
+            TextView c = Theme.text(this, count + plus, 12, Theme.MUTED, false);
             head.addView(c);
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
@@ -496,7 +627,11 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private void addRail(String title, final List<Channel> items, int count, final boolean liveRail, final String browseMode) {
-        LinearLayout head = addSectionTitle(title, count);
+        addRail(title, items, count, "", liveRail, browseMode);
+    }
+
+    private void addRail(String title, final List<Channel> items, int count, String plus, final boolean liveRail, final String browseMode) {
+        LinearLayout head = addSectionTitle(title, count, plus);
         if (items.size() > 12) {
             TextView seeAll = Theme.text(this, getString(R.string.see_all) + " \u203A", 13, Theme.BRAND_SOFT, true);
             seeAll.setFocusable(true);
