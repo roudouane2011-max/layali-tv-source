@@ -302,7 +302,8 @@ test/                             91 صنفًا نقيًّا + 67 مجموعة +
 tools/gate.sh                     بوابة fail-closed (10 فحوص) قبل التغليف
 tools/run-tests.sh                مشغّل المجموعات النقية (لا يحتاج Android SDK)
 docs/                             BUILD · ARCHITECTURE · PRIVACY · SYNC-E2E ·
-                                  GRADLE-EQUIVALENCE · TV-NAV-UX-REPORT-AR · play/
+                                  GRADLE-EQUIVALENCE · TV-NAV-UX-REPORT-AR ·
+                                  LIVE-UI-REPORT-AR (دراسة صفحة البث) · play/
 supabase/                         3 ملفات SQL — مُعاد بناؤها من نداءات العميل،
                                   تُلصق فقط بعد مقارنتها بالمخطط الحي
 libs/                             jars الخط اليدوي المتقاعد (لا يقرأها Gradle)
