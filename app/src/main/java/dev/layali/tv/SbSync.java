@@ -707,10 +707,17 @@ public final class SbSync {
             String hashKey = "sb_hash_" + p.uuid;
             String updKey = "sb_updated_" + p.uuid;
             long updated = parseLong(StoreSession.accountPref(updKey));
-            if (!hash.equals(StoreSession.accountPref(hashKey))) {
+            // AUDIT-2: an unusable digest must never read as "unchanged".
+            // With "" == "" every payload looked identical after the first
+            // push and real changes were silently dropped. Treat it as
+            // changed (re-push) but do not store the bad digest, so the next
+            // round compares against a real value again.
+            boolean usable = SbCrypto.isValidDigest(hash);
+            if (!usable || !hash.equals(StoreSession.accountPref(hashKey))) {
                 updated = Math.max(System.currentTimeMillis(),
                     Math.max(p.updatedAt, updated + 1));
-                StoreSession.putAccountPref(hashKey, hash);
+                if (usable) StoreSession.putAccountPref(hashKey, hash);
+                else StoreSession.putAccountPref(hashKey, "");
                 StoreSession.putAccountPref(updKey, Long.toString(updated));
             }
             SbMerge.Record r = new SbMerge.Record();

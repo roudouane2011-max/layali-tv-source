@@ -252,7 +252,10 @@ public class GuideActivity extends LayaliActivity {
 
     private final class GuideView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.getDefault());
+        // Built once per view (it formats on every guide frame) and pinned to
+        // Locale.US: Locale.getDefault() put Arabic-Indic digits in the guide
+        // ruler while the player bar beside it stayed Western (P0-3).
+        private final SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.US);
 
         GuideView() { super(GuideActivity.this); }
 

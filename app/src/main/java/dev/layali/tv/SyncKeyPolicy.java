@@ -85,10 +85,14 @@ public final class SyncKeyPolicy {
     }
 
     /** Short account fingerprint for account-scoped local storage keys,
-     *  so switching accounts on one device never mixes keys/codes. */
+     *  so switching accounts on one device never mixes keys/codes.
+     *  AUDIT-2: a failed digest must not collapse to "" — two accounts would
+     *  then share one key namespace. Fall back to a length-tagged identity
+     *  hash of the id itself, which is still distinct per account. */
     public static String accountSuffix(String accountId) {
         if (accountId == null || accountId.isEmpty()) return "none";
         String h = SbCrypto.sha256Hex("layali-acct:" + accountId);
+        if (!SbCrypto.isValidDigest(h)) return "id" + accountId.hashCode();
         return h.length() >= 16 ? h.substring(0, 16) : h;
     }
 
@@ -98,10 +102,13 @@ public final class SyncKeyPolicy {
 
     /** Non-secret DEK fingerprint for the migration change-hash: when
      *  the mode or the key changes, the hash changes and records are
-     *  re-pushed in the new format (real l1->l2 migration). */
+     *  re-pushed in the new format (real l1->l2 migration).
+     *  AUDIT-2: "nodigest" is returned instead of "" so a failed hash forces
+     *  a re-push rather than masquerading as an unchanged key. */
     public static String dekFingerprint(byte[] dek) {
         if (dek == null || dek.length == 0) return "none";
         String h = SbCrypto.sha256Hex(SbCrypto.b64encode(dek));
+        if (!SbCrypto.isValidDigest(h)) return "nodigest";
         return h.length() >= 16 ? h.substring(0, 16) : h;
     }
 

@@ -104,10 +104,27 @@ android {
     // Report-only for now (abortOnError false): the point is that a new
     // API-level or permission mistake shows up in the build log instead
     // of crashing an Android 7 box. Flip abortOnError to true once the
-    // first clean run is confirmed.
+    // first clean run is confirmed. CI enforces NewApi/MissingPermission
+    // ERRORS separately by parsing the lint XML, so "report-only" no
+    // longer means "unwatched".
     lint {
         checkOnly 'NewApi', 'MissingPermission'
         abortOnError false
+    }
+
+    // AUDIT 2026-12-28: Robolectric scaffolding. The pure gate cannot see
+    // anything with `import android.` — ~107 of 196 classes, including every
+    // field defect ever recorded (BrowseActivity 1988 lines, PlayerActivityLayer*
+    // 3673, CatalogDb, ImageLoader, SbSync). These tests run on the JVM against
+    // real framework shadows, so a merged-manifest or resource mistake fails in
+    // CI instead of on the owner's TV.
+    // includeAndroidResources is what lets Robolectric read the MERGED
+    // manifest for the variant under test (the whole point below).
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+        }
     }
 }
 
@@ -130,6 +147,18 @@ dependencies {
     // (tools/run-tests.sh); this makes `./gradlew test` real for the
     // policy tests in app/src/test.
     testImplementation 'junit:junit:4.13.2'
+    // Robolectric 4.14.1 on purpose, NOT the newest release: 4.14 is the
+    // last line whose supported API range (21-35) covers this project's
+    // JDK 17 CI and AGP 8.7.3 (4.14 was built with AGP 8.7.1). 4.16+ adds
+    // SDK 36 but requires JDK 21 to run tests against it, and 4.15 does not
+    // support SDK 36 at all. Robolectric picks the SDK from targetSdk, so
+    // every test below pins @Config(sdk = 34) — the flavour default — and
+    // must not be "upgraded" without also moving CI to JDK 21.
+    // UNVERIFIED IN THIS BRANCH: no JDK/Maven access in the audit sandbox, so
+    // `./gradlew :app:testDirectDebugUnitTest :app:testPlayDebugUnitTest`
+    // has never been run with this line. Remove these two deps plus
+    // app/src/test/java/dev/layali/tv/*AndroidTest.java if resolution fails.
+    testImplementation 'org.robolectric:robolectric:4.14.1'
 }
 
 // Fail-closed gate inside Gradle (v1.107 equivalence stage): the same

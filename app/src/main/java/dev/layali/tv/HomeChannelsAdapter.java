@@ -77,7 +77,7 @@ final class HomeChannelsAdapter extends RecyclerView.Adapter<HomeActivity.VH> {
                     + (qb.isEmpty() ? "" : " \u00B7 " + qb)
                     + (disc ? " \u00B7 " + a.getString(R.string.channel_unavailable)
                             : (hs >= 2 ? " \u00B7 " + a.getString(R.string.channel_offline) : "")));
-            holder.sub.setTextColor(disc ? 0xFFFCA5A5 : Theme.MUTED);
+            holder.sub.setTextColor(disc ? Theme.MUTED_ALERT : Theme.MUTED);
             A11y.describe(holder.itemView, A11yLabel.card(
                     holder.name.getText().toString(),
                     holder.sub.getText().toString()));

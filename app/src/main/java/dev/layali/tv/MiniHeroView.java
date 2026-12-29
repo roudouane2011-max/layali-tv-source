@@ -214,7 +214,10 @@ public final class MiniHeroView extends FrameLayout {
      *  dropped/failed download left a purple empty band forever. */
     private void loadScene(final String url, final boolean realBackdrop) {
         loadAttempts++;
-        android.util.Log.w("LayaliImg", "mini loadScene attempt=" + loadAttempts);
+        // Retry count belongs in the breadcrumb trail: when a backdrop stays
+        // empty on a TV the owner reports "image broken", and logcat is not
+        // reachable there (guard check 14).
+        dev.layali.tv.guard.Guard.crumb("mini loadScene attempt=" + loadAttempts);
         final boolean crossfade = backdrop.getDrawable() != null
                 && !url.equals(backdrop.getTag());
         final ImageView target = crossfade ? backdropFade : backdrop;

@@ -1,4 +1,4 @@
-﻿# Compiles and runs the pure-Java suites (no Android SDK needed).
+# Compiles and runs the pure-Java suites (no Android SDK needed).
 #
 # The source and suite lists are NOT hardcoded here any more: they live in
 # test/sources.txt and test/suites.txt, shared with tools/run-tests.sh, so
@@ -11,7 +11,16 @@ $root = $PSScriptRoot
 Set-Location $root
 
 $jh = $null
-foreach ($c in @($env:JAVA_HOME, 'C:\Program Files\Java\jdk-21.0.12.1')) {
+# Second candidate was one contributor's personal JDK 21 install path (audit
+# 2026-12-28): useless on any other machine, and it contradicted the project's
+# own JDK 17 target. Now: JAVA_HOME -> PATH -> common install roots.
+$candidates = @($env:JAVA_HOME)
+$jc = Get-Command javac.exe -ErrorAction SilentlyContinue
+if ($jc) { $candidates += (Split-Path (Split-Path $jc.Source -Parent) -Parent) }
+$candidates += (Join-Path $env:ProgramFiles 'Java\jdk-17')
+$candidates += (Join-Path $env:ProgramFiles 'Eclipse Adoptium\jdk-17')
+$candidates += 'C:\Program Files\Java\jdk-21.0.12.1'
+foreach ($c in $candidates) {
   if ($c -and (Test-Path (Join-Path $c 'bin\javac.exe'))) { $jh = $c; break }
 }
 if (-not $jh) { throw 'JDK not found (set JAVA_HOME to a JDK 17+)' }

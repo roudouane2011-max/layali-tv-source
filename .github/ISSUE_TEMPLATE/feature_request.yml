@@ -1,0 +1,47 @@
+name: Feature or UX proposal / اقتراح ميزة أو تجربة استخدام
+description: A behaviour, screen or policy change — تغيير سلوك أو شاشة أو سياسة
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Layali TV is Arabic-first, remote-first and content-free. Before
+        proposing, read the identity rules in README.md (المساهمة):
+        black/gold only, no purple, RTL from the root, Western digits,
+        Arabic + English only, and **the app never ships channels**.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem being solved / المشكلة
+      description: What can a user not do today, and what does that cost them?
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour / السلوك المقترح
+      description: Describe the remote sequence AND the touch sequence.
+    validations: { required: true }
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface / الموضع
+      options: [TV UI, Phone UI, Player, Catalogue/Sources, Sync/Account, Guide/EPG, Build/Gate/CI]
+    validations: { required: true }
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints acknowledged / القيود مقبولة
+      options:
+        - label: No new content source is introduced — users still bring their own.
+          required: true
+        - label: Ships one APK for TV and phone; this must not fork the core.
+          required: true
+        - label: minSdk 24 — no API-26+ JDK class (ApiLevelTest enforces it).
+          required: true
+        - label: The decision can be expressed as a PURE policy class and unit-tested on a JVM.
+          required: false
+  - type: textarea
+    id: fallback
+    attributes:
+      label: Failure and rollback / الفشل والتراجع
+      placeholder: What happens when the source is offline / the device is weak / the user declines?

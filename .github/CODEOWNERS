@@ -1,0 +1,34 @@
+# Layali TV is proprietary (see PROPRIETARY-NOTICE.md) and the repository is
+# published for reading, bug reports and proposed changes — not for delegated
+# review. This file exists so the review surface is written down: every path
+# needs the owner, and the security-critical areas are listed separately so a
+# second maintainer can never be added to them by accident.
+#
+# NOTE: GitHub only enforces code owners when branch protection with
+# "Require review from Code Owners" is enabled. `main` has no branch
+# protection configured in this repository (checked 2026-12-28), so this file
+# documents ownership; it does not yet block anything.
+
+# The single owner (the account that owns the repo and the release key).
+*                                  @roudouane2011-max
+
+# Security- and store-critical surfaces: same owner, and a change here must
+# come with a gate assertion (tools/gate.sh) — never "docs only".
+/app/src/main/java/dev/layali/tv/Sb*.java          @roudouane2011-max
+/app/src/main/java/dev/layali/tv/*Policy.java      @roudouane2011-max
+/app/src/main/java/dev/layali/tv/Distribution.java @roudouane2011-max
+/app/src/main/java/dev/layali/tv/Store*.java       @roudouane2011-max
+/app/src/main/java/dev/layali/tv/guard/            @roudouane2011-max
+/app/src/play/                                     @roudouane2011-max
+/app/src/direct/                                   @roudouane2011-max
+/app/build.gradle                                  @roudouane2011-max
+/app/proguard-rules.pro                            @roudouane2011-max
+/app/r8-manual.pro                                 @roudouane2011-max
+/app/src/main/AndroidManifest.xml                  @roudouane2011-max
+/version.properties                                @roudouane2011-max
+/supabase/                                         @roudouane2011-max
+/tools/gate.sh                                     @roudouane2011-max
+/test/                                             @roudouane2011-max
+/.github/workflows/                                @roudouane2011-max
+/docs/play/                                        @roudouane2011-max
+SECURITY.md                                        @roudouane2011-max

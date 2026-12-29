@@ -157,7 +157,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                     new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(ss.expMs))));
         }
         if (ss != null && ss.lastOk > 0) {
-            sb.append(" \u00B7 ").append(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ss.lastOk)));
+            sb.append(" \u00B7 ").append(PlayerFormats.timeFmt(ss.lastOk));
         }
         return sb.toString();
     }
@@ -190,9 +190,9 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         } else if (ss == null || ss.state == 0) {
             res = R.string.status_unknown; bg = 0xFF3F3F46;
         } else if (ss.state == 3) {
-            res = R.string.status_expired; bg = 0xFF7F1D1D; fg = 0xFFFCA5A5;
+            res = R.string.status_expired; bg = 0xFF7F1D1D; fg = Theme.MUTED_ALERT;
         } else if (ss.state == 2) {
-            res = R.string.status_disconnected; bg = 0xFF7F1D1D; fg = 0xFFFCA5A5;
+            res = R.string.status_disconnected; bg = 0xFF7F1D1D; fg = Theme.MUTED_ALERT;
         } else if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) {
             res = R.string.st_in_use; bg = 0xFF92400E; fg = 0xFFFDE68A;
         } else {
@@ -758,7 +758,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                     : getString(R.string.status_connected);
             holder.sub.setText("\u25CF " + status + " \u00B7 " + statsLine(s));
             holder.sub.setTextColor(statusRingColor(s) == 0xFF22C55E ? 0xFF86EFAC
-                    : statusRingColor(s) == 0xFFEF4444 ? 0xFFFCA5A5 : Theme.MUTED);
+                    : statusRingColor(s) == 0xFFEF4444 ? Theme.MUTED_ALERT : Theme.MUTED);
             holder.itemView.setContentDescription(CategoryLabels.freeName(SourcesActivity.this, CatalogSources.safeSourceLabel(s)) + ": " + status);
         }
     }

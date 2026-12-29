@@ -94,6 +94,15 @@ public final class TrustPolicy {
         return FAIL_TRANSIENT;
     }
 
+    // ---- RTL poster stepping ----
+    /** Step one poster slot in reading order. Lives here (not in a view)
+     *  so the D-pad arithmetic is unit-testable; it is NOT part of the
+     *  memory budget below — the old section header misplaced it. */
+    public static int posterDelta(boolean rtl, boolean leftKey) {
+        boolean forward = rtl ? leftKey : !leftKey;
+        return forward ? 1 : -1;
+    }
+
     // ---- Match chips ----
     public static final int MATCH_KEEP = 0, MATCH_REPLACE = 1,
             MATCH_CLEAR = 2;
@@ -123,11 +132,6 @@ public final class TrustPolicy {
     /** Resident catalogue cap by device class: the owner's 1.6GB TV
      *  must not hold 90k records plus every retained screen. Live
      *  representatives load first, so the cap trims VOD tail first. */
-    public static int posterDelta(boolean rtl, boolean leftKey) {
-        boolean forward = rtl ? leftKey : !leftKey;
-        return forward ? 1 : -1;
-    }
-
     public static int residentCap(boolean lowEnd, long totalRamMb) {
         return residentBudget(lowEnd, totalRamMb, false);
     }

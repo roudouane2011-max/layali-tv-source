@@ -174,7 +174,28 @@ public class ApiLevelTest {
         List<String> violations = new ArrayList<>();
         List<File> files = javaFiles(javaDir);
         check("java sources found (" + files.size() + ")", files.size() > 50);
-        for (File f : files) {
+
+        // AUDIT 2026-12-28: the scan covered app/src/main/java only, but the
+        // flavour source sets are compiled into shipping APKs as well
+        // (app/src/direct/…/PlotTranslator + MlKitInit, app/src/play/…). A
+        // java.time or java.util.Base64 call in either twin would have passed
+        // the gate and crashed on an Android 7 box. The pure-class inventory
+        // below still uses app/src/main only, which is correct: flavour twins
+        // are Android-bound by design.
+        List<File> scanned = new ArrayList<>(files);
+        File appSrcDir = javaDir.getParentFile() == null
+                ? null : javaDir.getParentFile().getParentFile();
+        if (appSrcDir != null) {
+            String[] flavours = new String[] { "direct", "play" };
+            for (int i = 0; i < flavours.length; i++) {
+                File fd = new File(appSrcDir, flavours[i] + File.separator + "java");
+                if (fd.isDirectory()) scanned.addAll(javaFiles(fd));
+            }
+        }
+        check("flavour sources found (" + (scanned.size() - files.size()) + ")",
+                scanned.size() > files.size());
+
+        for (File f : scanned) {
             String code = stripComments(read(f));
             String[] ls = code.split("\n", -1);
             for (int i = 0; i < ls.length; i++) {

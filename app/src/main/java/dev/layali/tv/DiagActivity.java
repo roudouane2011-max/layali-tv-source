@@ -62,7 +62,20 @@ public class DiagActivity extends LayaliActivity {
         root.addView(bar, new LinearLayout.LayoutParams(MATCH, WRAP));
         // Merged diagnostics (owner 2026-12-15): sending toggle + send-now +
         // last-sent live HERE; Settings keeps one Diagnostics entry only.
-        if (!Distribution.PLAY && !StoreSettings.hasSetting("telemetry")) StoreSettings.putSetting("telemetry", 1);
+        // AUDIT-1 (2026-12-28): this used to write telemetry=1 whenever the
+        // key was absent, i.e. opening the page granted consent. Navigation
+        // is not consent (docs/PRIVACY.md promises opt-in), so the stored
+        // answer is now left exactly as it was and the user is asked once
+        // instead — TelemetryConsentPolicy holds the rule.
+        if (!Distribution.PLAY
+                && TelemetryConsentPolicy.shouldAsk(
+                        !StoreSession.accountPref("telemetry_notice_seen").isEmpty(),
+                        TelemetryConsentPolicy.resolve(
+                                StoreSettings.hasSetting("telemetry"),
+                                StoreSettings.settingInt("telemetry",
+                                        TelemetryConsentPolicy.DECLINED)))) {
+            Telemetry.maybeShowNotice(this);
+        }
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.addView(diagRow(R.drawable.ic_nav_diag,
@@ -192,13 +205,16 @@ public class DiagActivity extends LayaliActivity {
     }
 
     private View telemetryRow() {
-        int cur = StoreSettings.settingInt("telemetry", 1);
+        // Unanswered reads as OFF, never ON (audit 2026-12-28).
+        int cur = TelemetryConsentPolicy.displayValue(
+                StoreSettings.hasSetting("telemetry"),
+                StoreSettings.settingInt("telemetry", TelemetryConsentPolicy.DECLINED));
         return diagRow(R.drawable.ic_set_pulse, getString(R.string.set_telemetry),
                 telemetryLastLine(),
                 getString(cur == 1 ? R.string.val_on : R.string.val_off),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        int next = StoreSettings.settingInt("telemetry", 1) == 1 ? 0 : 1;
+                        int next = TelemetryConsentPolicy.toggled(cur);
                         StoreSettings.putSetting("telemetry", next);
                         Guard.log(dev.layali.tv.guard.Level.INFO, "settings", "telemetry=" + next);
                         recreate();

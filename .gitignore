@@ -21,3 +21,17 @@ tv_ui*.xml
 picker*.xml
 phone_final.xml
 shots-*/
+
+# IDE / Kotlin build detritus (audit 2026-12-28: .kotlin/errors was
+# committed; nothing ignored these)
+.kotlin/
+.idea/
+*.iml
+.kotlin_module
+captures/
+.externalNativeBuild/
+.cxx/
+# test-gate outputs
+out-test/
+*.log
+!docs/**/*.log

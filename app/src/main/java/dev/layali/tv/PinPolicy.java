@@ -5,10 +5,27 @@ package dev.layali.tv;
  *
  * Why: the PIN is the only thing standing between a child and the
  * adult catalogue, and StorePins.verifyPin had no attempt counter at all —
- * a 4-digit code could be tried until it opened, and the PBKDF2 hash
- * in SharedPreferences is offline-crackable in seconds. This is the
- * on-device half of the fix (the hash half is Keystore-bound in
- * StorePins.hashPin/verifyPin).
+ * a 4-digit code could be tried until it opened.
+ *
+ * AUDIT-4 (2026-12-28) — correction to an earlier version of this comment,
+ * which claimed the hash half was "Keystore-bound in StorePins.hashPin/
+ * verifyPin". It is not, and a maintainer relying on that would skip the
+ * offline analysis entirely. The facts:
+ *   - StorePins.hashPin is PBKDF2-HMAC-SHA256, 60 000 iterations, with a
+ *     per-PIN random salt (PIN_ITERATIONS in StorePins). Android Keystore
+ *     is used by StoreSources/StorePins to encrypt SOURCE credentials,
+ *     never to protect the PIN hash.
+ *   - A 4-digit PIN has 10 000 candidates, so an attacker who can read
+ *     SharedPreferences (root, or a debuggable backup) cracks it offline in
+ *     seconds-to-minutes regardless of the iteration count. The hash slows
+ *     that down; it does not prevent it.
+ *   - Therefore THIS class is the actual gate: it is enforced on-device and
+ *     cannot be bypassed without also bypassing the app. SECURITY.md item 3
+ *     states the same limit ("the PIN is a profile gate, not disk
+ *     encryption") — the two documents must stay consistent.
+ *
+ * So the attempt counter is not one half of a two-part defence; it is the
+ * only defence against an on-device attacker who is limited to the UI.
  *
  * Rules, pinned by PinPolicyTest:
  *  - the first {@link #MAX_ATTEMPTS} wrong tries are free (typos);

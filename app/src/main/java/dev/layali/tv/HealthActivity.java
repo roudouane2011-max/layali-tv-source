@@ -10,8 +10,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -156,8 +154,7 @@ public class HealthActivity extends LayaliActivity {
             if (detail.length() > 0) detail.append("\n");
             if (ss != null && ss.lastOk > 0) {
                 detail.append(getString(R.string.health_last_ok,
-                    new SimpleDateFormat("yyyy-MM-dd HH:mm",
-                        Locale.getDefault()).format(new Date(ss.lastOk))));
+                    PlayerFormats.dateFmt(ss.lastOk)));
             } else {
                 detail.append(getString(R.string.health_never_loaded));
             }

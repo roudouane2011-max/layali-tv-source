@@ -1,0 +1,49 @@
+# Dependabot — added after the 2026-12-28 audit.
+#
+# The repository had no dependency automation at all: media3 sat at 1.4.1 while
+# 1.11.x was current, and nothing in CI noticed. Deps now resolve from Maven
+# (settings.gradle: FAIL_ON_PROJECT_REPOS + google()/mavenCentral()), so
+# Dependabot is the only way a CVE in a transitive AndroidX artifact reaches the
+# owner instead of shipping.
+#
+# Limits are deliberate: this project has a human owner and no bandwidth for a
+# queue of version PRs, and every merge must re-run the gate.
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/app"
+    schedule:
+      interval: "monthly"
+      time: "06:00"
+      timezone: "Africa/Algiers"
+    open-pull-requests-limit: 5
+    labels: ["dependencies"]
+    # media3 is pinned to 1.4.1 on purpose (docs/GRADLE-EQUIVALENCE.md records
+    # the player behaviour measured against it, and the manual pipeline
+    # vendored the same jars). A bump is a decision with a device test behind
+    # it, not a merge — patch/minor only, and re-verify playback on the
+    # owner's TV before accepting even those.
+    ignore:
+      - dependency-name: "androidx.media3:*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "com.google.mlkit:translate"
+        update-types: ["version-update:semver-major"]
+    groups:
+      androidx:
+        patterns:
+          - "androidx.*"
+      compose:
+        patterns:
+          - "androidx.compose.*"
+          - "androidx.lifecycle:*"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "ci"]
+    groups:
+      actions:
+        patterns:
+          - "*"

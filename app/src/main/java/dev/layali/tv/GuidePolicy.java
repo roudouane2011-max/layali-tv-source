@@ -58,6 +58,42 @@ public final class GuidePolicy {
         return true;
     }
 
+    /**
+     * When to re-evaluate "now"/"next" for a programme (live preview strip and
+     * the guide both had NO timer: the strip was rebuilt only on focus change,
+     * so a viewer reading "next 21:00" 40 minutes later was shown stale data
+     * that looked live — docs/LIVE-UI-REPORT-AR.md P1-8).
+     *
+     * Idle refresh is minute-level: an EPG minute is the finest resolution the
+     * UI displays, so faster adds no truth and costs a rebind. When the current
+     * programme ends soon, the next tick is pinned just past its end so the
+     * boundary flips by itself without waiting up to a minute.
+     *
+     * @param nowMs      wall clock
+     * @param curStartMs start of the programme being displayed (0 when none)
+     * @param curEndMs   end of it (0 or <= start when there is nothing to show)
+     */
+    public static long nextRefreshMs(long nowMs, long curStartMs, long curEndMs) {
+        if (curEndMs <= 0L) return IDLE_REFRESH_MS;   // no EPG data: nothing to pin
+        long span = curEndMs - curStartMs;
+        if (curEndMs <= nowMs) return FAST_REFRESH_MS;      // already over: re-ask now
+        if (span > 0 && curEndMs - nowMs <= SKEW_MS) {
+            // land just after the end, but never busier than FAST_REFRESH_MS
+            long wait = (curEndMs - nowMs) + TAIL_MS;
+            return wait < FAST_REFRESH_MS ? FAST_REFRESH_MS : Math.min(wait, IDLE_REFRESH_MS);
+        }
+        return IDLE_REFRESH_MS;
+    }
+
+    /** Routine refresh: matches the minute resolution of the UI. */
+    public static final long IDLE_REFRESH_MS = 60_000L;
+    /** Never poll faster than this, however close a boundary is. */
+    public static final long FAST_REFRESH_MS = 5_000L;
+    /** "Ending soon" window. */
+    public static final long SKEW_MS = 90_000L;
+    /** Small overshoot so the programme is definitely past its end. */
+    public static final long TAIL_MS = 2_000L;
+
     /** Half-hour tick moments inside the window, ascending. */
     public static long[] ticks(long winStartMs) {
         long first = (winStartMs / 1_800_000L + 1) * 1_800_000L;

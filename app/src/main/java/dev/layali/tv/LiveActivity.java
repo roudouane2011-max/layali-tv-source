@@ -21,6 +21,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import dev.layali.tv.guard.Guard;
+
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -28,7 +30,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /** Live TV screen: channel grid with group chips, search and EPG "now" when the source provides it. */
@@ -61,6 +62,9 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     private boolean favOnly;
     private boolean focusedOnce;
     private List<Channel> shown = new ArrayList<>();
+    /** Distinct origin sources that contributed to the live catalogue, counted
+     *  once per filter pass. 1 means the name adds nothing, so it stays hidden. */
+    private volatile int liveSourceCount = 1;
     // v1.109 paged reading: adapter binds a growing window only.
     private int window;
     private java.util.Set<String> disconnectedLabels = java.util.Collections.emptySet();
@@ -151,6 +155,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         super.onResume();
         resetSurface("live-resume");
         AppNav.refreshAccountHub(accountHub);
+        // The page used to have no clock: now/next and the progress bar were
+        // rebuilt only when focus moved, so a viewer reading them 40 minutes
+        // later saw stale data that looked live (P1-8).
+        scheduleTicker(shown.isEmpty() ? null : focusedChannel());
     }
 
     @Override protected View focusFallback() {
@@ -163,6 +171,11 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
 
     @Override protected void onPause() {
         super.onPause();
+        // The EPG ticker and the typed-number entry stop with the screen: a
+        // postDelayed that survives a pause both wakes a hidden page and can
+        // complete a zap the viewer walked away from (P1-8).
+        cancelDelayed(liveTicker);
+        cancelDelayed(commitZapTask);
         focusGen++; // no delayed focus request may fire after leaving
         int pos = focusedGridPos();
         if (pos >= 0) lastPosByCategory.put(categoryKey(), pos);
@@ -186,7 +199,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
 
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        if (lm != null) lm.setSpanCount(UiAdaptive.posterColumns(this));
+        // Same rule as onCreate (they used to differ, which made a rotation
+        // change the grid to a column count the page never starts with).
+        if (lm != null) lm.setSpanCount(LiveGridPolicy.liveColumns(
+                c.screenWidthDp, UiAdaptive.isTV(this)));
     }
 
     private int dp(float v) { return Theme.dp(this, v); }
@@ -220,14 +236,17 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             search.setFocusable(false);
             search.setCursorVisible(false);
             search.setOnClickListener(v -> startActivity(new Intent(LiveActivity.this, SearchActivity.class)));
+            // A box that accepts no keys must not look like an editor. On phones
+            // typing here filters the grid live; on TV it cannot receive a
+            // keystroke at all, so it is a button to the search page and has to
+            // read that way (P2-1).
+            search.setHint(getString(R.string.live_search_open));
+            search.setContentDescription(getString(R.string.live_search_open));
         }
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                dp(tv ? 300 : (portrait ? 150 : 240)), WRAP);
-        slp.setMarginStart(dp(10));
-        bar.addView(search, slp);
         // Profile icon: physical top-right beside search (RTL: added first),
-        // TV and phone alike (owner order 2026-12-15).
-        bar.removeView(search);
+        // TV and phone alike (owner order 2026-12-15). The earlier draft of
+        // this block added the field with a portrait-dependent width and then
+        // removed it one line later; slp2 below is the only real layout.
         accountHub = AppNav.accountHub(this);
         bar.addView(accountHub, new LinearLayout.LayoutParams(WRAP, WRAP));
         LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(tv ? dp(300) : 0, WRAP, tv ? 0f : 1f);
@@ -264,7 +283,12 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             LinearLayout body = new LinearLayout(this);
             body.setOrientation(LinearLayout.HORIZONTAL);
             body.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
-            body.addView(sidebar, new LinearLayout.LayoutParams(dp(230), MATCH));
+            // 230dp was tuned for the owner's 960dp reference TV and stays
+            // exactly that there; a narrower TV window pays for the rail out of
+            // the grid instead of cutting category names (P2-3).
+            body.addView(sidebar, new LinearLayout.LayoutParams(
+                    dp(LiveGridPolicy.sidebarDp(
+                            getResources().getConfiguration().screenWidthDp, tv)), MATCH));
             mainCol = new LinearLayout(this);
             mainCol.setOrientation(LinearLayout.VERTICAL);
             LinearLayout.LayoutParams mclp = new LinearLayout.LayoutParams(0, MATCH, 1f);
@@ -294,7 +318,13 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         mainCol.addView(countText, clp);
 
         grid = new RecyclerView(this);
-        lm = new GridLayoutManager(this, UiAdaptive.capabilities(this).tv ? 6 : UiAdaptive.posterColumns(this));
+        // ONE column rule for every grid in the app (Browse:1077, HomeLayer4:427):
+        // Live hardcoded 6 on TV while every other page asked UiAdaptive, and
+        // onConfigurationChanged then switched to posterColumns() so rotation
+        // re-flowed rows the viewer was counting on (P0-1). Derived from the
+        // width the grid actually gets — the sidebar is Live's one difference.
+        lm = new GridLayoutManager(this, LiveGridPolicy.liveColumns(
+                getResources().getConfiguration().screenWidthDp, tv));
         grid.setLayoutManager(lm);
         adapter = new LiveAdapter();
         grid.setAdapter(adapter);
@@ -311,8 +341,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             if (availPx <= 0) return;
             int availDp = Math.round(availPx
                     / getResources().getDisplayMetrics().density);
-            int plate = Math.min(96, FocusDirectionPolicy.livePlateHeightDp(availDp));
-            if (Math.abs(plate - adapter.plateDp) >= 2) {
+            int plate = LiveGridPolicy.plateDp(availDp);
+            // 4dp, not 2dp: a re-feed is notifyDataSetChanged() over the visible
+            // window, and 2dp fired on ordinary measurement rounding.
+            if (LiveGridPolicy.shouldReplate(adapter.plateDp, plate)) {
                 adapter.plateDp = plate;
                 notifyGridPreservingFocus();
             }
@@ -374,13 +406,19 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         // (field shot v1.110 first compile).
         nameRow.addView(previewName, new LinearLayout.LayoutParams(
                 0, WRAP, 1f));
-        TextView live = Theme.text(this, "\u25CF LIVE", 11, 0xFFFFFFFF, true);
+        // Localized, not a literal. hero_live = "LIVE" in values/ and "مباشر"
+        // in values-ar/ (both line 11); the old code painted the Latin word
+        // "LIVE" onto every Arabic screen (docs/LIVE-UI-REPORT-AR.md P0-2).
+        TextView live = Theme.text(this, "\u25CF " + getString(R.string.hero_live),
+                11, Theme.ON_LIVE, true);
         live.setGravity(Gravity.CENTER);
         live.setIncludeFontPadding(false);
         live.setPadding(dp(10), dp(3), dp(10), dp(3));
+        // The badge is decoration next to a described channel name.
+        A11y.decorative(live);
         GradientDrawable liveBg = new GradientDrawable();
-        liveBg.setColor(0xFFE53935);
-        liveBg.setCornerRadius(dp(999));
+        liveBg.setColor(Theme.LIVE);
+        liveBg.setCornerRadius(dp(Theme.RADIUS_PILL));
         live.setBackground(liveBg);
         LinearLayout.LayoutParams llp =
                 new LinearLayout.LayoutParams(WRAP, WRAP);
@@ -416,7 +454,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         previewProgFill.setBackground(fillBg);
         previewProgTrack = new View(this);
         GradientDrawable trackBg = new GradientDrawable();
-        trackBg.setColor(0xFF2A2519);
+        trackBg.setColor(Theme.DIVIDER);   // same value, one source
         trackBg.setCornerRadius(dp(2));
         previewProgTrack.setBackground(trackBg);
         previewProgRow.addView(previewProgFill,
@@ -474,20 +512,27 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         if (previewBox == null || c == null) return;
         previewedKey = c.key();
         previewBox.setVisibility(View.VISIBLE);
+        A11y.current(previewBox, true);
         previewArt.bind(c);
-        previewName.setText(c.name);
+        // Stripped name, exactly like the card, so the two never disagree.
+        previewName.setText(LiveCardPolicy.displayName(c.name));
         String qb = Theme.qualityBadge(c.name);
         boolean disc = disconnectedLabels.contains(c.sourceName);
         int hs = CatalogHealth.healthStateFor(c.url);
-        String meta = CategoryLabels.display(this, c.group);
-        if (!qb.isEmpty()) meta += "  \u00B7  " + qb;
-        if (disc) meta += "  \u00B7  " + getString(R.string.channel_unavailable);
-        else if (hs >= 2) meta += "  \u00B7  " + getString(R.string.channel_offline);
-        previewMeta.setText(meta);
-        java.util.List<EpgProgramme> epgList = CatalogEpg.epgFor(c);
+        // Origin source: Channel.sourceName existed everywhere in the model and
+        // was displayed nowhere, so with two similar subscriptions the viewer
+        // could not tell which one a card came from (P1-9). Shown only when the
+        // catalogue actually has more than one source.
+        // liveSourceCount is counted once per filter pass: CatalogSources.enabledSources()
+        // re-reads preferences and allocates, which must not happen per bind (P1-9).
+        String origin = liveSourceCount > 1 ? c.sourceName : "";
+        previewMeta.setText(LiveCardPolicy.subline(
+                CategoryLabels.display(this, c.group), origin, qb,
+                getString(R.string.channel_unavailable),
+                getString(R.string.channel_offline), disc, hs >= 2));
         long nowMs = System.currentTimeMillis();
-        EpgProgramme cur = CatalogEpg.currentProgramme(epgList, nowMs);
-        if (cur != null && cur.title != null && !cur.title.trim().isEmpty()) {
+        EpgProgramme cur = currentProgrammeOf(c);
+        if (cur != null) {
             previewEpg.setText(getString(R.string.epg_now) + ": "
                     + cur.title.trim());
             EpgProgramme nxt = CatalogEpg.nextProgramme(epgList, nowMs);
@@ -500,10 +545,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 float frac = (float) Math.max(0, Math.min(
                         cur.endMs - cur.startMs, nowMs - cur.startMs))
                         / (float) (cur.endMs - cur.startMs);
-                previewProgFill.setLayoutParams(new LinearLayout.LayoutParams(
-                        0, dp(3), Math.max(0.001f, frac)));
-                previewProgTrack.setLayoutParams(new LinearLayout.LayoutParams(
-                        0, dp(3), Math.max(0.001f, 1f - frac)));
+                setWeights(previewProgFill, previewProgTrack, frac);
                 previewProgRow.setVisibility(View.VISIBLE);
             } else previewProgRow.setVisibility(View.GONE);
         } else {
@@ -511,6 +553,8 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             previewEpgNext.setText("");
             previewProgRow.setVisibility(View.GONE);
         }
+        // The strip is now showing `c`; wake up when what it shows changes.
+        scheduleTicker(c);
     }
 
     private boolean hasLocalLive() {
@@ -718,10 +762,15 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             java.util.Set<String> adultAllowed =
                     CatalogAlternatives.adultAllowedLabels();
             boolean adultOn = CatalogAlternatives.adultFilterEnabled();
+            final boolean hideBadForCount = StoreSettings.hideUnavailable();
             for (Channel c : all) {
-                if (c.kind() != Channel.KIND_LIVE) continue;
-                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
-                if (c.group.isEmpty()) continue;
+                if (!LiveCardPolicy.hasCategory(c)) continue;
+                // The old loop skipped hideUnavailable, which defaults ON, so the
+                // sidebar counted channels the grid then hid: "أخبار 120" next to a
+                // grid that says "90 قناة" (P1-3).
+                if (!LiveCardPolicy.matchesForCount(c, hideBadForCount,
+                        CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn),
+                        CatalogHealth.healthStateFor(c.url) >= 2)) continue;
                 Integer n = counts.get(c.group);
                 counts.put(c.group, n == null ? 1 : n + 1);
             }
@@ -798,10 +847,15 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         ci.group = group;
         ci.fav = fav;
         boolean tv = UiAdaptive.capabilities(this).tv;
-        ci.tv = Theme.pill(this, count >= 0 ? label + "   " + count : label, false);
+        // One TextView, not a label+count pill: Theme.pill carries the focus FX
+        // and Theme.setPillActive restyles it, so a container would lose the
+        // v1.109 chip behaviour that lives on this exact view. The gap was three
+        // spaces (free width in a 230dp rail) and END ellipsize cut the COUNT
+        // first — the number is the only reason it is there (P2-3).
+        ci.tv = Theme.pill(this, count >= 0 ? label + "  " + count : label, false);
         ci.tv.setTextSize(tv ? 15 : 13);
         ci.tv.setSingleLine(true);
-        ci.tv.setEllipsize(TextUtils.TruncateAt.END);
+        ci.tv.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         if (tv) ci.tv.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         ci.tv.setPadding(dp(16), dp(tv ? 8 : 7), dp(16), dp(tv ? 8 : 7));
         ci.tv.setOnClickListener(v -> {
@@ -832,8 +886,8 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private void applyFilter() {
-        final String q = search.getText().toString().trim()
-                .toLowerCase(Locale.ROOT);
+        // One normalization pass for the query, outside the loop.
+        final String q = LiveCardPolicy.query(search.getText().toString());
         final boolean hideBad = StoreSettings.hideUnavailable();
         final boolean fav = favOnly;
         final String group = curGroup;
@@ -845,14 +899,23 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             java.util.Set<String> adultAllowed =
                     CatalogAlternatives.adultAllowedLabels();
             boolean adultOn = CatalogAlternatives.adultFilterEnabled();
+            // How many origins are in play, so the preview names the source only
+            // when it actually disambiguates (P1-9).
+            java.util.Set<String> origins = new java.util.HashSet<>();
+            // One snapshot for the whole scan: the old loop asked
+            // StoreFavourites.isFav() per channel, and that takes the Store lock
+            // (a favourite toggle from the MENU key can land mid-scan).
+            final java.util.Set<String> favKeys =
+                    fav ? StoreFavourites.favoriteKeys() : java.util.Collections.<String>emptySet();
             ArrayList<Channel> out = new ArrayList<>();
             for (Channel c : all) {
-                if (c.kind() != Channel.KIND_LIVE) continue;
-                if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
-                if (hideBad && CatalogHealth.healthStateFor(c.url) >= 2) continue;
-                if (fav && !StoreFavourites.isFav(c)) continue;
-                if (group != null && !group.equals(c.group)) continue;
-                if (!q.isEmpty() && !c.lname.contains(q)) continue;
+                // Same predicate the category counters use (buildChips), so a
+                // chip's number and the grid's rows cannot disagree (P1-3).
+                // Arabic: matched on c.nname(), not raw lname (P0-4).
+                if (c.kind() == Channel.KIND_LIVE) origins.add(c.sourceName);
+                if (!LiveCardPolicy.matches(c, q, group, fav, hideBad,
+                        CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn),
+                        favKeys, CatalogHealth.healthStateFor(c.url) >= 2)) continue;
                 out.add(c);
             }
             // Recent + favourites first (owner), stable for the rest.
@@ -861,11 +924,17 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 java.util.List<StoreHistory.HistoryEntry> hist = StoreHistory.historyList();
                 for (int i = 0; i < hist.size(); i++)
                     recentRank.put(hist.get(i).key, i);
-            } catch (Throwable ignored) { /* intentional: best-effort, failure keeps current state */ }
+            } catch (Throwable t) {
+                // Best-effort: ranking falls back to catalogue order. Recorded
+                // once per class per process instead of vanishing (Guard.ignored
+                // is this project's v1.97 catch policy).
+                Guard.ignored("live.recent_rank", t);
+            }
+            final int sources = Math.max(1, origins.size());
             java.util.Collections.sort(out, (a, b) -> {
                 int ra = recentRank.containsKey(a.key()) ? recentRank.get(a.key()) : Integer.MAX_VALUE;
                 int rb = recentRank.containsKey(b.key()) ? recentRank.get(b.key()) : Integer.MAX_VALUE;
-                if (ra != rb) return Integer.compare(ra, rb);
+                if (ra != rb) return Integer.compare(ra, rb);   // stable for ties
                 boolean fa = StoreFavourites.isFav(a), fb = StoreFavourites.isFav(b);
                 if (fa != fb) return fa ? -1 : 1;
                 return 0;
@@ -873,6 +942,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             h.post(() -> {
                 if (gen != filterGen || isFinishing()) return;
                 disconnectedLabels = disc;
+                liveSourceCount = sources;
                 shown = out;
                 window = PerfPolicy.windowCovering(
                         Math.min(window, out.size()), out.size(),
@@ -910,29 +980,52 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                     // genuinely empty catalogue): Retry refreshes,
                     // but do not steal focus from the chips/search
                     // unless nothing holds it.
-                    stateView.showEmpty(getString(R.string.browse_empty),
-                            this::retryCatalog, getCurrentFocus() == null);
+                    // "Nothing here" caused by a chip/search is NOT an empty
+                    // catalogue: Retry used to re-fetch every source (slow, paid,
+                    // and it changed nothing). Offer the action that fits (P1-7).
+                    boolean filtered = !q.isEmpty() || group != null || fav;
+                    if (filtered) {
+                        stateView.showEmpty(getString(R.string.live_empty_filter),
+                                getString(R.string.live_clear_filter),
+                                this::clearFilters, getCurrentFocus() == null);
+                    } else {
+                        stateView.showEmpty(getString(R.string.browse_empty),
+                                this::retryCatalog, getCurrentFocus() == null);
+                    }
                 }
             });
         });
     }
 
+    /**
+     * One card: logo plate (+ programme bar) and one name row.
+     *
+     * `sub` and `epg` used to live here as well: both were created, laid out,
+     * measured, filled with a localized string on every bind and kept
+     * View.GONE the whole time (set GONE in onCreateViewHolder, re-set GONE in
+     * both branches of onBindViewHolder). With them went two linear scans over
+     * the programme list and a time format per bind (P1-1). If a sub-line is
+     * ever wanted for real, it must change the approved card geometry, not be
+     * computed and thrown away.
+     */
     private static final class VH extends RecyclerView.ViewHolder {
-        final TextView name, sub, epg, num, qual;
+        final TextView name, num, qual;
         final ChannelArt art;
         final LinearLayout progRow;
         final View progFill, progTrack;
-        VH(View v, TextView name, TextView sub, TextView epg, ChannelArt art,
+        VH(View v, TextView name, ChannelArt art,
            LinearLayout progRow, View progFill, View progTrack,
            TextView num, TextView qual) {
-            super(v); this.name = name; this.sub = sub; this.epg = epg; this.art = art;
+            super(v); this.name = name; this.art = art;
             this.progRow = progRow; this.progFill = progFill; this.progTrack = progTrack;
             this.num = num; this.qual = qual;
         }
     }
 
+    /** EPG clock text: the app's ONE formatter, so this page cannot drift back
+     *  into a locale-dependent rendering of "HH:mm" on its own (P0-3). */
     private static String epgTime(long ms) {
-        return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(ms));
+        return PlayerFormats.timeFmt(ms);
     }
 
     /** 3D focus indicator: scale + rise + shadow, no yellow square/ring. */
@@ -940,8 +1033,8 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         android.graphics.drawable.GradientDrawable g =
                 new android.graphics.drawable.GradientDrawable();
         // Soft gold tint only: no frame around the card (owner rule).
-        g.setColor(0x33D6A52C);
-        g.setCornerRadius(dp(14));
+        g.setColor(Theme.GLASS_FOCUS_CARD);   // was the literal 0x33D6A52C
+        g.setCornerRadius(dp(Theme.RADIUS_M));    // was the literal dp(14)
         return g;
     }
 
@@ -990,6 +1083,9 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN)
             userNavigated = true;
+        // GUIDE / INFO / MENU / digits first: they are not D-pad movement and
+        // must not fall through to the grid matrix below (P0-5).
+        if (handleLiveKey(e)) return true;
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && UiAdaptive.capabilities(this).tv) {
             boolean left = e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_LEFT;
             boolean right = e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
@@ -1110,6 +1206,246 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         }, 50);
     }
 
+    // -------------------------------------------------- live interaction helpers
+    // Added by docs/LIVE-UI-REPORT-AR.md (2026-12-28): the page had the four
+    // D-pad directions and nothing else. GUIDE / INFO / MENU / CH± work in the
+    // player (PlayerActivity:505-519) and were silent here, and the card number
+    // printed at onBindViewHolder could not be typed.
+
+    /**
+     * Typed channel number. Deliberately the SAME policy and the SAME strings
+     * the player uses ({@code ZapPolicy} + R.string.zap_number/zap_missing via
+     * {@code PlayerActivityLayer4.typeZapDigit/commitZap}): one remote, one
+     * feel. Live had no digit handling at all, so the number printed on every
+     * card could not be used (P0-5).
+     */
+    private String zapBuffer = "";
+    private long zapLastAt;
+    private TextView zapView;
+
+    /** Fires COMMIT_DELAY_MS after the last digit: the pause IS the commit. */
+    private final Runnable commitZapTask = new Runnable() {
+        @Override public void run() { commitZap(); }
+    };
+
+    /** Rebinds the preview so now/next and the progress bar stay true (P1-8). */
+    private final Runnable liveTicker = new Runnable() {
+        @Override public void run() { tickEpg(); }
+    };
+
+    /** Empty the chip/search narrowing without touching the catalogue. */
+    private void clearFilters() {
+        curGroup = null;
+        favOnly = false;
+        if (search != null) search.setText("");
+        refreshChips();
+        applyFilter();
+    }
+
+    /** Drop a half-typed number and put the channel count back. */
+    private void clearZap() {
+        cancelDelayed(commitZapTask);
+        if (!zapBuffer.isEmpty()) {
+            zapBuffer = "";
+            restoreCount();
+        }
+    }
+
+    /** The number line is shared with the channel count: never hide it,
+     *  always put the count back. */
+    private void restoreCount() {
+        zapView = null;
+        if (countText != null)
+            countText.setText(getString(R.string.count_channels, shown.size()));
+    }
+
+    /**
+     * Show the typed number where the channel count normally sits (the player
+     * has its own overlay; the grid has this line, and a second floating label
+     * over a TV page is one more thing to aim at).
+     */
+    private void showZap() {
+        if (countText == null) return;
+        zapView = countText;
+        // Bidi-safe: a typed channel number is Western digits and must not be
+        // mirrored by the RTL layout, same as the card numbers.
+        countText.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        countText.setText(getString(R.string.zap_number, zapBuffer));
+    }
+
+    /** Jump to the typed channel number; an unknown number says so, nothing moves. */
+    private void commitZap() {
+        cancelDelayed(commitZapTask);
+        String typed = zapBuffer;
+        zapBuffer = "";
+        restoreCount();
+        int idx = ZapPolicy.indexFor(typed, shown.size());
+        if (idx < 0) {
+            if (!typed.isEmpty())
+                Toast.makeText(this, getString(R.string.zap_missing, typed),
+                        Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // Land on the card: move focus and preview it. NOT playChannel() —
+        // typing a number on the grid selects, the way the D-pad selects;
+        // opening the player stays behind ENTER. (In the player, the same keys
+        // switch channels because you are already watching.)
+        focusGridPos(idx);
+        if (idx < shown.size()) updatePreviewNow(shown.get(idx));
+    }
+
+    /** Current programme of a channel (single source for card + preview). */
+    private EpgProgramme currentProgrammeOf(Channel c) {
+        if (c == null) return null;
+        java.util.List<EpgProgramme> l = CatalogEpg.epgFor(c);
+        if (l.isEmpty()) return null;
+        EpgProgramme cur = CatalogEpg.currentProgramme(l, System.currentTimeMillis());
+        return cur != null && cur.title != null && !cur.title.trim().isEmpty() ? cur : null;
+    }
+
+    /** Progress split by layout weights: reuses the existing LayoutParams
+     *  instead of allocating two per bind (they churned every frame). */
+    private static void setWeights(View fill, View track, float frac) {
+        ViewGroup.LayoutParams f = fill.getLayoutParams();
+        ViewGroup.LayoutParams t = track.getLayoutParams();
+        if (f instanceof LinearLayout.LayoutParams && t instanceof LinearLayout.LayoutParams) {
+            ((LinearLayout.LayoutParams) f).weight = Math.max(0.001f, frac);
+            ((LinearLayout.LayoutParams) t).weight = Math.max(0.001f, 1f - frac);
+            fill.requestLayout();
+            track.requestLayout();
+        }
+    }
+
+    /** The channel the viewer is pointing at, or the previewed one. */
+    private Channel focusedChannel() {
+        int pos = focusedGridPos();
+        if (pos < 0) pos = pendingGridPos;
+        if (pos < 0) pos = rememberedPos();
+        if (pos < 0 || pos >= shown.size()) return null;
+        return shown.get(pos);
+    }
+
+    /**
+     * TV remote keys the grid must answer; true = consumed. The player answers
+     * GUIDE / INFO / MENU / CH± / digits (PlayerActivity:505-519,
+     * PlayerActivityLayer4.typeZapDigit) and this page answered none of them,
+     * while printing a channel number on every card (P0-5).
+     *
+     * Digits build a channel number with the player's own ZapPolicy: "1" then
+     * "2" lands on 12, a pause commits it, ENTER commits early.
+     */
+    private boolean handleLiveKey(android.view.KeyEvent e) {
+        if (e.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
+        int code = e.getKeyCode();
+        if (code == android.view.KeyEvent.KEYCODE_GUIDE) {
+            AppNav.openTab(this, AppNav.TAB_GUIDE);
+            return true;
+        }
+        if (code == android.view.KeyEvent.KEYCODE_CHANNEL_UP
+                || code == android.view.KeyEvent.KEYCODE_CHANNEL_DOWN) {
+            // Same ±1 the viewer gets inside the player, applied to the grid
+            // selection so the two pages feel like one product.
+            if (shown.isEmpty()) return false;
+            int from = rememberedPos();
+            if (from < 0) from = 0;
+            int delta = code == android.view.KeyEvent.KEYCODE_CHANNEL_UP ? 1 : -1;
+            int idx = ((from + delta) % shown.size() + shown.size()) % shown.size();
+            focusGridPos(idx);
+            updatePreviewNow(shown.get(idx));
+            return true;
+        }
+        if (code == android.view.KeyEvent.KEYCODE_INFO) {
+            // INFO in the player is the technical HUD, which does not exist
+            // here; what a viewer wants from a grid cell is the programme.
+            AppNav.openTab(this, AppNav.TAB_GUIDE);
+            return true;
+        }
+        if (code == android.view.KeyEvent.KEYCODE_MENU) {
+            Channel c = focusedChannel();
+            if (c == null) return false;
+            boolean now = StoreFavourites.toggleFav(c);
+            Toast.makeText(this, now ? R.string.fav_on : R.string.fav_off,
+                    Toast.LENGTH_SHORT).show();
+            // The favourites chip count and the card star both change.
+            lastChipsAll = null;
+            buildChips();
+            notifyGridPreservingFocus();
+            return true;
+        }
+        int digit = PlayerFormats.zapDigit(code);
+        if (digit >= 0) {
+            // A digit belongs to whatever text field holds focus (the filter box
+            // on phones): the page must not swallow it (P0-5).
+            View f = getCurrentFocus();
+            if (f instanceof EditText && f.isFocused()) return false;
+            zapBuffer = ZapPolicy.append(zapBuffer, digit);
+            zapLastAt = android.os.SystemClock.elapsedRealtime();
+            showZap();
+            cancelDelayed(commitZapTask);
+            // shouldCommit(buffer, lastAt, lastAt) == "buffer is full": commit
+            // immediately on the 4th digit, otherwise let the pause commit it,
+            // exactly as PlayerActivityLayer4.typeZapDigit does.
+            if (ZapPolicy.shouldCommit(zapBuffer, zapLastAt, zapLastAt)) commitZap();
+            else postDelayed(commitZapTask, ZapPolicy.COMMIT_DELAY_MS);
+            return true;
+        }
+        if (code == android.view.KeyEvent.KEYCODE_ENTER
+                || code == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            if (!zapBuffer.isEmpty()) { commitZap(); return true; }
+            return false;
+        }
+        if (code == android.view.KeyEvent.KEYCODE_DEL
+                || code == android.view.KeyEvent.KEYCODE_CLEAR) {
+            if (!zapBuffer.isEmpty()) { clearZap(); return true; }
+            return false;
+        }
+        // D-pad movement abandons the half-typed number instead of silently
+        // teleporting the viewer to whatever number it later completes to.
+        if (!zapBuffer.isEmpty()) {
+            if (code == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                    || code == android.view.KeyEvent.KEYCODE_BACK
+                    || code == android.view.KeyEvent.KEYCODE_DPAD_UP
+                    || code == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+                    || code == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                    || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
+                clearZap();
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** Rebind the previewed channel so the guide text cannot go stale. */
+    private void tickEpg() {
+        if (isFinishing() || shown.isEmpty()) return;
+        int pos = focusedGridPos();
+        if (pos < 0) pos = rememberedPos();
+        if (pos < 0 || pos >= shown.size()) return;
+        Channel c = shown.get(pos);
+        cancelDelayed(previewTask);
+        previewPending = c;
+        bindPreview(c);
+        scheduleTicker(c);
+    }
+
+    /**
+     * One timer instead of none. GuidePolicy pins the next wake just past the
+     * end of the programme being shown, so the boundary flips by itself; the
+     * routine case is a minute (the UI's own resolution).
+     */
+    private void scheduleTicker(Channel c) {
+        cancelDelayed(liveTicker);
+        if (c == null) {
+            postDelayed(liveTicker, GuidePolicy.IDLE_REFRESH_MS);
+            return;
+        }
+        EpgProgramme cur = currentProgrammeOf(c);
+        long now = System.currentTimeMillis();
+        long delay = cur == null ? GuidePolicy.IDLE_REFRESH_MS
+                : GuidePolicy.nextRefreshMs(now, cur.startMs, cur.endMs);
+        postDelayed(liveTicker, Math.max(GuidePolicy.FAST_REFRESH_MS, delay));
+    }
+
     private final class LiveAdapter extends RecyclerView.Adapter<VH> {
         int plateDp = 104; // refined from measured grid height on TV
         @Override public int getItemCount() {
@@ -1160,10 +1496,8 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             nameRow.addView(qual, qlp);
             card.addView(nameRow, new LinearLayout.LayoutParams(MATCH, dp(22))); // 11sp Cairo*1.92=21.1dp fits
 
-            TextView epg = Theme.text(LiveActivity.this, "", 12, Theme.BRAND_SOFT, false);
-            epg.setMaxLines(1);
-            epg.setEllipsize(TextUtils.TruncateAt.END);
-            epg.setVisibility(View.GONE); // EPG lives in the preview strip
+            // Programme bar sits on the plate; the "now/next" text lives in the
+            // preview strip only (one place, one refresh timer).
             LinearLayout progRow = new LinearLayout(LiveActivity.this);
             progRow.setOrientation(LinearLayout.HORIZONTAL);
             progRow.setVisibility(View.GONE);
@@ -1174,9 +1508,6 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             FrameLayout.LayoutParams prlp = new FrameLayout.LayoutParams(
                     MATCH, dp(4), Gravity.BOTTOM);
             plate.addView(progRow, prlp);
-
-            TextView sub = Theme.text(LiveActivity.this, "", 12, Theme.MUTED, false);
-            sub.setVisibility(View.GONE);
 
             installCardFocus(card, name, num, qual, () -> {
                 Object tag = card.getTag();
@@ -1191,7 +1522,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(MATCH, WRAP);
             lp.setMargins(dp(5), dp(5), dp(5), dp(7));
             card.setLayoutParams(lp);
-            return new VH(card, name, sub, epg, art, progRow, progFill, progTrack, num, qual);
+            return new VH(card, name, art, progRow, progFill, progTrack, num, qual);
         }
 
         @Override public void onBindViewHolder(final VH holder, int pos) {
@@ -1214,46 +1545,38 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             if (!f) { holder.itemView.setScaleX(1f); holder.itemView.setScaleY(1f);
                 holder.itemView.setTranslationY(0f); holder.itemView.setTranslationZ(0f); }
             final Channel c = shown.get(pos);
-            // Quality lives in its own badge; repeating it in the
-            // name clipped the real title (FHD beIN.. field defect).
-            String disp = c.name.replaceAll(
-                    "(?i)\\b(4K|UHD|FHD|HD|SD|HEVC|1080P|720P|ENGLISH|ARABIC|FRANCAIS)\\b", "")
-                    .replaceAll("\\([^)]*\\)", "")
-                    .replaceAll("\\s+", " ").trim();
-            holder.name.setText((StoreFavourites.isFav(c) ? "\u2605 " : "")
-                    + (disp.isEmpty() ? c.name : disp));
-            int hs = CatalogHealth.healthStateFor(c.url);
-            String qb = Theme.qualityBadge(c.name);
-            boolean disc = disconnectedLabels.contains(c.sourceName);
-            holder.sub.setText((c.group.isEmpty() ? "\u2014" : c.group)
-                    + (qb.isEmpty() ? "" : " \u00B7 " + qb)
-                    + (disc ? " \u00B7 " + getString(R.string.channel_unavailable)
-                            : (hs >= 2 ? " \u00B7 " + getString(R.string.channel_offline) : "")));
-            holder.sub.setTextColor(disc ? 0xFFFCA5A5 : Theme.MUTED);
-            java.util.List<EpgProgramme> epgList = CatalogEpg.epgFor(c);
-            long nowMs = System.currentTimeMillis();
-            EpgProgramme cur = CatalogEpg.currentProgramme(epgList, nowMs);
-            if (cur != null && cur.title != null && !cur.title.trim().isEmpty()) {
-                StringBuilder et = new StringBuilder("\u25B6 " + cur.title.trim());
-                EpgProgramme nxt = CatalogEpg.nextProgramme(epgList, nowMs);
-                if (nxt != null && nxt.title != null && !nxt.title.trim().isEmpty()) {
-                    et.append("\n").append(epgTime(nxt.startMs)).append("  ").append(nxt.title.trim());
-                }
-                holder.epg.setText(et.toString());
-                holder.epg.setVisibility(View.GONE); // preview strip owns EPG
-                if (cur.endMs > cur.startMs) {
-                    float frac = (float) Math.max(0, Math.min(cur.endMs - cur.startMs, nowMs - cur.startMs))
-                            / (float) (cur.endMs - cur.startMs);
-                    holder.progFill.setLayoutParams(new LinearLayout.LayoutParams(0, dp(3), Math.max(0.001f, frac)));
-                    holder.progTrack.setLayoutParams(new LinearLayout.LayoutParams(0, dp(3), Math.max(0.001f, 1f - frac)));
-                    holder.progRow.setVisibility(View.VISIBLE);
-                } else {
-                    holder.progRow.setVisibility(View.GONE);
-                }
+            // Name: hoisted patterns in LiveCardPolicy. The old code called
+            // String.replaceAll three times per bind, compiling a Pattern each
+            // time — against the rule this project wrote for itself in
+            // Channel.java:165 ("Pattern compiled ONCE"), on the hottest path
+            // in the app (P1-2).
+            holder.name.setText(LiveCardPolicy.nameWithFav(
+                    LiveCardPolicy.displayName(c.name), StoreFavourites.isFav(c)));
+
+            // Progress bar under the logo: the ONLY thing this block used to
+            // compute that is actually displayed. holder.sub and holder.epg are
+            // View.GONE from onCreateViewHolder and never turned VISIBLE, yet
+            // every bind built their strings, ran two linear scans over the
+            // programme list and formatted a time for them (P1-1). Removed with
+            // the views.
+            EpgProgramme cur = currentProgrammeOf(c);
+            if (cur != null && cur.endMs > cur.startMs) {
+                long nowMs = System.currentTimeMillis();
+                float frac = (float) Math.max(0, Math.min(
+                        cur.endMs - cur.startMs, nowMs - cur.startMs))
+                        / (float) (cur.endMs - cur.startMs);
+                setWeights(holder.progFill, holder.progTrack, frac);
+                holder.progRow.setVisibility(View.VISIBLE);
             } else {
-                holder.epg.setVisibility(View.GONE);
                 holder.progRow.setVisibility(View.GONE);
             }
+            A11y.describe(holder.itemView, A11yLabel.card(
+                    LiveCardPolicy.numberLabel(pos), c.name,
+                    Theme.qualityBadge(c.name),
+                    CategoryLabels.display(this, c.group),
+                    CatalogHealth.healthStateFor(c.url) >= 2
+                            ? getString(R.string.channel_offline) : null,
+                    StoreFavourites.isFav(c) ? getString(R.string.chip_fav) : null));
             // v1.93: plate height refined after holders exist; apply on
             // every bind so recycled holders never keep the stale 104dp.
             View plate = (View) holder.art.getParent();
@@ -1262,7 +1585,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 plate.getLayoutParams().height = wantPlate;
                 plate.requestLayout();
             }
-            holder.num.setText(String.valueOf(pos + 1));
+            holder.num.setText(LiveCardPolicy.numberLabel(pos));
             String provenQ = Theme.qualityBadge(c.name);
             holder.qual.setText(provenQ);
             holder.qual.setVisibility(provenQ.isEmpty() ? View.GONE : View.VISIBLE);

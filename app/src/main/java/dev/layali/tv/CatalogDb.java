@@ -166,8 +166,23 @@ public final class CatalogDb extends SQLiteOpenHelper {
     }
 
     /** True when the kind column exists and every row is classified,
-     *  so kind-filtered paging cannot hide unclassified rows. */
+     *  so kind-filtered paging cannot hide unclassified rows.
+     *
+     *  AUDIT-2 (2026-12-28): this runs
+     *  {@code SELECT COUNT(*) FROM channels WHERE kind IS NULL OR kind<0},
+     *  i.e. an aggregate over the whole table (272k rows on the owner's TV),
+     *  and it was re-evaluated on EVERY keyset page from loadPageByKind() —
+     *  so scrolling Movies paid a full-table count per page. The answer is
+     *  now computed once per data change: writes go through
+     *  {@link #invalidateKindReady()} (deleteSource / replaceSource /
+     *  replaceSourceStreaming) and {@link #backfillKind(int)} clears the
+     *  cache when it classifies rows, so a memo can never outlive the fact
+     *  it describes. A negative result is memoized with a short TTL only,
+     *  so an interrupted backfill still re-checks. */
     public boolean kindReady() {
+        if (kindReadyMemo) return true;
+        long now = System.currentTimeMillis();
+        if (now - kindReadyCheckedAt < KIND_READY_RETRY_MS) return false;
         try {
             SQLiteDatabase db = getReadableDatabase();
             if (!kindColumnReady && !hasColumn(db, "channels", "kind"))
@@ -178,13 +193,29 @@ public final class CatalogDb extends SQLiteOpenHelper {
                     null);
             try {
                 long unclassified = c.moveToFirst() ? c.getLong(0) : -1;
-                return PerfPolicy.kindIndexUsable(unclassified);
+                kindReadyCheckedAt = now;
+                kindReadyMemo = PerfPolicy.kindIndexUsable(unclassified);
+                return kindReadyMemo;
             } finally {
                 c.close();
             }
         } catch (Throwable t) {
+            kindReadyCheckedAt = now;
             return false;
         }
+    }
+
+    /** Cached "every row is classified" — monotone until a write. */
+    private volatile boolean kindReadyMemo;
+    /** Timestamp of the last negative check, for the retry TTL. */
+    private volatile long kindReadyCheckedAt;
+    private static final long KIND_READY_RETRY_MS = 3_000L;
+
+    /** Drop the memo: called by every path that can add or remove rows
+     *  with an unclassified (kind = -1) value. */
+    public void invalidateKindReady() {
+        kindReadyMemo = false;
+        kindReadyCheckedAt = 0L;
     }
 
     /**
@@ -254,6 +285,9 @@ public final class CatalogDb extends SQLiteOpenHelper {
         } catch (Throwable ignored) {
             // intentional: backfill resumes next launch, legacy scan serves
         }
+        // AUDIT-2: classification advanced (or finished), so the memo must
+        // be recomputed on the next call instead of staying negative.
+        if (done > 0) invalidateKindReady();
         return done;
     }
 
@@ -706,12 +740,16 @@ public final class CatalogDb extends SQLiteOpenHelper {
         SQLiteDatabase db = getWritableDatabase();
         ensureIndex(db);
         ensureSchema(db);
+        int n;
         try {
             db.delete("source_meta", "source_name=?",
                     new String[]{sourceName == null ? "" : sourceName});
         } catch (Throwable ignored) { /* intentional: meta is diagnostic */ }
-        return db.delete("channels", "source_name=?",
+        n = db.delete("channels", "source_name=?",
                 new String[]{sourceName == null ? "" : sourceName});
+        // AUDIT-2: row counts changed, so the classification memo is stale.
+        invalidateKindReady();
+        return n;
     }
 
     public int countBySource(String sourceName) {
@@ -786,6 +824,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
             db.endTransaction();
         }
         recordSourceMeta(db, sourceName, rows.size());
+        invalidateKindReady(); // AUDIT-2: row set changed; re-check once
     }
 
     /** Streaming per-source replace: dedupe by unified key (rep + up to 3
@@ -838,6 +877,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
             db.endTransaction();
         }
         recordSourceMeta(db, sourceName, rows);
+        invalidateKindReady(); // AUDIT-2: row set changed; re-check once
         return rows;
     }
 }

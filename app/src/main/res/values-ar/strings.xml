@@ -131,6 +131,9 @@
     <string name="mode_series">المسلسلات</string>
     <string name="mode_fav">مفضلتي</string>
     <string name="browse_empty">لا شيء هنا بعد</string>
+    <string name="live_empty_filter">لا نتائج مطابقة للتصفية الحالية</string>
+    <string name="live_clear_filter">إلغاء التصفية</string>
+    <string name="live_search_open">ابحث في كل القنوات</string>
     <string name="detail_watch">شاهد الآن</string>
     <string name="detail_streams">روابط البث (%1$d)</string>
     <string name="profiles_short">البروفايلات</string>

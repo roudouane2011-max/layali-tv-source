@@ -25,11 +25,25 @@ public final class DesignTokens {
     public static final int TEXT = 0xFFF5F1E6;
     public static final int MUTED = 0xFFA8A29E;
     public static final int DANGER = 0xFFF87171;
+    /** LIVE badge fill (owner-approved semantic red, 2026-12-28). Distinct from
+     *  DANGER: "on air" is not "error", and reusing the error red made a live
+     *  channel read as a failure. White text on it (LiveActivity). */
+    public static final int LIVE = 0xFFE53935;
+    /** Text color for a disconnected source row (was a raw literal in LiveActivity). */
+    public static final int MUTED_ALERT = 0xFFFCA5A5;
+    /** Text on the LIVE badge: pure white on DesignTokens.LIVE (value unchanged,
+     *  named so the pair cannot drift apart from the badge it sits on). */
+    public static final int ON_LIVE = 0xFFFFFFFF;
     public static final int DIVIDER = 0xFF2A2519;
     public static final int SURFACE = 0x12D6A52C;     // gold tint, no tiles
     public static final int SURFACE_HI = 0x1FD6A52C;
     public static final int GLASS_FOCUS = 0x2ED6A52C;
     public static final int GLASS = 0xF2121110;
+    /** Focus tint for a raised card (the live grid). Kept one step above
+     *  GLASS_FOCUS at its original 0x33 alpha, because that is what the owner
+     *  tuned and signed off; collapsing it onto GLASS_FOCUS is a pixel call
+     *  that needs a screen, not a source edit (docs/LIVE-UI-REPORT-AR.md P1-6). */
+    public static final int GLASS_FOCUS_CARD = 0x33D6A52C;
 
     // ---- spacing (dp) ----
     public static final int SPACE_XS = 4;

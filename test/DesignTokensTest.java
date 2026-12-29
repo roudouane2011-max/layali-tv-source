@@ -20,6 +20,19 @@ public class DesignTokensTest {
         if (DesignTokens.SAFE_PAD_TV <= DesignTokens.SAFE_PAD_PHONE)
             throw new AssertionError("TV safe pad must exceed phone");
         n++;
+        // Live UI audit (2026-12-28): these values used to be raw literals
+        // scattered across pages — the live grid and the Home hero badge each
+        // had their own "live red". They are tokens now, and gate check 12
+        // rejects any source that re-types them; these pins are what the gate
+        // check measures the tokens against.
+        n += eq(DesignTokens.LIVE, 0xFFE53935, "live badge red");
+        n += eq(DesignTokens.ON_LIVE, 0xFFFFFFFF, "text on live badge");
+        n += eq(DesignTokens.MUTED_ALERT, 0xFFFCA5A5, "disconnected source text");
+        n += eq(DesignTokens.DIVIDER, 0xFF2A2519, "divider");
+        n += eq(DesignTokens.GLASS_FOCUS_CARD, 0x33D6A52C, "raised-card focus tint");
+        if (DesignTokens.RADIUS_PILL <= DesignTokens.RADIUS_M)
+            throw new AssertionError("pill must out-round medium");
+        n++;
         System.out.println("DesignTokensTest OK " + n);
     }
     private static int eq(int got, int want, String what) {

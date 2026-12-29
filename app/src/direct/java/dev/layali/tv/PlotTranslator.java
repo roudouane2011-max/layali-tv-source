@@ -58,6 +58,13 @@ public final class PlotTranslator {
                         if (cb != null) cb.onText(plot);
                     });
         } catch (Throwable t) {
+            // AUDIT-1: this is where an uninitialized ML Kit context surfaces
+            // (IllegalStateException / MlKitException). Count it so a broken
+            // bootstrap is visible in a diagnostics bundle instead of being
+            // indistinguishable from "no translation needed".
+            Guard.count("translate.setup_fail");
+            Guard.log(Level.WARN, "translate", "setup failed: "
+                    + t.getClass().getName());
             if (cb != null) cb.onText(plot);
         }
     }
@@ -80,6 +87,13 @@ public final class PlotTranslator {
                         if (cb != null) cb.onText(plot);
                     });
         } catch (Throwable t) {
+            // AUDIT-1: keep the honest fallback, but never swallow it in
+            // silence — an uninitialized ML Kit context and a non-Latin
+            // plot look identical from here otherwise.
+            client.close();
+            Guard.count("translate.call_fail");
+            Guard.log(Level.WARN, "translate", "translate() threw: "
+                    + t.getClass().getName());
             if (cb != null) cb.onText(plot);
         }
     }

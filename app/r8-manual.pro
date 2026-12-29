@@ -1,10 +1,19 @@
 # =====================================================================
-# R8 rules for the MANUAL pipeline only (build-win.sh / build-vm.sh).
+# R8 rules for the MANUAL pipeline (build-win.sh / build-vm.sh, retired
+# at v1.108) AND, by design, for the Gradle release build too.
 #
-# The Gradle release build uses proguard-rules.pro + the standard
-# proguard-android-optimize profile. The manual aapt2 pipeline has no
-# AGP to generate that profile, and it is the pipeline that actually
-# ships, so it gets a deliberately conservative policy:
+# IMPORTANT: app/build.gradle lists this file in the release `proguardFiles`
+#   proguardFiles getDefaultProguardFile('proguard-android.txt'),
+#           'r8-manual.pro', 'proguard-rules.pro'
+# so Gradle gets the SAME conservative policy (-dontobfuscate
+# -dontoptimize) that was proven on the owner's TV before the v1.107
+# equivalence switch. It is NOT manual-only despite the historical name:
+# deleting or "cleaning up" this file changes the shipping R8 policy.
+# Rename it (and build.gradle in the same commit) if the name misleads.
+#
+# The manual aapt2 pipeline has no AGP to generate a profile, and it used
+# to be the pipeline that actually shipped, so it got a deliberately
+# conservative policy:
 #
 #   -dontobfuscate   keep every class/field name (the app resolves a few
 #                    things by name and the guard's stack traces must

@@ -11,8 +11,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
@@ -53,12 +51,15 @@ public class DetailActivity extends LayaliActivity {
         long total = Math.max(0, ms / 60000L);
         long hours = total / 60L;
         long minutes = total % 60L;
-        return hours > 0 ? String.format(Locale.getDefault(), "%d:%02d", hours, minutes)
-                : String.format(Locale.getDefault(), "%d min", minutes);
+        // Locale.US, not the device locale: %d under an Arabic locale prints
+        // Arabic-Indic digits, so durations were Eastern here while the player
+        // bar next to them stayed Western (audit 2026-12-28, P0-3 family).
+        return hours > 0 ? String.format(Locale.US, "%d:%02d", hours, minutes)
+                : String.format(Locale.US, "%d min", minutes);
     }
 
     private static String timeFmt(long ms) {
-        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ms));
+        return PlayerFormats.timeFmt(ms);   // the app's ONE clock formatter (P0-3)
     }
 
     private View build() {

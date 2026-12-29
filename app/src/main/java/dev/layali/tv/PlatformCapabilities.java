@@ -24,8 +24,9 @@ public final class PlatformCapabilities {
         this.fullHero = tv;
         this.posterWhileEnriching = !tv;
         this.heroCollapsesOnProven = tv;
-        this.posterColumns = tv ? Math.max(6, Math.min(10, (widthDp - 190) / 96))
-                : Math.max(2, Math.min(6, widthDp / 110));
+        // Same rule as UiAdaptive.posterColumns, read from its pure owner: the
+        // two used to repeat the literals and could drift (P0-1).
+        this.posterColumns = GridColumnsPolicy.columnsForWidth(widthDp, tv);
     }
 
     public static PlatformCapabilities of(boolean tv, boolean touch, int widthDp) {
