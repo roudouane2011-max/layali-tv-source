@@ -9,13 +9,13 @@ public class MobileTest {
     static String layers(String rel){ String s=""; for(String b:new String[]{"HomeActivity","PlayerActivity"}){ if(rel.endsWith("/"+b+".java")||rel.endsWith("\\"+b+".java")||rel.equals(b+".java")){ String base=rel.substring(0,rel.length()-(b+".java").length()); for(int i=1;i<=4;i++){ try{ java.nio.file.Path q=Paths.get(base+b+"Layer"+i+".java"); if(Files.exists(q)) s+=new String(Files.readAllBytes(q),StandardCharsets.UTF_8);}catch(Exception e){} } } } return s; }
     public static void main(String[] a){
         String pkg="app/src/main/java/dev/layali/tv/";
-        String ui=read(pkg+"UiAdaptive.java"), acct=read(pkg+"AccountActivity.java"),
+        String ui=read(pkg+"GridColumnsPolicy.java"), acct=read(pkg+"AccountActivity.java"),
           src=read(pkg+"SourcesActivity.java"), set=read(pkg+"SettingsActivity.java"),
           nav=read(pkg+"AppNav.java"), live=read(pkg+"LiveActivity.java"),
           browse=read(pkg+"BrowseActivity.java"), hero=read(pkg+"HeroCarousel.java"),
           detail=read(pkg+"DetailActivity.java"), guide=read(pkg+"GuideActivity.java"),
           player=read(pkg+"PlayerActivity.java"), theme=read(pkg+"Theme.java");
-        check("phone columns by width", ui.contains("widthDp / 110"));
+        check("phone columns by width", ui.contains("widthDp / PHONE_COL_DP") && ui.contains("PHONE_COL_DP = 110"));
         check("account phone single column", acct.contains("phone ? LinearLayout.VERTICAL") && acct.contains("phone ? 16 : 44"));
         check("sources list+add fullscreen form", src.contains("showPhoneForm") && src.contains("right.setVisibility(View.GONE)"));
         check("settings phone grouped list", set.contains("rowView(c, i)") && set.contains("int cols = gridCols"));
@@ -41,7 +41,7 @@ public class MobileTest {
         check("snapshot flag only when bound", home.contains("snap != null && heroCarousel.setSnapshotItems(snap, heroActions)"));
         check("no dead hero actions before bind", cine.contains("watchButton.setVisibility(View.GONE)"));
         check("phone hero content fits actions", cine.contains("(tv ? 0.52f : 0.92f)"));
-        check("version 1.137/138", read("version.properties").contains("versionName=1.137"));
+        check("version 1.138/139", read("version.properties").contains("versionName=1.138"));
         System.out.println("MobileTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

@@ -118,7 +118,7 @@ public class HomeLiveLayoutTest {
         check("home locale direction", home.contains("bar.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE)"));
         check("live grid fills", live.contains("new LinearLayout.LayoutParams(MATCH, 0, 1f)")
                 && !live.contains("dp(158)"));
-        check("live exact rows", live.contains("FocusDirectionPolicy.livePlateHeightDp"));
+        check("live exact rows", live.contains("LiveGridPolicy.plateDp(availDp)"));
         check("live badges below plate", live.contains("nameRow.addView(num")
                 && live.contains("nameRow.addView(qual"));
         check("live no ring", !live.contains("GoldenRingView")

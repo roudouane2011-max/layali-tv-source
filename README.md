@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.137%20(138)-D6A52C)
+![Version](https://img.shields.io/badge/version-1.138%20(139)-D6A52C)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.137 (138)**, minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.138 (139)**, minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -155,7 +155,7 @@ Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم ترند. 
 
 ```bash
 adb connect <TV-IP>:5555
-adb install -r layali-tv-v1.137.apk
+adb install -r layali-tv-v1.138.apk
 ```
 
 ### على الهاتف
@@ -290,7 +290,7 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 ## هيكل المشروع
 
 ```
-version.properties                مصدر الهوية الوحيد (code 138 / 1.137)
+version.properties                مصدر الهوية الوحيد (code 139 / 1.138)
 app/build.gradle                  نكهتا direct + play، R8 مفعّل، layaliGate
 app/src/main/java/dev/layali/tv/  النواة المشتركة + الواجهتان + الحارس،
   phone/PhonePolicy.java            وطبقات *Policy النقية (TelemetryConsent,
@@ -326,7 +326,7 @@ remote_gate.ps1                   بوابة الريموت على أجهزة ا
 
 ## حالة المشروع بصراحة
 
-**v1.137 (138)** — بناء خفيف واحد: Trending ببذرة محدودة مرة واحدة،
+**v1.138 (139)** — بناء خفيف واحد: Trending ببذرة محدودة مرة واحدة،
 إلغاء جلب VOD/Series المسبق من الرئيسية، تصنيف تلفاز 2GB منخفضًا
 (بوسترات نصف الحجم)، أنماط Regex ثابتة وعنوان منظّف مخزّن، تبديل
 أفلام↔مسلسلات بلا إعادة إنشاء الشاشة، بحث بتغذية فورية وعرض تدريجي
@@ -338,12 +338,12 @@ remote_gate.ps1                   بوابة الريموت على أجهزة ا
 targetSdk 36 وAAB — أصول وخصوصية في [`docs/play/`](docs/play/README.md).
 لا رفع Play في هذا البناء؛ الإنتاج قرار المالك وحده.
 
-**هوية هذه الشجرة:** `version.properties` بقي **1.137 / code 138** عمدًا —
-لم يُنتَج من هذا الفرع أي APK، ورفع الرقم يحتاج تعديل 13 ملف اختبار
-تثبّت نص الهوية حرفيًا (12 لـ`versionName` + TvFixTest لـ`versionCode`) (تفصيل الطقس في
-[`docs/BUILD.md`](docs/BUILD.md) §6). لهذا يرفع CI استثناء
-`GATE_ALLOW_SAME_VERSION=1` مع تعليق حذفه؛ عند قبول الفرع للإصدار ارفع
-الهوية مع المجموعات الاثنتي عشرة في commit واحد واحذف الاستثناء.
+**v1.138 (139)** — دمج فرع Arena (أمن/أداء/صدق + إصلاح صفحة البث)
+إلى main بأمر المالك 2026-12-29، مع إصلاح فشل البوابة الثمانية بصدق
+(عيبا اختبار، تعليقات عربية لا واجهة، تثبيتات نصية واكبت نقل القواعد
+إلى سياسات نقية، وشارة «مباشر» محلية في بطاقة المباراة). البوابة
+14/14 خضراء محليًا قبل البناء. لا رفع Play في هذا البناء؛ الإنتاج
+قرار المالك وحده، وحكمه بريموت تلفازه هو الإثبات الميداني.
 
 ### ما أُصلح في مراجعة 2026-12-28
 

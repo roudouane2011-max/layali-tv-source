@@ -64,7 +64,7 @@ public final class TelemetryConsentTest {
                 "first press from unanswered turns sending on (explicit act)");
         ok(TelemetryConsentPolicy.toggled(NO) == YES, "press from declined turns on");
         ok(TelemetryConsentPolicy.toggled(YES) == NO, "press from allowed turns off");
-        ok(TelemetryConsentPolicy.toggled(TelemetryConsentPolicy.toggled(U)) == U,
+        ok(TelemetryConsentPolicy.toggled(TelemetryConsentPolicy.toggled(U)) == NO,
                 "two presses round-trip to off, never to a silent yes");
 
         // ---- ask once, and only while unanswered ----

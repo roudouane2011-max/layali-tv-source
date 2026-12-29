@@ -569,7 +569,7 @@ public final class HeroCarousel extends FrameLayout {
                     : dd == 1 ? R.string.match_tomorrow : R.string.match_in_days, dd);
         }
         String liveTag = st == MatchPolicy.STATE_LIVE
-                ? "\u25CF LIVE \u00B7 " : "";
+                ? "\u25CF " + getContext().getString(R.string.hero_live) + " \u00B7 " : "";
         return liveTag + getContext().getString(R.string.match_top_badge)
                 + " \u00B7 " + when + " \u00B7 "
                 + MatchPolicy.leagueName(matchFixture.league, ar);

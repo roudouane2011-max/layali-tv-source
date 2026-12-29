@@ -126,8 +126,8 @@ public class MatchTest {
         String home=read(pkg+"HomeActivity.java"), carousel=read(pkg+"HeroCarousel.java"),
                hero=read(pkg+"CinematicHeroView.java"), client=read(pkg+"MatchClient.java"),
                reminder=read(pkg+"MatchReminder.java"), manifest=read("app/src/main/AndroidManifest.xml");
-        check("version 1.137/138", read("version.properties").contains("versionName=1.137")
-            && read("version.properties").contains("versionCode=138"));
+        check("version 1.138/139", read("version.properties").contains("versionName=1.138")
+            && read("version.properties").contains("versionCode=139"));
         check("cc0 source only", client.contains("openfootball/football.json")
             && !client.contains("thesportsdb") && !client.contains("espn"));
         check("no fake score", !carousel.contains("scoreText")
@@ -210,8 +210,8 @@ public class MatchTest {
         check("model A premium bg", hero.contains("R.drawable.match_stadium_night") && hero.contains("setCompositionOnly(true)") && !hero.contains("0xFF14532D")
             && hero.contains("stadium.setVisibility(View.VISIBLE)"));
         check("live badge conditional", carousel.contains("STATE_LIVE")
-            && carousel.contains("\\u25CF LIVE")
-            && hero.contains("if (live)") && hero.contains("0xFFE53935"));
+            && carousel.contains("R.string.hero_live")
+            && hero.contains("if (live)") && hero.contains("Theme.LIVE"));
         check("watch gold no white edge", hero.contains("watchBg")
             && !hero.contains("0x99FFFFFF"));
         check("details+remind actions", hero.contains("R.string.home_details")

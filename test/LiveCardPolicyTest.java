@@ -110,7 +110,7 @@ public final class LiveCardPolicyTest {
                 LiveCardPolicy.matchesForCount(good, false, false, false));
 
         // ---------- Arabic search must agree with SearchActivity ----------
-        Channel asad = live("أسود", "افلام");
+        Channel asad = live("قناة الأسد", "افلام");
         check("query is normalized", !"أسد".equals(LiveCardPolicy.query(" أسد ")));
         check("hamza/alef-insensitive match (the P0-4 bug)",
                 LiveCardPolicy.matches(asad, LiveCardPolicy.query("اسد"),

@@ -38,12 +38,12 @@ public class IdentityTest {
         check("one visible row home", read(pkg+"HomeActivity.java").contains("One visible row"));
         check("wide match card", read(pkg+"HomeActivity.java").contains("wide match card"));
         check("3d focus no ring", theme.contains("3D lift") && theme.contains("translationZ"));
-        check("smaller posters columns", read(pkg+"UiAdaptive.java").contains("/ 96"));
+        check("smaller posters columns", read(pkg+"GridColumnsPolicy.java").contains("TV_COL_DP = 96"));
         check("continue poster bounds", read(pkg+"HomeActivity.java").contains("plate IS the poster bounds"));
         check("selected detail hero upper", read(pkg+"HomeActivity.java").contains("showSelectedDetail"));
         check("match chips survive republish", read(pkg+"Catalog.java").contains("lastProgressivePublishMs"));
-        check("version 1.137/138", read("version.properties").contains("versionName=1.137")
-                && read("version.properties").contains("versionCode=138"));
+        check("version 1.138/139", read("version.properties").contains("versionName=1.138")
+                && read("version.properties").contains("versionCode=139"));
         check("phone hero pipeline ungated", read(pkg+"HomeActivity.java").contains("startHeroPipeline(candidates)")
                 && !read(pkg+"HomeActivity.java").contains("tvHero && TmdbClient.configured()"));
         check("almarai default font", theme.contains("fonts/almarai_regular.ttf")

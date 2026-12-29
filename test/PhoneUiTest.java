@@ -42,7 +42,7 @@ public class PhoneUiTest {
         String acct = read(pkg + "AccountActivity.java");
         String settings = read(pkg + "SettingsActivity.java");
         String hero = read(pkg + "HeroCarousel.java");
-        String ui = read(pkg + "UiAdaptive.java");
+        String ui = read(pkg + "GridColumnsPolicy.java");
         String ar = read("app/src/main/res/values-ar/strings.xml");
 
         // ---- five destinations, account fifth, no Settings tab
@@ -121,7 +121,7 @@ public class PhoneUiTest {
                 browse.contains("R.string.phone_nav_movies")
                 && browse.contains("R.string.phone_nav_series"));
         check("browse poster grid phone columns",
-                ui.contains("widthDp / 110")
+                ui.contains("widthDp / PHONE_COL_DP") && ui.contains("PHONE_COL_DP = 110")
                 && browse.contains("UiAdaptive.posterColumns(this)"));
         check("detail + episodes routes",
                 browse.contains("SeriesDetailActivity.class")
@@ -157,8 +157,8 @@ public class PhoneUiTest {
                 PhonePolicy.isTv(2, false) && !PhonePolicy.isTv(1, true)
                 && PhonePolicy.isTv(0, true) && !PhonePolicy.isTv(0, false));
         check("uiadaptive delegates to policy",
-                ui.contains("PhonePolicy.isTvHardware(")
-                && ui.contains("PhonePolicy.isTv("));
+                read(pkg + "UiAdaptive.java").contains("PhonePolicy.isTvHardware(")
+                && read(pkg + "UiAdaptive.java").contains("PhonePolicy.isTv("));
 
         // ---- measured layout budgets (phone layer)
         // Vertical fit: item content (icon+label, Almarai line
@@ -186,9 +186,9 @@ public class PhoneUiTest {
                 && nav.contains("installTopBarFocus(a, st)"));
 
         // ---- identity
-        check("version 1.137/138",
-                read("version.properties").contains("versionName=1.137")
-                && read("version.properties").contains("versionCode=138"));
+        check("version 1.138/139",
+                read("version.properties").contains("versionName=1.138")
+                && read("version.properties").contains("versionCode=139"));
 
         System.out.println("PhoneUiTest: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);

@@ -20,7 +20,7 @@ public class LanguageTest {
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(pkg, "*.java")) {
             for (Path p : ds) {
                 if (allow.contains(p.getFileName().toString())) continue;
-                String s = read(p);
+                String s = read(p).replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", ""); // comments are not UI strings
                 Matcher m = Pattern.compile("\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"").matcher(s);
                 while (m.find()) {
                     String lit = m.group(1);
