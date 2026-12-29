@@ -27,6 +27,22 @@ public final class UpdatePolicy {
         return availableCode > currentCode;
     }
 
+    /** What a fetched manifest means for this install (v1.140 force). */
+    public enum Action { NONE, OPTIONAL, FORCED }
+
+    /**
+     * FORCED only when the owner set both force=true and a
+     * minVersionCode above this install: the app then blocks behind a
+     * non-dismissable dialog until updated. A minVersionCode without
+     * force, or a plain newer version, stays an optional offer.
+     */
+    public static Action action(int currentCode, Manifest m) {
+        if (m == null) return Action.NONE;
+        if (m.force && m.minVersionCode > currentCode) return Action.FORCED;
+        if (isNewer(currentCode, m.versionCode)) return Action.OPTIONAL;
+        return Action.NONE;
+    }
+
     public static boolean isHttpsUrl(String url) {
         return url != null && url.trim().toLowerCase(Locale.US).startsWith("https://");
     }
@@ -38,6 +54,10 @@ public final class UpdatePolicy {
         public String apkUrl = "";
         public String sha256 = "";
         public String notes = "";
+        /** Owner-set floor: installs below it must update (0 = none). */
+        public int minVersionCode;
+        /** With minVersionCode, blocks the app until updated. */
+        public boolean force;
     }
 
     public static Manifest parse(String json) {
@@ -48,7 +68,14 @@ public final class UpdatePolicy {
         m.apkUrl = SbJson.str(json, "apkUrl");
         m.sha256 = SbJson.str(json, "sha256").toLowerCase(Locale.US);
         m.notes = SbJson.str(json, "notes");
+        m.minVersionCode = (int) SbJson.num(json, "minVersionCode", 0);
+        m.force = java.util.regex.Pattern
+                .compile("\"force\"\\s*:\\s*true").matcher(json).find();
         if (m.versionCode <= 0) return null;
+        // A floor above the offered version would force users toward a
+        // build that does not satisfy it; clamp to the offered version.
+        if (m.minVersionCode > m.versionCode) m.minVersionCode = m.versionCode;
+        if (m.minVersionCode < 0) m.minVersionCode = 0;
         if (!isHttpsUrl(m.apkUrl)) return null;
         if (m.sha256.length() != 64) return null;
         for (int i = 0; i < m.sha256.length(); i++) {

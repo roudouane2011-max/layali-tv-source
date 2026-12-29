@@ -44,8 +44,20 @@ public final class UpdateChecker {
     public static void checkOnStart(final Activity a) { check(a, false); }
     public static void checkManual(final Activity a) { check(a, true); }
 
+    /** The blocking dialog, if shown, so a refreshed manifest that
+     *  lowers the floor can dismiss it. */
+    private static android.app.AlertDialog forcedDialog;
+
     private static void check(final Activity a, final boolean manual) {
-        if (Distribution.PLAY) return; // Play updates only
+        // v1.140: Play flavour checks the floor too, but its only
+        // action opens the store page — never a self-downloaded APK.
+        // A persisted forced state blocks immediately, even offline,
+        // while the background fetch refreshes it.
+        UpdatePolicy.Manifest persisted = persistedManifest();
+        if (UpdatePolicy.action(currentCode(a), persisted)
+                == UpdatePolicy.Action.FORCED) {
+            a.runOnUiThread(() -> showForced(a, persisted));
+        }
         long last = 0;
         try { last = Long.parseLong(StoreSession.accountPref("update_last_check")); }
         catch (Exception ignored) { }
@@ -67,7 +79,24 @@ public final class UpdateChecker {
                             String.valueOf(System.currentTimeMillis()));
                     final UpdatePolicy.Manifest m = UpdatePolicy.parse(body);
                     int current = currentCode(a);
-                    if (m == null || !UpdatePolicy.isNewer(current, m.versionCode)) {
+                    if (m != null) persistManifest(m);
+                    UpdatePolicy.Action act = UpdatePolicy.action(current, m);
+                    if (act == UpdatePolicy.Action.FORCED) {
+                        a.runOnUiThread(() -> {
+                            Activity cur = ref.get();
+                            if (isAlive(cur)) showForced(cur, m);
+                        });
+                        return;
+                    }
+                    // Floor lowered or satisfied: unblock.
+                    a.runOnUiThread(() -> {
+                        if (forcedDialog != null) {
+                            forcedDialog.dismiss();
+                            forcedDialog = null;
+                        }
+                    });
+                    if (act != UpdatePolicy.Action.OPTIONAL || Distribution.PLAY) {
+                        // Play delivers optional updates itself.
                         if (manual) toast(ref, a.getString(R.string.update_none));
                         return;
                     }
@@ -101,6 +130,85 @@ public final class UpdateChecker {
                 .setPositiveButton(R.string.update_install, (d, w) -> download(a, m))
                 .setNegativeButton(R.string.update_later, null)
                 .show();
+    }
+
+    /**
+     * Blocking forced-update dialog: no Later, Back consumed, outside
+     * touch ignored. Direct flavour downloads the verified APK; Play
+     * flavour only opens the store listing.
+     */
+    private static void showForced(final Activity a,
+                                   final UpdatePolicy.Manifest m) {
+        if (!isAlive(a)) return;
+        if (forcedDialog != null && forcedDialog.isShowing()) return;
+        String msg = a.getString(R.string.update_required_msg,
+                m.versionName.isEmpty() ? String.valueOf(m.versionCode)
+                        : m.versionName);
+        if (!m.notes.isEmpty()) msg += "\n" + m.notes;
+        AlertDialog.Builder b = new AlertDialog.Builder(a)
+                .setTitle(R.string.update_required_title)
+                .setMessage(msg)
+                .setCancelable(false)
+                .setPositiveButton(
+                        Distribution.PLAY ? R.string.update_open_store
+                                : R.string.update_install,
+                        (d, w) -> {
+                            if (Distribution.PLAY) openStore(a);
+                            else download(a, m);
+                            // Re-block after returning from store/installer
+                            // if still below the floor.
+                            a.getWindow().getDecorView().postDelayed(
+                                    () -> showForced(a, m), 1500);
+                        });
+        forcedDialog = b.create();
+        forcedDialog.setCanceledOnTouchOutside(false);
+        forcedDialog.setOnKeyListener((d, key, ev) ->
+                key == android.view.KeyEvent.KEYCODE_BACK);
+        forcedDialog.show();
+    }
+
+    private static void openStore(Activity a) {
+        String pkg = a.getPackageName();
+        try {
+            a.startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("market://details?id=" + pkg)));
+        } catch (Exception e) {
+            try {
+                a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(
+                        "https://play.google.com/store/apps/details?id=" + pkg)));
+            } catch (Exception e2) {
+                toast(new java.lang.ref.WeakReference<>(a),
+                        a.getString(R.string.update_failed));
+            }
+        }
+    }
+
+    private static void persistManifest(UpdatePolicy.Manifest m) {
+        StoreSession.putAccountPref("update_min_code",
+                String.valueOf(m.minVersionCode));
+        StoreSession.putAccountPref("update_force", m.force ? "1" : "0");
+        StoreSession.putAccountPref("update_avail_code",
+                String.valueOf(m.versionCode));
+        StoreSession.putAccountPref("update_avail_name", m.versionName);
+        StoreSession.putAccountPref("update_avail_apk", m.apkUrl);
+        StoreSession.putAccountPref("update_avail_sha", m.sha256);
+        StoreSession.putAccountPref("update_avail_notes", m.notes);
+    }
+
+    private static UpdatePolicy.Manifest persistedManifest() {
+        try {
+            UpdatePolicy.Manifest m = new UpdatePolicy.Manifest();
+            m.minVersionCode = Integer.parseInt(
+                    StoreSession.accountPref("update_min_code"));
+            m.force = "1".equals(StoreSession.accountPref("update_force"));
+            m.versionCode = Integer.parseInt(
+                    StoreSession.accountPref("update_avail_code"));
+            m.versionName = StoreSession.accountPref("update_avail_name");
+            m.apkUrl = StoreSession.accountPref("update_avail_apk");
+            m.sha256 = StoreSession.accountPref("update_avail_sha");
+            m.notes = StoreSession.accountPref("update_avail_notes");
+            return m.versionCode > 0 ? m : null;
+        } catch (Exception e) { return null; }
     }
 
     private static void download(final Activity a, final UpdatePolicy.Manifest m) {

@@ -398,6 +398,9 @@
     <string name="update_failed">Update check failed. Try again later.</string>
     <string name="update_downloading">Downloading update…</string>
     <string name="update_verify_failed">Update failed verification and was discarded.</string>
+    <string name="update_required_title">Update required</string>
+    <string name="update_required_msg">Layali %1$s is required to continue. Please update now.</string>
+    <string name="update_open_store">Open store</string>
     <string name="set_update_check">Check for updates</string>
     <string name="telemetry_title">Diagnostics</string>
     <string name="telemetry_notice">Layali sends a daily anonymous diagnostics summary (crash type, stall/error counts by source type, app version). Never passwords, addresses, channel names or viewing history. You can turn it off in Settings.</string>

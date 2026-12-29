@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.139%20(140)-D6A52C)
+![Version](https://img.shields.io/badge/version-1.140%20(141)-D6A52C)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.139 (140)**, minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.140 (141)**, minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -155,7 +155,7 @@ Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم ترند. 
 
 ```bash
 adb connect <TV-IP>:5555
-adb install -r layali-tv-v1.139.apk
+adb install -r layali-tv-v1.140.apk
 ```
 
 ### على الهاتف
@@ -290,7 +290,7 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 ## هيكل المشروع
 
 ```
-version.properties                مصدر الهوية الوحيد (code 140 / 1.139)
+version.properties                مصدر الهوية الوحيد (code 141 / 1.140)
 app/build.gradle                  نكهتا direct + play، R8 مفعّل، layaliGate
 app/src/main/java/dev/layali/tv/  النواة المشتركة + الواجهتان + الحارس،
   phone/PhonePolicy.java            وطبقات *Policy النقية (TelemetryConsent,
@@ -325,6 +325,13 @@ remote_gate.ps1                   بوابة الريموت على أجهزة ا
 > مسار المالك الاحتياطي.
 
 ## حالة المشروع بصراحة
+
+**v1.140 (141)** — آلية فرض التحديث: مانيفست `layali-version.json`
+يحمل `minVersionCode` و`force`؛ دون الحد حوار غير قابل للإغلاق
+(لا «لاحقًا»، الرجوع محجوب) ويبقى الحجب دون اتصال من الحالة
+المحفوظة. نسخة Play تفحص الحد وتفتح صفحة المتجر فقط، والمباشرة
+تنزّل APK المتحقق منه (sha256 + شهادة). الفرض يسري على الإصدارات
+الحاملة للآلية فصاعدًا. لا رفع Play في هذا البناء.
 
 **v1.139 (140)** — إصلاح ربط التلفاز والمزامنة: صفّا حساب Google
 والمزامنة على TV يفتحان شاشة الاقتران برمز بدل متصفح النظام الذي

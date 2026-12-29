@@ -35,6 +35,27 @@ public final class Point1Test {
         ok(UpdatePolicy.parse("not json") == null, "garbage rejected");
         ok(UpdatePolicy.parse("{\"versionCode\":0,\"apkUrl\":\"https://x/y.apk\",\"sha256\":\""
                 + sha + "\"}") == null, "zero code rejected");
+        // v1.140 force-update floor
+        String base = "\"apkUrl\":\"https://elgoleadevl.com/layali/x.apk\","
+                + "\"sha256\":\"" + sha + "\"";
+        UpdatePolicy.Manifest f = UpdatePolicy.parse(
+                "{\"versionCode\":141,\"minVersionCode\":141,\"force\":true,"
+                + base + "}");
+        ok(f != null && f.force && f.minVersionCode == 141, "force manifest parses");
+        ok(UpdatePolicy.action(140, f) == UpdatePolicy.Action.FORCED,
+                "below floor forced");
+        ok(UpdatePolicy.action(141, f) == UpdatePolicy.Action.NONE,
+                "at floor free");
+        UpdatePolicy.Manifest nf = UpdatePolicy.parse(
+                "{\"versionCode\":141,\"minVersionCode\":141," + base + "}");
+        ok(UpdatePolicy.action(140, nf) == UpdatePolicy.Action.OPTIONAL,
+                "floor without force optional");
+        UpdatePolicy.Manifest clamp = UpdatePolicy.parse(
+                "{\"versionCode\":141,\"minVersionCode\":999,\"force\":true,"
+                + base + "}");
+        ok(clamp != null && clamp.minVersionCode == 141, "floor clamped to offered");
+        ok(UpdatePolicy.action(140, m) == UpdatePolicy.Action.NONE,
+                "old manifest no force");
         ok(UpdatePolicy.shaMatches(sha, sha.toUpperCase()), "sha case-insensitive");
         ok(!UpdatePolicy.shaMatches(sha, sha.replace('0', '1')), "sha mismatch");
 

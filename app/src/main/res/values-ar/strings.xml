@@ -398,6 +398,9 @@
     <string name="update_failed">فشل فحص التحديث. جرّب لاحقًا.</string>
     <string name="update_downloading">جارٍ تنزيل التحديث…</string>
     <string name="update_verify_failed">فشل التحقق من التحديث وتم تجاهله.</string>
+    <string name="update_required_title">التحديث مطلوب</string>
+    <string name="update_required_msg">إصدار Layali %1$s مطلوب للمتابعة. حدّث الآن.</string>
+    <string name="update_open_store">فتح المتجر</string>
     <string name="set_update_check">فحص التحديثات</string>
     <string name="telemetry_title">التشخيص</string>
     <string name="telemetry_notice">يرسل Layali ملخص تشخيص يوميًا مجهولًا (نوع الانهيار، عدّادات التقطع والأخطاء حسب نوع المصدر، إصدار التطبيق). لا كلمات سر ولا عناوين ولا أسماء قنوات ولا سجل مشاهدة أبدًا. يمكنك إيقافه من الإعدادات.</string>
