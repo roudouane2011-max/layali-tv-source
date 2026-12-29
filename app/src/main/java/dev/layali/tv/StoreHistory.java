@@ -223,6 +223,53 @@ public final class StoreHistory extends Store {
         saveHistory(e, false);
     }
 
+    /**
+     * One shared worker for deferred progress writes (AUDIT-2, 2026-12-28).
+     *
+     * The channel-zap path used to do {@code new Thread(...).start()} per
+     * save: rapid zapping spawned an OS thread per channel switch on
+     * devices where thread creation is expensive, and the writes could land
+     * out of order (a stale position written last wins, because the
+     * zero-overwrite guard compares against whatever is already stored).
+     *
+     * A single FIFO worker fixes both: one thread for the whole app, and
+     * saves apply in the order the playback produced them. Priority is
+     * MIN_VALUE so a history write never competes with the player's decode
+     * or network threads.
+     *
+     * Durability is unchanged: the method still ends in commit() (see
+     * writeHistoryFor), and onStop()/onDestroy() keep calling the synchronous
+     * saveHistory() directly so the final write of a session is never left
+     * queued behind a process death.
+     */
+    private static final java.util.concurrent.ExecutorService DEFERRED =
+            java.util.concurrent.Executors.newSingleThreadExecutor(
+                    new java.util.concurrent.ThreadFactory() {
+                        @Override public Thread newThread(Runnable r) {
+                            Thread t = new Thread(r, "layali-history");
+                            t.setPriority(Thread.MIN_PRIORITY);
+                            return t;
+                        }
+                    });
+
+    /** Queue a progress write off the calling (UI) thread. Never throws. */
+    public static void saveDeferred(HistoryEntry e, boolean requestSync) {
+        if (e == null || e.key == null || e.key.isEmpty()) return;
+        final HistoryEntry copy = e;
+        final boolean sync = requestSync;
+        try {
+            DEFERRED.execute(new Runnable() {
+                @Override public void run() { saveHistory(copy, sync); }
+            });
+        } catch (Throwable t) {
+            // Rejected/overflow: fall back to a synchronous write rather
+            // than losing progress.
+            Guard.log(Level.WARN, "store", "history deferred rejected: "
+                    + t.getClass().getSimpleName());
+            saveHistory(copy, sync);
+        }
+    }
+
     /** Persist progress locally; requestSync=true is used when playback leaves an item. */
     public static void saveHistory(HistoryEntry e, boolean requestSync) {
         boolean notifySync = false;

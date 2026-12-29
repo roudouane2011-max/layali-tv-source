@@ -3,8 +3,28 @@
 param([switch]$Test)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$bash = 'D:\Program Files\Git\bin\bash.exe'
-if (-not (Test-Path $bash)) { throw "Git Bash not found: $bash" }
+# Git Bash location was hardcoded to one machine's D: drive, so the script
+# died on every other box (audit 2026-12-28). Order: explicit override ->
+# PATH -> common install roots. Set $env:LAYALI_BASH to point anywhere else.
+$bash = $env:LAYALI_BASH
+if (-not $bash) {
+    $cmd = Get-Command bash.exe -ErrorAction SilentlyContinue
+    if ($cmd) { $bash = $cmd.Source }
+}
+if (-not $bash) {
+    foreach ($c in @(
+        (Join-Path $env:ProgramFiles 'Git\bin\bash.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'Git\bin\bash.exe'),
+        'C:\Program Files\Git\bin\bash.exe',
+        'D:\Program Files\Git\bin\bash.exe'
+    )) {
+        if ($c -and (Test-Path $c)) { $bash = $c; break }
+    }
+}
+if (-not $bash -or -not (Test-Path $bash)) {
+    throw 'Git Bash not found. Install Git for Windows, or set LAYALI_BASH ' +
+          'to the full path of bash.exe (build.ps1 drives build-win.sh through it).'
+}
 if (-not (Test-Path "$root\libs") -or -not (Test-Path "$root\build-win.sh")) { & "$root\setup.ps1" }
 if ($Test) {
     & "$root\run_tests.ps1"

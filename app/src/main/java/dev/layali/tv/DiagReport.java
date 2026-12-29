@@ -251,7 +251,10 @@ public final class DiagReport {
         try {
             sb.append("profiles ").append(StoreProfiles.profiles().size())
                     .append(" | history ").append(StoreHistory.historyList().size())
-                    .append(" | telemetry ").append(StoreSettings.settingInt("telemetry", 1))
+                    .append(" | telemetry ").append(TelemetryConsentPolicy.displayValue(
+                            StoreSettings.hasSetting("telemetry"),
+                            StoreSettings.settingInt("telemetry",
+                                    TelemetryConsentPolicy.DECLINED)))
                     .append(" | telemetryLastAgeMin ")
                     .append(ageMin(Telemetry.lastSentMs())).append('\n');
         } catch (Throwable ignored) { sb.append("appState unknown\n"); }

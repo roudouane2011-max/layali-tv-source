@@ -321,7 +321,9 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         if (adapter != null) adapter.notifyDataSetChanged();
         // Xtream vod/series lists stay resident: clearing them forced a full
         // disk-JSON re-parse on EVERY Movies/Series open (>25s measured).
-        // Released under memory pressure in ItpvApp.onTrimMemory instead.
+        // Released under memory pressure by clearListCaches(), called from
+        // ItpvApp.onTrimMemory at the BACKGROUND tier (fixed 2026-12-28 —
+        // previously onTrimMemory could not reach these private statics).
         bg.shutdownNow();
     }
 
@@ -1217,6 +1219,39 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     private static Object shownCacheKeyMovies, shownCacheKeySeries;
     private static Map<String, Integer> countsCacheMovies, countsCacheSeries;
     private static Object xtCacheKeyMovies, xtCacheKeySeries;
+
+    /**
+     * Release the cross-open list caches (AUDIT-1, 2026-12-28).
+     *
+     * onDestroy used to say these lists are "released under memory pressure
+     * in ItpvApp.onTrimMemory instead" — but they are private statics of
+     * this class with no clearing path, and onTrimMemory only reassigned
+     * XtreamCatalog.vod/series. The independently-built ArrayLists held
+     * here (35k movies / 71k series Channel objects) survived anyway, which
+     * is exactly the RSS climb the field test measured (215 -> 339 MB).
+     *
+     * Keys are cleared too so the next open rebuilds instead of trusting a
+     * stale identity against a list object that may have been replaced.
+     * Cheap to call; the cost of a miss is one rebuild, which is what the
+     * user paid before this cache existed.
+     */
+    public static void clearListCaches() {
+        xtCacheMovies = null; xtCacheSeries = null;
+        shownCacheMovies = null; shownCacheSeries = null;
+        countsCacheMovies = null; countsCacheSeries = null;
+        xtCacheKeyMovies = null; xtCacheKeySeries = null;
+        shownCacheKeyMovies = null; shownCacheKeySeries = null;
+    }
+
+    /** Live entry count held by the list caches, for diagnostics. */
+    public static int listCacheSize() {
+        int n = 0;
+        if (xtCacheMovies != null) n += xtCacheMovies.size();
+        if (xtCacheSeries != null) n += xtCacheSeries.size();
+        if (shownCacheMovies != null) n += shownCacheMovies.size();
+        if (shownCacheSeries != null) n += shownCacheSeries.size();
+        return n;
+    }
 
     private void buildXtreamChannels() {
         boolean movies = "movies".equals(mode);

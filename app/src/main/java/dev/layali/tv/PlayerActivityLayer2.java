@@ -994,7 +994,10 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
                         stored.positionMs, stored.durationMs)) return;
             }
             e.at = System.currentTimeMillis();
-            new Thread(() -> StoreHistory.saveHistory(e, true)).start();
+            // AUDIT-2: was `new Thread(...).start()` per save — one OS thread
+            // per channel switch, and writes could land out of order. The
+            // shared FIFO worker in StoreHistory fixes both.
+            StoreHistory.saveDeferred(e, true);
         } catch (Throwable ignored) { /* history never breaks zap */ }
     }
 

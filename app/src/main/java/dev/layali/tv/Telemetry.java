@@ -26,27 +26,24 @@ import dev.layali.tv.guard.Guard;
  * Settings carries the toggle, last-sent line and send-now.
  */
 public final class Telemetry {
-    private static volatile boolean running = false;
+    /** AUDIT-2: was `if (running) return; running = true;` on a volatile
+     *  boolean — two screens starting together could both pass the test.
+     *  compareAndSet makes the single-flight guarantee real. */
+    private static final java.util.concurrent.atomic.AtomicBoolean RUNNING =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
 
     private Telemetry() {}
 
-    /** OFF unless the user said yes (was opt-out; that is not consent
-     *  under GDPR for the EU users this app reaches). */
-    public static boolean enabled() {
-        return StoreSettings.settingInt("telemetry", 0) == 1;
-    }
-
-    public static long lastSentMs() {
-        try { return Long.parseLong(StoreSession.accountPref("telemetry_last_sent")); }
-        catch (Exception e) { return 0; }
-    }
-
     /** First-launch consent question, once. Returns true when shown.
-     *  Nothing is sent until the user answers "allow". */
+     *  Nothing is sent until the user answers "allow".
+     *  AUDIT-1: the seen-flag is written only when a dialog is actually
+     *  put up — writing it before the isFinishing() check meant a question
+     *  that was skipped because the activity was dying was marked answered
+     *  and never asked again. */
     public static boolean maybeShowNotice(final Activity a) {
+        if (a == null || a.isFinishing()) return false;
         if (!StoreSession.accountPref("telemetry_notice_seen").isEmpty()) return false;
         StoreSession.putAccountPref("telemetry_notice_seen", "1");
-        if (a.isFinishing()) return false;
         new AlertDialog.Builder(a)
                 .setTitle(R.string.telemetry_title)
                 .setMessage(R.string.telemetry_notice)
@@ -56,6 +53,22 @@ public final class Telemetry {
                         StoreSettings.putSetting("telemetry", 0))
                 .show();
         return true;
+    }
+
+    /** OFF unless the user said yes (was opt-out; that is not consent
+     *  under GDPR for the EU users this app reaches).
+     *  AUDIT-1: an answer that was never given is UNANSWERED, which is not
+     *  consent — see TelemetryConsentPolicy and the note in DiagActivity
+     *  (opening the diagnostics page used to write telemetry=1). */
+    public static boolean enabled() {
+        return TelemetryConsentPolicy.sends(
+                StoreSettings.hasSetting("telemetry"),
+                StoreSettings.settingInt("telemetry", TelemetryConsentPolicy.DECLINED));
+    }
+
+    public static long lastSentMs() {
+        try { return Long.parseLong(StoreSession.accountPref("telemetry_last_sent")); }
+        catch (Exception e) { return 0; }
     }
 
     public static void maybeSendOnStart(Activity a) { send(a, false); }
@@ -69,14 +82,13 @@ public final class Telemetry {
             }
             return;
         }
-        if (running) return;
-        running = true;
+        if (!RUNNING.compareAndSet(false, true)) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 boolean ok = false;
                 try { ok = post(buildPayload(a)); }
                 catch (Exception ignored) { }
-                running = false;
+                RUNNING.set(false);
                 if (ok) {
                     StoreSession.putAccountPref("telemetry_last_sent",
                             String.valueOf(System.currentTimeMillis()));

@@ -320,9 +320,21 @@ public final class SbClient {
     }
 
 
-    // ---- device registry + account deletion (schema prepared
-    // 2026-12-16, layali-devices-account-schema.sql; until the owner
-    // pastes it these return 404 and the app says so honestly) ----
+    // ---- device registry + account deletion ----
+    // AUDIT-2 (2026-12-28): this comment used to name
+    // layali-devices-account-schema.sql, a file that was never committed —
+    // and SbConfig.java/SbPairing.java named a DIFFERENT missing file
+    // (layali-supabase-schema.sql) for the same tables. Two names, zero
+    // files, so nobody could tell whether the RLS/security-definer story was
+    // real. Both surfaces now live in one reviewed artifact:
+    //   supabase/layali-supabase-schema.sql      (sync, pairing, devices,
+    //                                             deletion RPCs)
+    //   supabase/layali-telemetry.sql            (diagnostics, insert-only)
+    //   supabase/layali-account-keys.sql         (E2E key table)
+    // Until the owner pastes them these calls return 404/PGRST205 and the
+    // app reports "not activated" honestly (see notActivated() below).
+    // tools/gate.sh check 8 fails the build if a new table/RPC is called
+    // from here without DDL in supabase/.
 
     public static String deviceBody(String deviceId, String name,
                                     String kind, String appVersion) {

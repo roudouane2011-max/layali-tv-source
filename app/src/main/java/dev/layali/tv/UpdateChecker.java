@@ -33,7 +33,11 @@ import java.security.MessageDigest;
  * to elgoleadevl.com/layali/, the check finds nothing.
  */
 public final class UpdateChecker {
-    private static volatile boolean running = false;
+    /** AUDIT-2: was a `volatile boolean` with a check-then-set race, so two
+     *  screens starting together could both run a check and both offer the
+     *  same update. */
+    private static final java.util.concurrent.atomic.AtomicBoolean RUNNING =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
 
     private UpdateChecker() {}
 
@@ -46,8 +50,15 @@ public final class UpdateChecker {
         try { last = Long.parseLong(StoreSession.accountPref("update_last_check")); }
         catch (Exception ignored) { }
         if (!UpdatePolicy.shouldCheck(last, System.currentTimeMillis(), manual)) return;
-        if (running) return;
-        running = true;
+        if (!RUNNING.compareAndSet(false, true)) return;
+        // AUDIT-2: the worker outlives the caller by up to connect+read
+        // timeouts (38s) while holding the Activity. Take the application
+        // context for anything the thread might touch late, and gate every
+        // UI callback on isAlive() (finishing OR destroyed) instead of
+        // isFinishing() alone — after onDestroy() an AlertDialog can no
+        // longer be shown safely.
+        final java.lang.ref.WeakReference<Activity> ref =
+                new java.lang.ref.WeakReference<>(a);
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
@@ -57,23 +68,30 @@ public final class UpdateChecker {
                     final UpdatePolicy.Manifest m = UpdatePolicy.parse(body);
                     int current = currentCode(a);
                     if (m == null || !UpdatePolicy.isNewer(current, m.versionCode)) {
-                        if (manual) toast(a, a.getString(R.string.update_none));
+                        if (manual) toast(ref, a.getString(R.string.update_none));
                         return;
                     }
                     a.runOnUiThread(new Runnable() {
-                        @Override public void run() { offer(a, m); }
+                        @Override public void run() { offer(ref, m); }
                     });
                 } catch (Exception e) {
-                    if (manual) toast(a, a.getString(R.string.update_failed));
+                    if (manual) toast(ref, a.getString(R.string.update_failed));
                 } finally {
-                    running = false;
+                    RUNNING.set(false);
                 }
             }
         }, "layali-update").start();
     }
 
-    private static void offer(final Activity a, final UpdatePolicy.Manifest m) {
-        if (a.isFinishing()) return;
+    /** True while the activity can still host UI. */
+    private static boolean isAlive(Activity a) {
+        return a != null && !a.isFinishing() && !a.isDestroyed();
+    }
+
+    private static void offer(java.lang.ref.WeakReference<Activity> ref,
+                              final UpdatePolicy.Manifest m) {
+        Activity a = ref.get();
+        if (!isAlive(a)) return;
         String msg = a.getString(R.string.update_available,
                 m.versionName.isEmpty() ? String.valueOf(m.versionCode) : m.versionName);
         if (!m.notes.isEmpty()) msg += "\n" + m.notes;
@@ -86,38 +104,52 @@ public final class UpdateChecker {
     }
 
     private static void download(final Activity a, final UpdatePolicy.Manifest m) {
-        toast(a, a.getString(R.string.update_downloading));
+        toast(new java.lang.ref.WeakReference<>(a),
+                a.getString(R.string.update_downloading));
+        final java.lang.ref.WeakReference<Activity> ref =
+                new java.lang.ref.WeakReference<>(a);
+        // Everything this thread needs about the *device* comes from the
+        // application context, so a screen closing mid-download cannot
+        // invalidate the verification or the FileProvider authority.
+        final android.content.Context app = a.getApplicationContext();
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    File dir = new File(a.getCacheDir(), "updates");
+                    File dir = new File(app.getCacheDir(), "updates");
                     //noinspection ResultOfMethodCallIgnored
                     dir.mkdirs();
                     File apk = new File(dir, "layali-update.apk");
                     httpDownload(m.apkUrl, apk);
                     if (!UpdatePolicy.shaMatches(m.sha256, sha256Hex(apk))
-                            || !sameCertificate(a, apk)) {
+                            || !sameCertificate(app, apk)) {
                         //noinspection ResultOfMethodCallIgnored
                         apk.delete();
-                        toast(a, a.getString(R.string.update_verify_failed));
+                        Activity cur = ref.get();
+                        toast(ref, cur == null ? ""
+                                : cur.getString(R.string.update_verify_failed));
                         return;
                     }
                     final Uri uri = FileProvider.getUriForFile(
-                            a, a.getPackageName() + ".fileprovider", apk);
-                    a.runOnUiThread(new Runnable() {
+                            app, app.getPackageName() + ".fileprovider", apk);
+                    Activity cur = ref.get();
+                    if (cur == null) return;
+                    cur.runOnUiThread(new Runnable() {
                         @Override public void run() {
+                            Activity now = ref.get();
+                            if (!isAlive(now)) return;
                             Intent i = new Intent(Intent.ACTION_VIEW);
                             i.setDataAndType(uri, "application/vnd.android.package-archive");
                             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
                                     | Intent.FLAG_ACTIVITY_NEW_TASK);
-                            try { a.startActivity(i); }
+                            try { now.startActivity(i); }
                             catch (Exception e) {
-                                toast(a, a.getString(R.string.update_failed));
+                                toast(ref, now.getString(R.string.update_failed));
                             }
                         }
                     });
                 } catch (Exception e) {
-                    toast(a, a.getString(R.string.update_failed));
+                    Activity cur = ref.get();
+                    toast(ref, cur == null ? "" : cur.getString(R.string.update_failed));
                 }
             }
         }, "layali-update-dl").start();
@@ -133,14 +165,16 @@ public final class UpdateChecker {
         } catch (Exception e) { return 0; }
     }
 
-    /** Downloaded APK must carry the same signing certificate as installed. */
-    private static boolean sameCertificate(Activity a, File apk) {
+    /** Downloaded APK must carry the same signing certificate as installed.
+     *  Takes a Context (application context from the worker thread) so the
+     *  verification never runs against a finished Activity. */
+    private static boolean sameCertificate(android.content.Context c, File apk) {
         try {
-            PackageManager pm = a.getPackageManager();
+            PackageManager pm = c.getPackageManager();
             int flags = Build.VERSION.SDK_INT >= 28
                     ? PackageManager.GET_SIGNING_CERTIFICATES
                     : PackageManager.GET_SIGNATURES;
-            PackageInfo installed = pm.getPackageInfo(a.getPackageName(), flags);
+            PackageInfo installed = pm.getPackageInfo(c.getPackageName(), flags);
             PackageInfo candidate = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
             if (candidate == null) return false;
             String a1 = certDigest(installed), a2 = certDigest(candidate);
@@ -243,10 +277,18 @@ public final class UpdateChecker {
         throw new Exception("too many redirects");
     }
 
-    private static void toast(final Activity a, final String msg) {
+    /** AUDIT-2: posts through a weak reference so a background worker can
+     *  never keep a dead screen alive, and never touches a destroyed one.
+     *  A null/empty message (activity already gone) is dropped silently. */
+    private static void toast(final java.lang.ref.WeakReference<Activity> ref,
+                              final String msg) {
+        Activity a = ref.get();
+        if (a == null || msg == null || msg.isEmpty()) return;
         a.runOnUiThread(new Runnable() {
             @Override public void run() {
-                if (!a.isFinishing()) Toast.makeText(a, msg, Toast.LENGTH_LONG).show();
+                Activity cur = ref.get();
+                if (!isAlive(cur)) return;
+                Toast.makeText(cur, msg, Toast.LENGTH_LONG).show();
             }
         });
     }

@@ -64,3 +64,6 @@ SyncTwoDeviceTest
 SearchTest
 PlaybackSourcePolicyTest
 HomeRowPolicyTest
+TelemetryConsentTest
+MemoryTrimTest
+ComplianceFlagTest

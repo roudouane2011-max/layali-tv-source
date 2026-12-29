@@ -26,6 +26,15 @@
 -keep class * extends android.app.Application { *; }
 -keep class * extends android.content.BroadcastReceiver { *; }
 
+# ---- Generated identity/config constants ----
+# AUDIT-1: the Gradle release build is the ONLY shipping route, so this
+# file (not app/r8-manual.pro, which is labelled manual-only) must be
+# self-sufficient. BuildConfig is read as a compile-time constant by
+# Distribution/Guard, so keeping it is belt-and-braces: it survives any
+# future code that reads it by name, and it keeps versionName/versionCode
+# in the APK for Settings -> About and the update channel.
+-keep class dev.layali.tv.BuildConfig { *; }
+
 # ---- Guava / Kotlin stdlib: silence library-internal warnings ----
 -dontwarn com.google.common.**
 -dontwarn kotlin.**

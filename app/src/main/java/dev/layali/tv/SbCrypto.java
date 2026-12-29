@@ -39,6 +39,13 @@ public final class SbCrypto {
     private static volatile String memoId;
     private static volatile SecretKeySpec memoKey;
 
+    /** AUDIT-2 (2026-12-28): was `new SecureRandom()` at every call site.
+     *  SecureRandom instances re-seed themselves on construction, which on
+     *  a weak TV box costs real time on the sync path, and a fresh instance
+     *  per record buys nothing cryptographically here. SecureRandom is
+     *  thread-safe for nextBytes(). */
+    private static final SecureRandom RNG = new SecureRandom();
+
     private SbCrypto() {}
 
     /** Derive the per-account sync key (deterministic on every
@@ -83,7 +90,7 @@ public final class SbCrypto {
         if (key == null || plain == null) return null;
         try {
             byte[] iv = new byte[IV_BYTES];
-            new SecureRandom().nextBytes(iv);
+            RNG.nextBytes(iv);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.ENCRYPT_MODE, key,
                 new GCMParameterSpec(128, iv));
@@ -138,7 +145,7 @@ public final class SbCrypto {
                 || accountId == null || accountId.isEmpty()) return null;
         try {
             byte[] iv = new byte[IV_BYTES];
-            new SecureRandom().nextBytes(iv);
+            RNG.nextBytes(iv);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"),
                 new GCMParameterSpec(128, iv));
@@ -177,7 +184,12 @@ public final class SbCrypto {
         return s != null && s.startsWith(E2E_PREFIX);
     }
 
-    /** SHA-256 hex (pairing-code hashing, PKCE challenge input). */
+    /** SHA-256 hex (pairing-code hashing, PKCE challenge input).
+     *
+     *  AUDIT-2: callers must treat an empty result as "no digest", never as
+     *  a value two payloads can share — see {@link #isValidDigest(String)}
+     *  and the guard in SbSync's change hash. SHA-256 is guaranteed on every
+     *  Android since API 1, so this path is defensive, not expected. */
     public static String sha256Hex(String s) {
         try {
             byte[] d = MessageDigest.getInstance("SHA-256")
@@ -188,6 +200,13 @@ public final class SbCrypto {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    /** True when a digest is usable for comparison or naming. An empty
+     *  string means the hash failed, and "" == "" would silently read as
+     *  "nothing changed" (skipped push) or "same account" (key collision). */
+    public static boolean isValidDigest(String hex) {
+        return hex != null && hex.length() >= 32;
     }
 
     /** PKCE S256 code challenge for a verifier (base64url). */
@@ -205,7 +224,7 @@ public final class SbCrypto {
     /** A fresh PKCE verifier (64 url-safe chars). */
     public static String pkceVerifier() {
         byte[] b = new byte[48];
-        new SecureRandom().nextBytes(b);
+        RNG.nextBytes(b);
         return b64encode(b).replace('+', '-').replace('/', '_')
             .replace("=", "");
     }
@@ -215,6 +234,19 @@ public final class SbCrypto {
     private static final char[] B64 =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
             .toCharArray();
+
+    /** AUDIT-2: reverse table built ONCE, in textual order after B64 so the
+     *  static initializer can read it (declaring it above B64 would see a
+     *  null array at class-init time). b64decode used to rebuild this
+     *  128-entry table on every call. */
+    private static final int[] B64_REV = buildReverse();
+
+    private static int[] buildReverse() {
+        int[] rev = new int[128];
+        java.util.Arrays.fill(rev, -1);
+        for (int i = 0; i < B64.length; i++) rev[B64[i]] = i;
+        return rev;
+    }
 
     public static String b64encode(byte[] data) {
         StringBuilder sb = new StringBuilder();
@@ -233,9 +265,7 @@ public final class SbCrypto {
 
     public static byte[] b64decode(String s) {
         if (s == null) return null;
-        int[] rev = new int[128];
-        java.util.Arrays.fill(rev, -1);
-        for (int i = 0; i < B64.length; i++) rev[B64[i]] = i;
+        int[] rev = B64_REV;
         java.io.ByteArrayOutputStream out =
             new java.io.ByteArrayOutputStream();
         int acc = 0, bits = 0;

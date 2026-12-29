@@ -6,33 +6,63 @@
 **Java نقيّ** بلا أي `import android.*`. الغلاف (`*Activity`, `AppNav`,
 `ImageLoader`, `PlayerActivity`) يقرأ الحالة من النواة وينفّذ فقط.
 
-الفائدة العملية: 87 صنفًا نقيًّا تُترجم وتُختبر على JVM عادي في ثوانٍ، و61
-مجموعة اختبار لا تحتاج محاكيًا ولا جهازًا. `test/ApiLevelTest.java` يضمن أن
-أي صنف نقيّ جديد يدخل البوابة تلقائيًا.
+الفائدة العملية: **91 صنفًا نقيًّا** تُترجم وتُختبر على JVM عادي في ثوانٍ،
+و**67 مجموعة** اختبار بلا محاكي ولا جهاز. `test/ApiLevelTest.java` يضمن أن أي
+صنف نقيّ جديد يدخل البوابة تلقائيًا.
+
+> **تصحيح مراجعة 2026-12-28:** كان هذا الملف يذكر «87 صنفًا و61 مجموعة» وكان
+> يرسم شجرة حزم (`core (pure)` / `navigation (pure)` / `data` / `ui`) **تسعة
+> أصناف منها غير موجودة أصلًا**: `M3uWriter`، `CatalogMerge`، `SourceHealth`،
+> `EpgParser`، `ResolveRules`، `RailFocusPolicy`، `PlayerKeysPolicy`،
+> `SearchFocusPolicy`، `CloudRepoClient`. والحزم نفسها اسمية فقط: 195 من 196
+> ملفًا مسطّحة في `dev.layali.tv`، و`core/` لا يحتوي إلا على `package-info.java`.
+> الشجرة إذن **مقصِد (target)** لا وضع حالي، وكُتب بصيغة الحاضر. الصنف الصحيح
+> في الوقت الحالي هو القسمان أدناه: «الحالي» و«المقصِد».
+
+### الحالي (فُحص بالعدّ، 2026-12-28)
 
 ```
-app/src/main/java/dev/layali/tv/
-├── core (pure)         Channel, M3uParser, M3uWriter, Source, ContentFilter,
-│                       StreamScore, CatalogMerge, SourceHealth, EpgParser,
-│                       ResolveRules, UpdatePolicy, WatchNextPolicy,
-│                       PinPolicy, IoUtil, SbCrypto, SbJson, SbMerge,
-│                       SyncKeyEnvelope, SyncCipher, SyncKeyPolicy,
-│                       FallbackPolicy, RecoveryPolicy, ChannelPanelPolicy,
-│                       ProfileLockPolicy, ProgrammeReminderPolicy …
-├── navigation (pure)   NavPolicy, FocusDirectionPolicy, RailFocusPolicy,
-│                       BrowseFocusPolicy, TopBarPolicy, FocusLanding,
-│                       HomePolicy, PlayerKeysPolicy, SearchFocusPolicy …
-├── data                Catalog, CatalogDb (SQLite), Store (prefs), SbSync,
-│                       SbClient, XtreamCatalog, StalkerClient, StremioClient,
-│                       CloudRepoClient, SubtitleFetcher, TmdbClient
-├── ui                  HomeActivity, BrowseActivity, LiveActivity,
-│                       GuideActivity, PlayerActivity, DetailActivity,
-│                       SeriesDetailActivity, SearchActivity, SettingsActivity,
-│                       AppNav, CinematicHeroView, HeroCarousel, Theme,
-│                       UiAdaptive, ImageLoader
+app/src/main/java/dev/layali/tv/     ← 195 ملف Java مسطّح في حزمة واحدة
+│   (لا توجد حزم فرعية للصمم؛ التقسيم بالاسم: *Policy, *Layer*, Store*, Sb*, Catalog*)
+├── core/               package-info.java فقط — الحزم مقصِد لا واقع
+├── design/             DesignTokens.java (نظام التصميم الوحيد)
+├── phone/              PhonePolicy.java (طبقة عرض الهاتف النقية)
 └── guard/              Guard, Redactor, EventLog, Diagnosis, Watchdog,
-                        PlayerGuard, Breadcrumbs, BufferProfile, RollingSum
+                        PlayerGuard, Breadcrumbs, BufferProfile, RollingSum,
+                        Level
+
+app/src/direct/java/    PlotTranslator, + MlKitInit   (ML Kit محلي)
+app/src/play/java/      PlotTranslator, + MlKitInit   (ممرّ النص كما هو)
+app/src/main/res/       values/ + values-ar/ (تكافؤ مفاتيح تام)
+app/src/test/java/      ApiLevelPolicyTest.java — ملف واحد، وصفي لا سلوكي
+test/                   67 مجموعة نقية + sources.txt/suites.txt/excluded.txt
 ```
+
+الأصناف النقية الفعلية (91) هي المسجّلة في `test/sources.txt` — تُقرأ من هناك،
+لا تُنسَخ إلى هذا الملف (كان النسخ اليدوي سبب تقادم «87/61»). أمثلة:
+`UpdatePolicy`, `WatchNextPolicy`, `PinPolicy`, `SbCrypto`, `SbJson`,
+`SbMerge`, `SbPairing`, `SyncKeyEnvelope`, `SyncCipher`, `SyncKeyPolicy`,
+`FallbackPolicy`, `RecoveryPolicy`, `ChannelPanelPolicy`, `ProfileLockPolicy`,
+`ProgrammeReminderPolicy`, `NavPolicy`, `FocusDirectionPolicy`,
+`BrowseFocusPolicy`, `TopBarPolicy`, `FocusLanding`, `HomePolicy`,
+`PerfPolicy`, `TrustPolicy`, `TelemetryPolicy`, **`TelemetryConsentPolicy`**،
+**`MemoryTrimPolicy`**.
+
+### المقصِد (لم يُنفَّذ — قرار المالك)
+
+`core/package-info.java` يرسم حدود `core / design / pages` بقاعدة «لا تعرف
+صفحة internals صفحة أخرى»، وتُنفَّذ صفحة صفحة ببرهان تكافؤ. **مرحلة الصفر هي
+الوحيدة الموجودة حاليًا**: الحزم اسمية، ولا يوجد أي ملف داخل `core/` غيره
+`package-info.java`. من يريد التنفيذ يبدأ بنقل صنف نقيّ واحد مع اختبار تكافؤ،
+لا بإعادة كتابة الشجرة.
+
+> **تحذير:** الأصناف التالية ذكرت هذه الوثيقة أنها موجودة وهي **غير موجودة**:
+> `M3uWriter`, `CatalogMerge`, `SourceHealth`, `EpgParser`, `ResolveRules`,
+> `RailFocusPolicy`, `PlayerKeysPolicy`, `SearchFocusPolicy`, `CloudRepoClient`.
+> مقابلها الفعلي: القراءة/الدمج في `M3uParser` + `CatalogAlternatives` +
+> `CatalogPublish`، الصحة في `CatalogHealth`/`StreamScore`/`StoreHealth`،
+> الدليل في `CatalogEpg` + `XmltvParser`، وقرار البديل في `PlaybackSourcePolicy`
+> و`FallbackPolicy`.
 
 ## نموذج الخيوط
 

@@ -122,13 +122,21 @@ public class SourceFormView extends android.widget.ScrollView {
         url = Theme.field(getContext(), getContext().getString(R.string.field_url), Theme.INPUT_URL);
         m.addView(url, row(10));
         // One-tap presets: iptv-org free-to-air playlists (daily-updated, legal FTA only).
+        // AUDIT-1 (2026-12-28): the Play flavour must be a pure player —
+        // "no built-in catalogue, user sources only". FreeCatalog is already
+        // forced off in StoreSettings.freeCatalogOn(), but these five chips
+        // still handed a Play user a ready-made iptv-org playlist on tap, so
+        // the "player only" claim in the store listing was not quite true.
+        // A plain URL field stays available; nothing is pre-filled for them.
         LinearLayout presets = new LinearLayout(getContext());
         presets.setOrientation(LinearLayout.HORIZONTAL);
+        if (!Distribution.PLAY) {
         addPreset(presets, R.string.preset_dz, "https://iptv-org.github.io/iptv/countries/dz.m3u", false);
         addPreset(presets, R.string.preset_ar, "https://iptv-org.github.io/iptv/languages/ara.m3u", true);
         addPreset(presets, R.string.preset_int, "https://iptv-org.github.io/iptv/countries/int.m3u", true);
         addPreset(presets, R.string.preset_sports, "https://iptv-org.github.io/iptv/categories/sports.m3u", true);
         addPreset(presets, R.string.preset_news, "https://iptv-org.github.io/iptv/categories/news.m3u", true);
+        }
         android.widget.HorizontalScrollView presetsSv = new android.widget.HorizontalScrollView(getContext());
         presetsSv.setHorizontalScrollBarEnabled(false);
         Theme.clipToBounds(presetsSv);
@@ -265,7 +273,10 @@ public class SourceFormView extends android.widget.ScrollView {
         boolean xtBoxVis = mode == Source.XTREAM || mode == Source.STALKER;
         m3uBox.setVisibility(urlBox ? View.VISIBLE : View.GONE);
         if (presetsRow != null) {
-            presetsRow.setVisibility(mode == Source.M3U ? View.VISIBLE : View.GONE);
+            // Play has no preset chips at all, so the (empty) scroller must
+            // not reserve a row in the form.
+            presetsRow.setVisibility(!Distribution.PLAY && mode == Source.M3U
+                    ? View.VISIBLE : View.GONE);
         }
         xtBox.setVisibility(xtBoxVis ? View.VISIBLE : View.GONE);
         Theme.setPillActive(tabM3u, mode == Source.M3U);

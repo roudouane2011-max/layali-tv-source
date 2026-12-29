@@ -1,0 +1,78 @@
+name: Bug report / تقرير خلل
+description: Something crashes, misbehaves on a remote, or loses data — خلل أو فقدان بيانات
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **First: is it a security issue?** Then do NOT open a public issue —
+        use [SECURITY.md](../blob/main/SECURITY.md) (`security@elgoleadevl.com`)
+        or a private advisory. املأ أولاً: إن كانت ثغرة أمنية فلا تفتح Issue عام.
+
+        This app ships **no content**. Nothing here plays until you add your own
+        M3U / Xtream / Stalker / Stremio source, so say which source type you use.
+  - type: input
+    id: version
+    attributes:
+      label: App version / الإصدار
+      description: Settings → About shows "1.137 (138)"
+      placeholder: "1.137 (138)"
+    validations: { required: true }
+  - type: dropdown
+    id: flavour
+    attributes:
+      label: Build flavour / النكهة
+      options: [direct (sideloaded APK), play (AAB), unknown]
+    validations: { required: true }
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device class / الجهاز
+      options: [Android TV (remote), TV box, phone (touch), emulator]
+    validations: { required: true }
+  - type: input
+    id: android
+    attributes:
+      label: Android version / API level
+      description: Settings → About → Device. minSdk is 24 (Android 7.0).
+      placeholder: "Android 9 / API 28"
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: Exact steps / الخطوات الحرفية
+      description: |
+        For navigation bugs, write the key sequence literally — the D-pad path
+        is the bug report. Example: "Home → Down → Down → Right → OK".
+      value: |
+        1. 
+        2. 
+        3. 
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual / المتوقع مقابل الحدوث
+      placeholder: |
+        Expected: focus stays in the last row.
+        Actual: focus jumps to the top bar.
+    validations: { required: true }
+  - type: textarea
+    id: diag
+    attributes:
+      label: Redacted diagnostics bundle / تشخيص منقّى
+      description: |
+        Settings → Diagnostics → Save/Share. Every line already passes through
+        `guard/Redactor`, so credentials and hosts are masked — but READ it
+        before posting, and paste only the relevant part. Never post a raw
+        logcat here.
+      render: text
+  - type: checkboxes
+    id: proven
+    attributes:
+      label: Confirmed on a real device / مؤكد على جهاز
+      options:
+        - label: I reproduced this on physical hardware, not only an emulator
+          required: false
+        - label: I am reporting a navigation/focus bug and gave the exact key sequence
+          required: false
