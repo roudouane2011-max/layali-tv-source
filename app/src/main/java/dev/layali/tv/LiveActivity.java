@@ -535,7 +535,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         if (cur != null) {
             previewEpg.setText(getString(R.string.epg_now) + ": "
                     + cur.title.trim());
-            EpgProgramme nxt = CatalogEpg.nextProgramme(epgList, nowMs);
+            EpgProgramme nxt = CatalogEpg.nextProgramme(CatalogEpg.epgFor(c), nowMs);
             previewEpgNext.setText(nxt != null && nxt.title != null
                     && !nxt.title.trim().isEmpty()
                     ? getString(R.string.epg_next) + " "
@@ -1573,7 +1573,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             A11y.describe(holder.itemView, A11yLabel.card(
                     LiveCardPolicy.numberLabel(pos), c.name,
                     Theme.qualityBadge(c.name),
-                    CategoryLabels.display(this, c.group),
+                    CategoryLabels.display(LiveActivity.this, c.group),
                     CatalogHealth.healthStateFor(c.url) >= 2
                             ? getString(R.string.channel_offline) : null,
                     StoreFavourites.isFav(c) ? getString(R.string.chip_fav) : null));

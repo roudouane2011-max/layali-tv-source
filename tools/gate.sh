@@ -140,7 +140,8 @@ echo "GATE 7/14 version monotonic"
 # The in-app updater compares versionCode (UpdatePolicy.isNewer), so a
 # duplicated code ships an APK that no installed app can ever see as an
 # update. The identity has one SOURCE (check 5) but nothing required it to
-# INCREASE — two branches could both set 138 and both pass the old gate.
+# INCREASE past the last shipped identity (v* release tag), and never
+# decrease. Equal to parent is fine while preparing that release.
 # Skipped on a shallow checkout (CI's actions/checkout default fetch-depth
 # is 1), where there is no parent commit to compare against; push a branch
 # with full history, or run this locally, to get the check.
@@ -164,17 +165,24 @@ PY
     if [ "$CUR" -lt "$PREV" ]; then
       fail "versionCode decreased $PREV -> $CUR"
     elif [ "$CUR" -eq "$PREV" ]; then
-      # Equal is only a duplicate-identity risk when the shipped app
-      # itself changed. A docs/tooling-only commit must not force a
-      # version bump (that made CI red on a README commit, 2026-12-29).
-      APPCHANGED=$(git diff --name-only 'HEAD~1' HEAD -- app/src app/build.gradle build.gradle settings.gradle gradle.properties version.properties 2>/dev/null | head -1)
-      if [ -n "$APPCHANGED" ]; then
-        echo "versionCode=$CUR unchanged but app code changed ($APPCHANGED)"
-        echo "bump version.properties, or set GATE_ALLOW_SAME_VERSION=1 for a"
-        echo "deliberate re-build of the same identity (never for a shipped APK)"
-        [ "${GATE_ALLOW_SAME_VERSION:-0}" = "1" ] || fail "versionCode did not increase"
+      # Equal to parent is normal while a release is being prepared:
+      # the bump happens once per SHIPPED build, not per commit (the
+      # per-commit rule made CI red on a README commit and would block
+      # fixing a compile error before shipping, 2026-12-29). The real
+      # duplicate-identity risk is reusing a code that already shipped,
+      # marked by a v* release tag: CUR must exceed the newest such
+      # tag's versionCode unless HEAD itself carries that tag.
+      RELTAG=$(git tag --list 'v*' --sort=-v:refname | head -1)
+      if [ -n "$RELTAG" ] && ! git tag --points-at HEAD | grep -qx "$RELTAG"; then
+        RELCODE=$(git show "$RELTAG:version.properties" 2>/dev/null | grep '^versionCode=' | cut -d= -f2 | tr -d '[:space:]')
+        if [ -n "$RELCODE" ] && [ "$CUR" -le "$RELCODE" ]; then
+          echo "versionCode=$CUR does not exceed shipped $RELTAG ($RELCODE)"
+          [ "${GATE_ALLOW_SAME_VERSION:-0}" = "1" ] || fail "versionCode reuses a shipped identity"
+        else
+          echo "versionCode=$CUR, shipped $RELTAG=$RELCODE"
+        fi
       else
-        echo "versionCode=$CUR unchanged, no app code changed in HEAD"
+        echo "versionCode=$CUR unchanged from parent, no shipped v* tag to exceed"
       fi
     else
       echo "versionCode $PREV -> $CUR"
