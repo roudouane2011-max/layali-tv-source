@@ -242,7 +242,7 @@ public class AccountActivity extends LayaliActivity {
         View spacer = new View(this);
         head.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
         TextView clock = Theme.text(this,
-                new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()),
+                PlayerFormats.timeFmt(System.currentTimeMillis()),
                 15, Theme.MUTED, false);
         clock.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         head.addView(clock);
@@ -439,7 +439,7 @@ public class AccountActivity extends LayaliActivity {
     private String syncValue() {
         long at = SbSync.lastSyncAt();
         if (at <= 0) return getString(R.string.acct_sync_on_pending);
-        return getString(R.string.acct_last_sync, new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(at)));
+        return getString(R.string.acct_last_sync, PlayerFormats.timeFmt(at));
     }
 
     private String kidsPinValue() {

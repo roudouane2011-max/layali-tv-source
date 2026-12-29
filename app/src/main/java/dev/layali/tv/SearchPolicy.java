@@ -30,6 +30,12 @@ public final class SearchPolicy {
     }
 
     /** Arabic-aware normalization: diacritics/tatweel removed, letter variants folded. */
+    /** Whitespace run, hoisted: normalize runs per channel per keystroke, and
+     *  compiling this inside the loop was the same bug LiveCardPolicy fixes
+     *  for the grid (Channel.java:165 "Pattern compiled ONCE"). */
+    private static final java.util.regex.Pattern WS =
+            java.util.regex.Pattern.compile("\\s+");
+
     public static String normalize(String s) {
         if (s == null) return "";
         StringBuilder sb = new StringBuilder(s.length());
@@ -46,7 +52,7 @@ public final class SearchPolicy {
             }
             sb.append(c);
         }
-        return sb.toString().toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
+        return WS.matcher(sb.toString().toLowerCase(Locale.ROOT).trim()).replaceAll(" ");
     }
 
     public static boolean hasArabic(String s) {

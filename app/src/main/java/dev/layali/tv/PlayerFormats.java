@@ -131,8 +131,33 @@ public final class PlayerFormats {
         return m;
     }
 
+    /**
+     * Clock text ("HH:mm") for every screen that shows a time.
+     *
+     * Locale.US, NOT Locale.getDefault(): on an Arabic system the default
+     * locale renders the same pattern with Arabic-Indic digits (U+0660..U+0669),
+     * which is what gate check 3 forbids in the sources — it simply could not
+     * see it happening at runtime. The duration helper below (fmt) already
+     * pinned Locale.US, so the app was showing Western digits in the seek bar
+     * and Eastern ones in the EPG line (audit 2026-12-28, P0-3).
+     *
+     * The formatter is static: SimpleDateFormat is not thread-safe but it is
+     * cheap to reuse, and these calls are all on the UI thread (a per-call
+     * construction was also allocating on every guide frame tick).
+     */
+    private static final SimpleDateFormat HM =
+            new SimpleDateFormat("HH:mm", Locale.US);
+
     public static String timeFmt(long ms) {
-        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ms));
+        return HM.format(new Date(ms));
+    }
+
+    /** A full timestamp, same digit rule (diagnostics and health rows). */
+    private static final SimpleDateFormat DATE_HM =
+            new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
+
+    public static String dateFmt(long ms) {
+        return DATE_HM.format(new Date(ms));
     }
 
     public static String fmt(long ms) {

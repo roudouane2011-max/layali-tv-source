@@ -21,6 +21,8 @@ public final class Channel {
      *  regexes on the UI thread (perf audit 2026-12-27). Lazy, so a
      *  resident catalogue that is never bound pays nothing. */
     private volatile String cleanTitleCache;
+    /** Cached Arabic-normalized name (see {@link #nname()}), null until asked. */
+    private volatile String normalizedNameCache;
     public static final int KIND_LIVE = 0;
     public static final int KIND_MOVIE = 1;
     public static final int KIND_SERIES = 2;
@@ -64,6 +66,7 @@ public final class Channel {
     public Channel withSource(String source) {
         Channel copy = new Channel(name, url, group, logo, ua, referrer, cookie, epgId, source, rating);
         copy.cleanTitleCache = cleanTitleCache; // same name, same clean title
+        copy.normalizedNameCache = normalizedNameCache; // same name, same search form
         return copy;
     }
 
@@ -80,6 +83,28 @@ public final class Channel {
     /** Stable key used for favourites / last played. Never contains credentials. */
     public String key() {
         return name + "\u0001" + group;
+    }
+
+    /**
+     * Search form of the name: lowercase + Arabic normalized (hamza/alef/ta
+     * marbuta/tatweel/diacritics folded by {@link SearchPolicy#normalize}).
+     * Lazy and cached like {@code cleanTitleCache} on purpose: eager
+     * normalization of a 71k-channel catalogue at parse time added a second
+     * full pass to the load that v1.137's work exists to shorten, and most
+     * channels are never searched for.
+     *
+     * <p>This is what makes the live grid and the search page agree. They used
+     * to disagree: {@code SearchActivity} normalized, {@code LiveActivity:855}
+     * matched raw {@code lname}, so «اسد» found «أسود» on one page and not the
+     * other.
+     */
+    public String nname() {
+        String v = normalizedNameCache;
+        if (v == null) {
+            v = SearchPolicy.normalize(name);
+            normalizedNameCache = v;
+        }
+        return v;
     }
 
     /** Live vs movie vs series, inferred once from group/URL tokens (cheap for large catalogues). */

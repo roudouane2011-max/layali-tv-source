@@ -67,3 +67,6 @@ HomeRowPolicyTest
 TelemetryConsentTest
 MemoryTrimTest
 ComplianceFlagTest
+
+LiveCardPolicyTest
+LiveGridPolicyTest

@@ -15,7 +15,7 @@ patch أنت تؤكد فقط أن لديك حق تقديمه لهذا المشر
 | JDK | **17** | CI يستخدم `temurin@17`. Kotlin `jvmTarget 17` |
 | Android SDK | platform **36** + build-tools **36.0.0** | `compileSdk 36`؛ `direct` يستهدف 34 و`play` يستهدف 36 |
 | Gradle | **8.9** عبر wrapper (AGP 8.7.3) | لا تُشغّل `gradle` النظامي |
-| Python 3 | أي إصدار حديث | `tools/gate.sh` يستدعيها لفحوص 6–10 |
+| Python 3 | أي إصدار حديث | `tools/gate.sh` يستدعيها لفحوص 6–14 |
 | `sh` (Git Bash على Windows) | — | `tools/run-tests.sh` هو البوابة السريعة |
 
 **minSdk = 24**: ممنوع أي API أحدث من 24 في الكود، ويشمل ذلك أصناف JDK التي
@@ -36,11 +36,18 @@ tools/run-tests.sh                      # المجموعات النقية + 10 �
 البوابة **fail-closed**: أي فحص أحمر = لا APK. لا تُخفّض فحصًا لتعديلك يمر؛
 إن كان الفحص نفسه خاطئًا، صحّحه في commit منفصل مع سبب مكتوب.
 
-الفحوص العشرة (`tools/gate.sh`): 1 تطابق القوائم، 2 بلا بنفسجي، 3 أرقام غربية،
+الفحوص الأربعة عشر (`tools/gate.sh`): 1 تطابق القوائم، 2 بلا بنفسجي، 3 أرقام غربية،
 4 `supportsRtl`، 5 `version.properties` مصدر الهوية، 6 جرد الشاشات
 (كل Activity/receiver/service معلن له صنف)، 7 تصاعد `versionCode`،
 8 اكتمال DDL لسطوح `layali*`، 9 صدق نكهة Play، 10 أن `Distribution.PLAY` ثابت
-ترجمة بلا انكسار «مفتوح».
+ترجمة لا قراءة انعكاسية. أضيفت بعد مراجعة واجهة البث (2026-12-28) ثلاثة فحوص
+تخدم كل الصفحات لا صفحة واحدة: 11 ألا يدخل `Locale.getDefault()` في استدعاء
+تنسيق وقت/أرقام — لأنه يُخرج أرقامًا هندية شرقية على جهاز عربي بينما يبقى المصدر
+غربيًا، فلا يراه الفحص 3؛ 12 ألا يُعاد كتابة لون له رمز في `DesignTokens`
+حرفيًا خارج `design/`؛ 13 أن قاعدة أعمدة الشبكات تعيش في `GridColumnsPolicy`
+وحدها، وألا يظهر عدد أعمدة مكتوب رقمًا في `GridLayoutManager`؛ و14 ألا تُستدعى
+`android.util.Log` خارج `guard/` — لأن التشخيص الذي لا يصل إلى `report()` لا يُقرأ
+على تلفاز المالك.
 
 ## 3. القواعد التي لا تُناقَش
 
@@ -121,7 +128,7 @@ that you had the right to offer it for this project. Open an issue before
 writing code.
 
 1. **Toolchain:** JDK 17, Android SDK platform 36 + build-tools 36.0.0, Gradle
-   8.9 wrapper, Python 3 (gate checks 6–10). `minSdk 24` forbids every
+   8.9 wrapper, Python 3 (gate checks 6–14). `minSdk 24` forbids every
    newer-than-24 Android API **and** post-Java-8 JDK classes
    (`java.nio.file`, `java.util.Base64`, `java.time.*`, `String.join`,
    `List.of`, `.strip()`, `.isBlank()`, `.repeat()`, `java.util.random`,

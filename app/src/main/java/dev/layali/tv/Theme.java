@@ -51,6 +51,14 @@ public final class Theme {
     public static final int MUTED = DesignTokens.MUTED;
     /** Danger / delete colour. */
     public static final int DANGER = DesignTokens.DANGER;
+    public static final int LIVE = DesignTokens.LIVE;
+    public static final int MUTED_ALERT = DesignTokens.MUTED_ALERT;
+    public static final int ON_LIVE = DesignTokens.ON_LIVE;
+
+    /** Corner radius tokens (dp). Pages must not type raw radii: the Live
+     *  screen had dp(999) and dp(14) where RADIUS_PILL/RADIUS_M exist. */
+    public static final int RADIUS_M = DesignTokens.RADIUS_M;
+    public static final int RADIUS_PILL = DesignTokens.RADIUS_PILL;
     /** Elevated card surface (cinema hero panels). */
     public static final int BG_ELEVATED = DesignTokens.BG_ELEVATED;
     /** Cinematic gold accent. */
@@ -59,6 +67,7 @@ public final class Theme {
     public static final int DIVIDER = DesignTokens.DIVIDER;
     /** Semi-transparent dark overlay for glass panels. */
     public static final int GLASS = DesignTokens.GLASS;
+    public static final int GLASS_FOCUS_CARD = DesignTokens.GLASS_FOCUS_CARD;
     /** Gold brand accents. */
     public static final int BRAND = DesignTokens.GOLD;
     public static final int BRAND_DEEP = DesignTokens.GOLD_DEEP;

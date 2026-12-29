@@ -6,8 +6,8 @@
 **Java نقيّ** بلا أي `import android.*`. الغلاف (`*Activity`, `AppNav`,
 `ImageLoader`, `PlayerActivity`) يقرأ الحالة من النواة وينفّذ فقط.
 
-الفائدة العملية: **91 صنفًا نقيًّا** تُترجم وتُختبر على JVM عادي في ثوانٍ،
-و**67 مجموعة** اختبار بلا محاكي ولا جهاز. `test/ApiLevelTest.java` يضمن أن أي
+الفائدة العملية: **94 صنفًا نقيًّا** تُترجم وتُختبر على JVM عادي في ثوانٍ،
+و**69 مجموعة** اختبار بلا محاكي ولا جهاز. `test/ApiLevelTest.java` يضمن أن أي
 صنف نقيّ جديد يدخل البوابة تلقائيًا.
 
 > **تصحيح مراجعة 2026-12-28:** كان هذا الملف يذكر «87 صنفًا و61 مجموعة» وكان
@@ -35,10 +35,10 @@ app/src/direct/java/    PlotTranslator, + MlKitInit   (ML Kit محلي)
 app/src/play/java/      PlotTranslator, + MlKitInit   (ممرّ النص كما هو)
 app/src/main/res/       values/ + values-ar/ (تكافؤ مفاتيح تام)
 app/src/test/java/      ApiLevelPolicyTest.java — ملف واحد، وصفي لا سلوكي
-test/                   67 مجموعة نقية + sources.txt/suites.txt/excluded.txt
+test/                   69 مجموعة نقية + sources.txt/suites.txt/excluded.txt
 ```
 
-الأصناف النقية الفعلية (91) هي المسجّلة في `test/sources.txt` — تُقرأ من هناك،
+الأصناف النقية الفعلية (94) هي المسجّلة في `test/sources.txt` — تُقرأ من هناك،
 لا تُنسَخ إلى هذا الملف (كان النسخ اليدوي سبب تقادم «87/61»). أمثلة:
 `UpdatePolicy`, `WatchNextPolicy`, `PinPolicy`, `SbCrypto`, `SbJson`,
 `SbMerge`, `SbPairing`, `SyncKeyEnvelope`, `SyncCipher`, `SyncKeyPolicy`,

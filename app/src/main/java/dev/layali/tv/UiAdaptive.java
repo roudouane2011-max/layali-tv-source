@@ -158,17 +158,17 @@ public final class UiAdaptive {
         return c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
     }
 
-    /** Poster grid columns: 3 on phones, 6 on a 960dp TV (owner decision
-     *  2026-12-15: 6 columns, 2 rows visible), up to 8 on wider TVs. */
+    /** Poster grid columns for the whole viewport: 3 on phones, 8 across a
+     *  960dp TV (owner 2026-12-17: posters ~25% smaller). The rule lives in
+     *  GridColumnsPolicy so the gate can test it — and so no page has to keep
+     *  its own copy (the live grid's hardcoded 6 was that copy). */
     public static int posterColumns(Context c) {
         int w = c.getResources().getConfiguration().screenWidthDp;
         return columnsForWidth(w, isTV(c));
     }
 
-    /** Pure column rule (unit-testable). */
+    /** Column rule, delegated to the pure, tested owner of it. */
     public static int columnsForWidth(int widthDp, boolean tv) {
-        if (!tv) return Math.max(2, Math.min(6, widthDp / 110));
-        // Owner 2026-12-17: posters ~25% smaller -> 8 across on 960dp TV.
-        return Math.max(6, Math.min(10, (widthDp - 190) / 96));
+        return GridColumnsPolicy.columnsForWidth(widthDp, tv);
     }
 }

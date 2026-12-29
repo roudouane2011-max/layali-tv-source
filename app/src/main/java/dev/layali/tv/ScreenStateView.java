@@ -98,13 +98,31 @@ public final class ScreenStateView extends LinearLayout {
     /** EMPTY: message + Retry (refresh may fill the screen). */
     public void showEmpty(CharSequence text, Runnable onRetry,
                           boolean focusRetry) {
-        showRetry(text, onRetry, focusRetry);
+        showRetry(text, null, onRetry, focusRetry);
     }
 
-    private void showRetry(CharSequence text, Runnable onRetry,
-                           boolean focusRetry) {
+    /**
+     * EMPTY/ERROR with a custom action label. Live's empty state used to offer
+     * "Retry" = a full re-fetch of every source even when the real cause was a
+     * category chip or a search word (docs/LIVE-UI-REPORT-AR.md P1-7): the
+     * button burned the network and changed nothing. Pass the action the
+     * situation actually needs ("Clear filter").
+     */
+    public void showEmpty(CharSequence text, CharSequence actionLabel,
+                          Runnable onRetry, boolean focusRetry) {
+        showRetry(text, actionLabel, onRetry, focusRetry);
+    }
+
+    private void showRetry(CharSequence text, Runnable onRetry, boolean focusRetry) {
+        showRetry(text, null, onRetry, focusRetry);
+    }
+
+    private void showRetry(CharSequence text, CharSequence actionLabel,
+                           Runnable onRetry, boolean focusRetry) {
         boolean wasHidden = getVisibility() != View.VISIBLE;
         message.setText(text == null ? "" : text);
+        if (actionLabel != null && actionLabel.length() > 0) retry.setText(actionLabel);
+        else retry.setText(getContext().getString(R.string.player_retry));
         retryAction = onRetry;
         spinner.setVisibility(View.GONE);
         retry.setVisibility(onRetry == null ? View.GONE : View.VISIBLE);

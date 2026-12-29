@@ -749,7 +749,7 @@ public final class CinematicHeroView extends FrameLayout {
         if (live) {
             // LIVE badge only inside the true live window.
             GradientDrawable liveBg = new GradientDrawable();
-            liveBg.setColor(0xFFE53935);
+            liveBg.setColor(Theme.LIVE);
             liveBg.setCornerRadius(Theme.dp(getContext(), 999));
             badge.setBackground(liveBg);
             badge.setTextColor(0xFFFFFFFF);

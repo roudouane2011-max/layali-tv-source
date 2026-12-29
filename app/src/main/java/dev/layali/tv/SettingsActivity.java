@@ -232,7 +232,7 @@ public class SettingsActivity extends LayaliActivity
                 "nextep", 0, vs(R.string.val_on, R.string.val_off)));
         out.add(val(R.drawable.ic_set_pulse, R.string.m_sleep, R.string.d_sleep, G0, 0xFFFCD34D,
                 "sleepdef", 0, new String[]{s(R.string.val_off), "15", "30", "45", "60", "90"}));
-        out.add(val(R.drawable.ic_set_health, R.string.m_health_beh, R.string.d_health, G0, 0xFFFCA5A5,
+        out.add(val(R.drawable.ic_set_health, R.string.m_health_beh, R.string.d_health, G0, Theme.MUTED_ALERT,
                 "healthbeh", 0, vs(R.string.v_retry, R.string.v_alertonly, R.string.v_stop)));
         out.add(val(R.drawable.ic_set_audio, R.string.set_audio_lang, R.string.d_audiolang, G1, 0xFFE8C766,
                 "audiolang", 0, vs(R.string.lang_device, R.string.lang_ar, R.string.lang_en)));
@@ -256,7 +256,7 @@ public class SettingsActivity extends LayaliActivity
         // Provider promo trailers: OFF by default (owner 2026-12-23).
         out.add(val(R.drawable.ic_play, R.string.m_providertrailers, R.string.d_providertrailers, G2, 0xFFFDA4AF,
                 "providertrailers", 0, vs(R.string.val_off, R.string.val_on)));
-        out.add(val(R.drawable.ic_set_shield, R.string.set_hide_adult, R.string.d_hideadult, G2, 0xFFFCA5A5,
+        out.add(val(R.drawable.ic_set_shield, R.string.set_hide_adult, R.string.d_hideadult, G2, Theme.MUTED_ALERT,
                 "hideadult", Distribution.adultFilterDefault(), vs(R.string.val_off, R.string.val_on)));
         out.add(act(R.drawable.ic_set_shield, R.string.m_kidspin, R.string.d_kidspin, G2, 0xFFE3D3A8,
                 s(R.string.v_change_pin), () -> startActivity(new Intent(this, ProfilesActivity.class))));
@@ -291,7 +291,7 @@ public class SettingsActivity extends LayaliActivity
                 "subfont", 0, vs(R.string.font_cairo, R.string.font_almarai, R.string.font_default)));
         out.add(act(R.drawable.ic_set_subsrc, R.string.subs_sources_title, R.string.d_subsrc, G1, 0xFFFDA4AF,
                 s(R.string.v_open), () -> startActivity(new Intent(this, OpenSubsActivity.class))));
-        out.add(val(R.drawable.ic_set_hide, R.string.set_hide_bad, R.string.d_hidebad, G2, 0xFFFCA5A5,
+        out.add(val(R.drawable.ic_set_hide, R.string.set_hide_bad, R.string.d_hidebad, G2, Theme.MUTED_ALERT,
                 "hidebad", 1, vs(R.string.val_off, R.string.val_on)));
         out.add(act(R.drawable.ic_set_health, R.string.health_open, R.string.d_health, G3, 0xFF6EE7B7,
                 s(R.string.v_open), () -> startActivity(new Intent(this, HealthActivity.class))));
@@ -319,10 +319,10 @@ public class SettingsActivity extends LayaliActivity
         // sources/favourites/history are never touched by any reset.
         for (int g : new int[]{G0, G1, G2, G3, G4}) {
             final int gg = g;
-            out.add(act(R.drawable.ic_refresh, R.string.m_reset_group, gg, gg, 0xFFFCA5A5,
+            out.add(act(R.drawable.ic_refresh, R.string.m_reset_group, gg, gg, Theme.MUTED_ALERT,
                     s(R.string.v_reset), () -> resetGroup(gg)));
         }
-        out.add(act(R.drawable.ic_refresh, R.string.m_reset, R.string.d_reset, G4, 0xFFFCA5A5,
+        out.add(act(R.drawable.ic_refresh, R.string.m_reset, R.string.d_reset, G4, Theme.MUTED_ALERT,
                 s(R.string.v_reset), this::resetSettings));
         out.add(act(R.drawable.ic_refresh, R.string.set_update_check, R.string.d_updatecheck, G4, 0xFFFCD34D,
                 versionLabel(), () -> UpdateChecker.checkManual(this)));

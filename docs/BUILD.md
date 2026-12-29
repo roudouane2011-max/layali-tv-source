@@ -231,17 +231,21 @@ iptv-org)، 10 أن مفتاح الامتثال ثابت ترجمة لا قرا�
 | Android SDK | platform 36 + build-tools 36.0.0 | CI: `setup-android` packages |
 | Gradle | **8.9** (wrapper) · AGP **8.7.3** | `gradle-wrapper.properties`, `build.gradle:2` |
 | Kotlin plugin | 2.0.21 | `build.gradle` (جذر) — **لا** `libs/kotlin-stdlib-1.7.10.jar` |
-| Python 3 | أي إصدار حديث | `tools/gate.sh` (فحوص 6–10) |
+| Python 3 | أي إصدار حديث | `tools/gate.sh` (فحوص 6–14) |
 | `sh` | Git Bash على Windows | `tools/run-tests.sh`، `build.ps1` |
 
 **ما ثُبّت بالفعّل على هذا الفرع داخل صندوق المراجعة:**
 
 * `bash -n tools/gate.sh` — بلا أخطاء صياغة.
-* فحوص البوابة **2، 3، 4، 5، 6، 7، 8، 9، 10**: نجحت فعليًا على شجرة الملفات
-  (الفحص 1 يستدعي `javac` وغير متاح هنا).
-* مطابقة القوائم عدًّا: 91 صنفًا في `test/sources.txt`، 67 في `test/suites.txt`،
-  67 ملفًا في `test/`، بلا يتيم ولا مفقود.
-* توازن الأقواس في كل ملف Java مُعدَّل (28 ملفًا).
+* فحوص البوابة **2…14**: نجحت فعليًا على شجرة الملفات بعد إصلاح واجهة البث
+  (الفحص 1 يستدعي `javac` وغير متاح هنا، فاستُبدل سطره بنسخة مؤقتة من السكربت
+  أُزيلت بعد التشغيل).
+* الفحوص الثلاثة الجديدة أُثبتت فعاليتها عكسيًا: غُرسَت مخالفة مؤقتة
+  (`SimpleDateFormat(..., Locale.getDefault())`، و`0xFFE53935`/`0xFFFCA5A5` خارج
+  `design/`، وعدد أعمدة حرفي في `GridLayoutManager`) فأحمر الفحص المعنيّ، ثم حُذفت.
+* مطابقة القوائم عدًّا: 94 صنفًا في `test/sources.txt`، 69 في `test/suites.txt`،
+  69 ملفًا في `test/`، بلا يتيم ولا مفقود.
+* توازن الأقواس في كل ملف Java مُعدَّل (25 ملفًا في هذه الجولة).
 * فحص API: كل استدعاء أضافه الفرع وُطابق مع التصريح الحقيقي
   (`Level { INFO, WARN, ERROR }`، `Guard.log(Level,String,String)`،
   `Guard.count/crumb`، `MlKit.initialize(Context)`، `CatalogDb.kindReady()` بلا

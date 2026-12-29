@@ -110,3 +110,7 @@ PlaybackSourcePolicy
 HomeRowPolicy
 TelemetryConsentPolicy
 MemoryTrimPolicy
+
+GridColumnsPolicy
+LiveCardPolicy
+LiveGridPolicy

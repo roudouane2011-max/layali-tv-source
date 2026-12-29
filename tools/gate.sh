@@ -25,6 +25,16 @@
 #      BuildConfig.PLAY is true (audit item 1)
 #  10. R8 policy: the compliance flag is a compile-time constant, not a
 #      reflective read that can fail open (audit item 1)
+#  11. locale-safe clocks: no formatter may take Locale.getDefault(), which
+#      renders Arabic-Indic digits on an Arabic device while the SOURCES stay
+#      clean, so check 3 cannot see it (live UI audit 2026-12-28, P0-3)
+#  12. identity colour tokens: a colour that has a DesignTokens entry must not
+#      be re-typed as a literal elsewhere (live UI audit, P1-6)
+#  13. one grid column rule: no numeric-literal span count in a layout manager,
+#      and the Android-side adapters must delegate to the pure rule
+#  14. guard-owned logging: no android.util.Log outside guard/, so a
+#      diagnostic survives into breadcrumbs()/report() instead of logcat
+#      (live UI audit, P0-1)
 # What cannot run here: rendered screenshots, TV remote gate and
 # phone touch sequences need the owner's devices (remote_gate.ps1);
 # they stay a delivery step, declared unproven until run there.
@@ -40,11 +50,11 @@ for c in python3 python "py -3"; do
 done
 [ -n "$PY" ] || fail "no working python for gate checks"
 
-echo "GATE 1/10 test suites"
+echo "GATE 1/14 test suites"
 bash tools/run-tests.sh --quiet || fail "test suites red"
-echo "GATE 1/10 OK"
+echo "GATE 1/14 OK"
 
-echo "GATE 2/10 identity scan"
+echo "GATE 2/14 identity scan"
 # Audit 2026-12-28: the scan covered app/src/main/java only, so the flavour
 # source sets (app/src/direct, app/src/play — where PlotTranslator/MlKitInit
 # live) and every colour in res/*.xml escaped both identity checks.
@@ -53,9 +63,9 @@ if grep -rniE "$PURPLE" app/src --include='*.java' --include='*.kt' --include='*
   grep -rniE "$PURPLE" app/src --include='*.java' --include='*.kt' --include='*.xml'
   fail "purple/lavender identity hex in UI code or resources"
 fi
-echo "GATE 2/10 OK"
+echo "GATE 2/14 OK"
 
-echo "GATE 3/10 western digits"
+echo "GATE 3/14 western digits"
 $PY - <<'PY' || fail "eastern arabic numerals in app sources"
 import os, sys
 bad = []
@@ -78,19 +88,19 @@ for base in ('app/src',):
 if bad:
     print('eastern numerals in:', bad); sys.exit(1)
 PY
-echo "GATE 3/10 OK"
+echo "GATE 3/14 OK"
 
-echo "GATE 4/10 RTL"
+echo "GATE 4/14 RTL"
 grep -q 'android:supportsRtl="true"' app/src/main/AndroidManifest.xml \
   || fail "supportsRtl missing from manifest"
-echo "GATE 4/10 OK"
+echo "GATE 4/14 OK"
 
-echo "GATE 5/10 version source"
+echo "GATE 5/14 version source"
 grep -q '^versionCode=[0-9]' version.properties || fail "versionCode missing"
 grep -q '^versionName=' version.properties || fail "versionName missing"
-echo "GATE 5/10 OK"
+echo "GATE 5/14 OK"
 
-echo "GATE 6/10 screen inventory"
+echo "GATE 6/14 screen inventory"
 $PY - <<'PY' || fail "manifest component without class file"
 import re, os, sys
 man = open('app/src/main/AndroidManifest.xml', encoding='utf-8').read()
@@ -124,9 +134,9 @@ print('app receivers/services in inventory:', len(set(local)))
 if missing:
     print('missing class files:', missing); sys.exit(1)
 PY
-echo "GATE 6/10 OK"
+echo "GATE 6/14 OK"
 
-echo "GATE 7/10 version monotonic"
+echo "GATE 7/14 version monotonic"
 # The in-app updater compares versionCode (UpdatePolicy.isNewer), so a
 # duplicated code ships an APK that no installed app can ever see as an
 # update. The identity has one SOURCE (check 5) but nothing required it to
@@ -165,9 +175,9 @@ PY
 else
   echo "version monotonic: skipped (shallow checkout, no HEAD~1)"
 fi
-echo "GATE 7/10 OK"
+echo "GATE 7/14 OK"
 
-echo "GATE 8/10 server contract"
+echo "GATE 8/14 server contract"
 $PY - <<'PY' || fail "supabase table/RPC without committed DDL"
 import re, sys, glob
 # Harvest every REST/RPC surface the client actually calls, so the list can
@@ -191,9 +201,9 @@ if missing:
     print('add it under supabase/ (see layali-supabase-schema.sql)')
     sys.exit(1)
 PY
-echo "GATE 8/10 OK"
+echo "GATE 8/14 OK"
 
-echo "GATE 9/10 play flavour honesty"
+echo "GATE 9/14 play flavour honesty"
 $PY - <<'PY' || fail "play flavour contradicts 'user sources only'"
 import re, sys
 main = open('app/src/main/AndroidManifest.xml', encoding='utf-8').read()
@@ -225,9 +235,9 @@ for b in bad:
     print('play violation:', b)
 sys.exit(1 if bad else 0)
 PY
-echo "GATE 9/10 OK"
+echo "GATE 9/14 OK"
 
-echo "GATE 10/10 R8 compliance flag"
+echo "GATE 10/14 R8 compliance flag"
 $PY - <<'PY' || fail "Play flag can fail open"
 import re, sys
 src = open('app/src/main/java/dev/layali/tv/Distribution.java',
@@ -254,5 +264,132 @@ for b in bad:
     print('r8 risk:', b)
 sys.exit(1 if bad else 0)
 PY
-echo "GATE 10/10 OK"
+echo "GATE 10/14 OK"
+echo "GATE 11/14 locale-safe clocks"
+$PY - <<'PY' || fail "locale-dependent clock formatting"
+import os, re, sys
+# A clock built with Locale.getDefault() prints Arabic-Indic digits on an Arabic
+# device (U+0660..U+0669) while the source text stays Western, so gate check 3
+# cannot see it. Pin the formatter call instead. Comments are stripped first:
+# this repo documents the bug it bans (same trap as check 10).
+OPEN = re.compile(r'(new\s+\S*SimpleDateFormat\s*\(|String\.format\s*\(|'
+                  r'get(?:Date|Time)Instance\s*\()')
+hits = []
+for root, _, files in os.walk('app/src'):
+    for f in files:
+        if not f.endswith(('.java', '.kt')):
+            continue
+        p = os.path.join(root, f)
+        try:
+            src = open(p, encoding='utf-8').read()
+        except Exception:
+            continue
+        code = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+        code = re.sub(r'//[^\n]*', '', code)
+        for m in re.finditer(r'Locale\.getDefault\(\)', code):
+            if OPEN.search(code[max(0, m.start() - 90):m.start()]):
+                hits.append('%s:%d' % (p, code.count('\n', 0, m.start()) + 1))
+for h in hits:
+    print('locale-dependent formatting at', h)
+print('clock formatters: %s' % ('FAIL' if hits else 'locale-pinned'))
+sys.exit(1 if hits else 0)
+PY
+echo "GATE 11/14 OK"
+
+echo "GATE 12/14 identity colour tokens"
+$PY - <<'PY' || fail "identity colour hardcoded outside the token class"
+import os, sys
+# Each colour below already has a DesignTokens entry. A second copy of the
+# literal is how two pages end up with two shades of the same meaning: the live
+# grid and the Home hero badge each had their own "live red" (P1-6). Only the
+# token class may spell them out. Both notations are scanned (0x and #), the
+# same lesson gate check 2 learned.
+TOKENS = {'FFE53935': 'DesignTokens.LIVE',
+          'FFFCA5A5': 'DesignTokens.MUTED_ALERT',
+          'FF2A2519': 'DesignTokens.DIVIDER'}
+ALLOW = os.path.join('dev', 'layali', 'tv', 'design')
+hits = []
+for root, dirs, files in os.walk('app/src'):
+    if ALLOW in root:
+        continue
+    for f in files:
+        if not f.endswith(('.java', '.xml', '.kt')):
+            continue
+        p = os.path.join(root, f)
+        try:
+            src = open(p, encoding='utf-8').read().lower()
+        except Exception:
+            continue
+        for hexpart, token in TOKENS.items():
+            h = hexpart.lower()
+            if ('0x' + h) in src or ('#' + h) in src or ('#' + h[2:]) in src:
+                hits.append('%s: %s -> use %s' % (p, h, token))
+for x in hits:
+    print('colour literal outside the token class:', x)
+print('identity colours: %s' % ('FAIL' if hits else 'tokenised'))
+sys.exit(1 if hits else 0)
+PY
+echo "GATE 12/14 OK"
+
+echo "GATE 13/14 one grid column rule"
+$PY - <<'PY' || fail "grid column rule duplicated or bypassed"
+import re, sys
+# The live grid shipped GridLayoutManager(this, 6) for months while every other
+# page asked UiAdaptive, because the shared helper imported Android and so could
+# never be tested — nothing was watching. Both halves are pinned now: no
+# hardcoded span count, and the Android-side adapters must call the pure rule.
+def read(rel):
+    return open('app/src/main/java/dev/layali/tv/' + rel, encoding='utf-8').read()
+live, ua, pc, gc = read('LiveActivity.java'), read('UiAdaptive.java'), \
+                   read('PlatformCapabilities.java'), read('GridColumnsPolicy.java')
+bad = []
+if re.search(r'new GridLayoutManager\s*\([^,)]+,\s*\d', live):
+    bad.append('LiveActivity hardcodes a GridLayoutManager span count')
+if 'GridColumnsPolicy.columnsForWidth' not in ua:
+    bad.append('UiAdaptive.columnsForWidth no longer delegates to the pure rule')
+if 'GridColumnsPolicy.columnsForWidth' not in pc:
+    bad.append('PlatformCapabilities.posterColumns no longer delegates to it')
+if re.search(r'-\s*190\s*\)\s*/\s*96', ua + pc):
+    bad.append('the TV column formula was re-typed outside GridColumnsPolicy')
+for t in ('TV_MIN', 'TV_MAX', 'TV_RESERVE_DP', 'TV_COL_DP'):
+    if t not in gc:
+        bad.append('GridColumnsPolicy lost its named constant ' + t)
+for b in bad:
+    print('column rule:', b)
+sys.exit(1 if bad else 0)
+PY
+echo "GATE 13/14 OK"
+
+echo "GATE 14/14 guard-owned logging"
+$PY - <<'PY' || fail "raw android.util.Log outside guard"
+import os, re, sys
+# Guard.crumb/log/count is this project's diagnostic channel: it is redacted and
+# it reaches breadcrumbs()/report(), which is the only thing available when the
+# owner reports a fault on a TV two rooms away. A bare Log.i only exists in
+# logcat, so it is invisible forensics (live UI audit 2026-12-28).
+GUARD_DIR = os.path.join('dev', 'layali', 'tv', 'guard')
+RAW = re.compile(r'\bLog\s*\.\s*[dweiv]\s*\(')
+hits = []
+for root, _, files in os.walk('app/src'):
+    if GUARD_DIR in root:
+        continue
+    for f in files:
+        if not f.endswith(('.java', '.kt')):
+            continue
+        p = os.path.join(root, f)
+        try:
+            src = open(p, encoding='utf-8').read()
+        except Exception:
+            continue
+        src = re.sub(r'//[^\n]*', '', src)      # comments may name the ban
+        src = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+        for m in RAW.finditer(src):
+            hits.append('%s:%d' % (p, src.count('\n', 0, m.start()) + 1))
+for h in hits:
+    print('raw logging outside guard at', h)
+print('logging: %s' % ('FAIL' if hits else 'guard-owned'))
+sys.exit(1 if hits else 0)
+PY
+echo "GATE 14/14 OK"
+
 echo "LAYALI GATE OK"

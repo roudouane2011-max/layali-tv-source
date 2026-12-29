@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
+import dev.layali.tv.guard.Guard;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -1406,11 +1407,24 @@ public final class AppNav {
     public static volatile long lastPressMs;
     public static volatile String lastPressTab = "";
 
+    /**
+     * Open a tab from a screen that has no rail of its own — the Live page's
+     * GUIDE/INFO keys (LiveActivity.handleLiveKey). Same path as a rail press,
+     * including the double-press guard and the press stamp, so the two entry
+     * points cannot diverge. focusSearch(Activity) is the existing precedent
+     * for a public nav helper called from a page.
+     */
+    public static void openTab(Activity a, String tab) { go(a, tab); }
+
     private static void go(Activity a, String tab) {
         if (a.isFinishing()) return;
         lastPressMs = android.os.SystemClock.elapsedRealtime();
         lastPressTab = tab;
-        android.util.Log.i("LayaliPerf", "press " + tab);
+        // Breadcrumb, not Log.i: this project routes every diagnostic through
+        // Guard so a release build carries it in report()/breadcrumbs() instead
+        // of losing it to logcat (guard check 14). "press" is the timestamp the
+        // slow-tab investigations read.
+        Guard.crumb("nav press " + tab);
         Intent i;
         if (TAB_ACCOUNT.equals(tab)) {
             i = new Intent(a, AccountActivity.class);

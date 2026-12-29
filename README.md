@@ -272,15 +272,20 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 > **ما لم يُشغَّل على هذا الفرع (مراجعة 2026-12-28):** صندوق المراجعة لا يحتوي
 > JDK ولا وصولًا إلى Maven، لذلك **لم تُنفَّذ أي مجموعة ولا أي بناء هنا**.
 > كل ما هو مثبت في هذا الفرع: `bash -n` على البوابة، وإعادة تنفيذ الفحوص
-> 6/7/8/9/10 يدويًا على شجرة الملفات، ومطابقة القوائم (91 صنفًا / 67 مجموعة /
-> 67 ملف اختبار — عدًّا آليًا). الأعداد تُقرأ من مخرَج `tools/run-tests.sh`
+> 6/7/8/9/10 يدويًا على شجرة الملفات، ومطابقة القوائم، ثم إعادة تشغيل البوابة
+> كاملة بعد إصلاح واجهة البث (94 صنفًا / 69 مجموعة / 69 ملف اختبار — عدًّا آليًا). الأعداد تُقرأ من مخرَج `tools/run-tests.sh`
 > عند أول تشغيل حقيقي، لا تُنسَخ من هنا.
 
-البوابة عشر فحوص fail-closed (كانت ستة)، منها أربعة جديدة بعد مراجعة
-2026-12-28: تصاعد `versionCode`، وأن كل جدول/RPC يستدعيه التطبيق له DDL
+البوابة أربع عشرة فحصًا fail-closed (كانت ستة)، منها أربعة جديدة بعد مراجعة
+2026-12-28 للتدقيق: تصاعد `versionCode`، وأن كل جدول/RPC يستدعيه التطبيق له DDL
 في [`supabase/`](supabase/)، وصدق نكهة Play (لا كتالوج جاهز، لا بريسيت
 مُعلَّبة، لا إذن تثبيت)، وأن `Distribution.PLAY` ثابت ترجمة لا قراءة
-انعكاسية تفشل «مفتوحة».
+انعكاسية تفشل «مفتوحة». ومن مراجعة واجهة البث في نفس اليوم ثلاثة أخرى:
+أن لا يُنسَّق وقت بـ `Locale.getDefault()` (يُخرج أرقامًا هندية شرقية على جهاز
+عربي ولا يراه فحص «الأرقام الغربية» لأنه يقرأ النص لا التشغيل)، وألا يُعاد
+كتابة لون له رمز في `DesignTokens` خارج `design/`، وألا تُكرَّر قاعدة أعمدة
+الشبكات خارج `GridColumnsPolicy` ولا يُمرَّر عدد أعمدة حرفيًا إلى
+`GridLayoutManager`.
 
 ## هيكل المشروع
 
@@ -289,7 +294,8 @@ version.properties                مصدر الهوية الوحيد (code 138 /
 app/build.gradle                  نكهتا direct + play، R8 مفعّل، layaliGate
 app/src/main/java/dev/layali/tv/  النواة المشتركة + الواجهتان + الحارس،
   phone/PhonePolicy.java            وطبقات *Policy النقية (TelemetryConsent,
-  design/DesignTokens.java          MemoryTrim, Nav, Trust, Perf…), ومنها:
+  design/DesignTokens.java          MemoryTrim, Nav, Trust, Perf, LiveCard,
+                                    LiveGrid, GridColumns…), ومنها:
   guard/                          Guard · Redactor · EventLog · Watchdog · Level
 app/src/direct/java/…             نسخة نكهة direct (PlotTranslator, MlKitInit)
 app/src/play/java/…               نسخة نكهة play (المقابلان بلا ML Kit)
@@ -298,8 +304,8 @@ app/src/test/java/…               اختبارات Robolectric للنكهة ا
 app/src/main/res/                 strings (en + ar بتكافؤ كامل)، أيقونات، خطوط
 app/proguard-rules.pro            قواعد R8 لخط Gradle
 app/r8-manual.pro                 مطبَّقة في build.gradle — ليست يدوية فقط!
-test/                             91 صنفًا نقيًّا + 67 مجموعة + sources/suites/excluded
-tools/gate.sh                     بوابة fail-closed (10 فحوص) قبل التغليف
+test/                             94 صنفًا نقيًّا + 69 مجموعة + sources/suites/excluded
+tools/gate.sh                     بوابة fail-closed (14 فحصًا) قبل التغليف
 tools/run-tests.sh                مشغّل المجموعات النقية (لا يحتاج Android SDK)
 docs/                             BUILD · ARCHITECTURE · PRIVACY · SYNC-E2E ·
                                   GRADLE-EQUIVALENCE · TV-NAV-UX-REPORT-AR ·
