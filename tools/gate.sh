@@ -161,11 +161,21 @@ PY
 )
   CUR=$(grep '^versionCode=' version.properties | cut -d= -f2 | tr -d '[:space:]')
   if [ -n "$PREV" ] && [ -n "$CUR" ]; then
-    if [ "$CUR" -le "$PREV" ]; then
-      echo "versionCode=$CUR is not greater than parent commit's $PREV"
-      echo "bump version.properties, or set GATE_ALLOW_SAME_VERSION=1 for a"
-      echo "deliberate re-build of the same identity (never for a shipped APK)"
-      [ "${GATE_ALLOW_SAME_VERSION:-0}" = "1" ] || fail "versionCode did not increase"
+    if [ "$CUR" -lt "$PREV" ]; then
+      fail "versionCode decreased $PREV -> $CUR"
+    elif [ "$CUR" -eq "$PREV" ]; then
+      # Equal is only a duplicate-identity risk when the shipped app
+      # itself changed. A docs/tooling-only commit must not force a
+      # version bump (that made CI red on a README commit, 2026-12-29).
+      APPCHANGED=$(git diff --name-only 'HEAD~1' HEAD -- app/src app/build.gradle build.gradle settings.gradle gradle.properties version.properties 2>/dev/null | head -1)
+      if [ -n "$APPCHANGED" ]; then
+        echo "versionCode=$CUR unchanged but app code changed ($APPCHANGED)"
+        echo "bump version.properties, or set GATE_ALLOW_SAME_VERSION=1 for a"
+        echo "deliberate re-build of the same identity (never for a shipped APK)"
+        [ "${GATE_ALLOW_SAME_VERSION:-0}" = "1" ] || fail "versionCode did not increase"
+      else
+        echo "versionCode=$CUR unchanged, no app code changed in HEAD"
+      fi
     else
       echo "versionCode $PREV -> $CUR"
     fi
