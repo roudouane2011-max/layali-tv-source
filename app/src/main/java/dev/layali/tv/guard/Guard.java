@@ -108,6 +108,42 @@ public final class Guard {
 
     // ---------------------------------------------------------------- logging
 
+    private static long lastExportAt;
+
+    /** Writes the full diagnostic report to the app's external files dir so a
+     *  RELEASE build can be inspected with
+     *  adb pull /sdcard/Android/data/dev.layali.tv/files/layali-diag.txt
+     *  (logcat stays silent in release by design). Rate limited, off-thread. */
+    public static void exportForAdb() {
+        final Application a = app;
+        if (a == null) return;
+        long now = SystemClock.elapsedRealtime();
+        synchronized (Guard.class) {
+            if (now - lastExportAt < 15_000) return;
+            lastExportAt = now;
+        }
+        IO.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    File d = a.getExternalFilesDir(null);
+                    if (d == null) return;
+                    String text = dev.layali.tv.DiagReport.build(a, false);
+                    File tmp = new File(d, "layali-diag.tmp");
+                    try (FileOutputStream o = new FileOutputStream(tmp, false)) {
+                        o.write(text.getBytes(StandardCharsets.UTF_8));
+                    }
+                    File out = new File(d, "layali-diag.txt");
+                    //noinspection ResultOfMethodCallIgnored
+                    out.delete();
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.renameTo(out);
+                } catch (Throwable ignored) {
+                    // the guard must never crash the app
+                }
+            }
+        });
+    }
+
     public static void log(Level level, String tag, String msg) {
         LOG.add(System.currentTimeMillis(), level, tag, msg);
         // logcat used to be completely silent for this package (every

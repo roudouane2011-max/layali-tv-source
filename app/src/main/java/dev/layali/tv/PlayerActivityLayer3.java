@@ -33,6 +33,7 @@ import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -91,11 +92,7 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         BufferProfile bp = Guard.watchdog().profile().capped(Runtime.getRuntime().maxMemory());
         Guard.log(Level.INFO, "player", "buffer level " + Guard.watchdog().level() + ": min " + (bp.minMs / 1000)
                 + "s, max " + (bp.maxMs / 1000) + "s, cap " + bp.sizeMb + "MB");
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent(currentUa)
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(10000)
-                .setReadTimeoutMs(10000);
+        OkHttpDataSource.Factory http = SharedHttp.channel(currentUa);
         DefaultLoadControl lc = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(bp.minMs, bp.maxMs, bp.playMs, bp.rebufMs)
                 .setTargetBufferBytes(bp.sizeMb * 1024 * 1024)
@@ -148,7 +145,7 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
                 .setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(this, renderers)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(http))
+                .setMediaSourceFactory(SharedHttp.mediaFactory(http))
                 .setTrackSelector(trackSelector)
                 .setBandwidthMeter(bandwidthMeter)
                 .setLoadControl(lc)

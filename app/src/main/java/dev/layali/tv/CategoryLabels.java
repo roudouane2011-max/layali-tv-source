@@ -50,6 +50,9 @@ public final class CategoryLabels {
         return stored;
     }
 
+    private static final java.util.regex.Pattern SEMI =
+            java.util.regex.Pattern.compile("\\s*;\\s*");
+
     public static String display(Context c, String category) {
         if (category == null) return "";
         Resolved r = null;
@@ -62,7 +65,10 @@ public final class CategoryLabels {
                 synchronized (CACHE) { CACHE.put(category, r); }
             }
         }
-        return r.resId != 0 ? c.getString(r.resId) : r.cleaned;
+        if (r.resId != 0) return c.getString(r.resId);
+        // Providers join multi-genre groups with ';': show a readable list.
+        return r.cleaned.indexOf(';') < 0 ? r.cleaned
+                : SEMI.matcher(r.cleaned).replaceAll(" \u00B7 ");
     }
 
     private static Resolved resolve(String category) {

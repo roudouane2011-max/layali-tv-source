@@ -23,6 +23,8 @@ public final class CatalogDb extends SQLiteOpenHelper {
 
     public CatalogDb(Context c) {
         super(c.getApplicationContext(), DB, null, VERSION);
+        // WAL: readers (paging, browse) no longer wait for sync/backfill writers.
+        setWriteAheadLoggingEnabled(true);
     }
 
     @Override public void onCreate(SQLiteDatabase db) {

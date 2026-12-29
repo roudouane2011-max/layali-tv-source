@@ -69,13 +69,28 @@ final class GuardInstaller {
                         main.post(new Runnable() {
                             @Override public void run() { ack.set(SystemClock.elapsedRealtime()); }
                         });
-                        Thread.sleep(2000);
-                        if (ack.get() != 0) continue;
+                        // 0.6 s checkpoint: a stall that ends before 2 s is still
+                        // a visible hitch, so remember WHERE the UI thread was.
+                        Thread.sleep(600);
+                        String early = ack.get() == 0
+                                ? topFrames(Looper.getMainLooper().getThread().getStackTrace())
+                                : null;
+                        Thread.sleep(1400);
+                        if (ack.get() != 0) {
+                            if (early != null) {
+                                long d = ack.get() - sent;
+                                Guard.count("ui.slow");
+                                Guard.log(Level.WARN, "ui", "main thread slow ~" + d
+                                        + " ms at " + early);
+                            }
+                            continue;
+                        }
 
                         // the UI thread did not answer for 2 s: capture where it is stuck
                         String where = topFrames(Looper.getMainLooper().getThread().getStackTrace());
                         Guard.uiBlocked();
                         Guard.log(Level.WARN, "ui", "main thread blocked >2s at " + where);
+                        Guard.exportForAdb();
                         while (ack.get() == 0 && SystemClock.elapsedRealtime() - sent < 30_000) Thread.sleep(250);
                         long total = SystemClock.elapsedRealtime() - sent;
                         if (total >= 5000) {

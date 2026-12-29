@@ -72,6 +72,7 @@ guard/RollingSum
 guard/EventLog
 guard/Breadcrumbs
 guard/Diagnosis
+guard/FailureVerdict
 guard/BufferProfile
 guard/Watchdog
 StalkerClient

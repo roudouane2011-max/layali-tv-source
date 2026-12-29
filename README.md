@@ -287,6 +287,25 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 الشبكات خارج `GridColumnsPolicy` ولا يُمرَّر عدد أعمدة حرفيًا إلى
 `GridLayoutManager`.
 
+## سجل التعديلات (المساعد Claude)
+
+> كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
+> لم يُبنَ هذا الباتش على جهاز من طرف المساعد؛ البناء والتحقق عند المالك.
+
+### 2026-12-29 — على الأساس v1.140 (هذا الباتش)
+
+| التعديل | الملف | الحالة |
+|---|---|---|
+| مصدر HTTP واحد مشترك بـ OkHttp (اتصالات تُعاد استخدامها بين القنوات، وHTTP/2، وإعادة توجيه) للقنوات؛ `cleanHttp` للترجمات المحلية يبقى كما هو | `SharedHttp.java` (جديد)، `PlayerActivityLayer2/3.java`، `app/build.gradle` | في هذا الباتش |
+| استخراج TS لبث IPTV: بدء على إطارات الاسترداد واكتشاف وحدات الوصول بلا AUD | `SharedHttp.mediaFactory` | في هذا الباتش |
+| حكم الفشل `FailureVerdict` يسمّي طبقة الخطأ (شبكة، حدّ مزوّد، مفكّك، ...) ويصدّره في `VERDICT` | `guard/FailureVerdict.java` (جديد)، `guard/PlayerGuard.java`، `guard/Guard.java`، `guard/GuardInstaller.java` | في هذا الباتش |
+| تصدير التشخيص إلى `layali-diag.txt` في نسخة release، وكشف تجمّد الواجهة بين 0.6 و2 ث | `guard/Guard.java`، `guard/GuardInstaller.java` | في هذا الباتش |
+| WAL لقاعدة الكتالوج | `CatalogDb.java` | في هذا الباتش |
+| الفئات المنقوطة تُعرض `Kids · Religious` بدل `Kids;Religious` | `CategoryLabels.java` | في هذا الباتش |
+| تسجيل الصنف النقي والاختبار في البوابة | `test/sources.txt`، `test/suites.txt`، `test/FailureVerdictTest.java` | في هذا الباتش |
+
+**أُلغي:** `forceEnableMediaCodecAsynchronousQueueing` (لا دليل على حاجته، ومفكّك الجهاز من نوع يُحذَّر منه).
+
 ## هيكل المشروع
 
 ```

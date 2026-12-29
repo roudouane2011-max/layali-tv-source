@@ -4,10 +4,12 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.os.SystemClock;
 
+import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.source.LoadEventInfo;
@@ -92,6 +94,112 @@ public final class PlayerGuard implements AnalyticsListener {
                 Guard.log(Level.INFO, "player", "codec cap " + mime + ": " + best);
             }
         } catch (Throwable ignored) { }
+    }
+
+
+    /** Does ANY decoder on this device fit the stream? 1 yes, 0 no, -1 unknown.
+     *  Checks size, frame rate and (for 10-bit) the decoder profile list. */
+    static int probeDecoder(String mime, int w, int h, float fps, boolean tenBit) {
+        if (mime == null || mime.isEmpty() || w <= 0 || h <= 0) return -1;
+        try {
+            android.media.MediaCodecList list = new android.media.MediaCodecList(
+                    android.media.MediaCodecList.REGULAR_CODECS);
+            for (android.media.MediaCodecInfo info : list.getCodecInfos()) {
+                if (info.isEncoder()) continue;
+                boolean has = false;
+                for (String m : info.getSupportedTypes()) if (mime.equalsIgnoreCase(m)) has = true;
+                if (!has) continue;
+                android.media.MediaCodecInfo.CodecCapabilities caps = info.getCapabilitiesForType(mime);
+                android.media.MediaCodecInfo.VideoCapabilities vc = caps.getVideoCapabilities();
+                if (vc == null) continue;
+                boolean fits = fps > 0 ? vc.areSizeAndRateSupported(w, h, fps) : vc.isSizeSupported(w, h);
+                if (!fits) continue;
+                if (tenBit && !supportsTenBit(mime, caps)) continue;
+                return 1;
+            }
+            return 0;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    private static boolean supportsTenBit(String mime,
+                                          android.media.MediaCodecInfo.CodecCapabilities caps) {
+        for (android.media.MediaCodecInfo.CodecProfileLevel pl : caps.profileLevels) {
+            if ("video/hevc".equalsIgnoreCase(mime)
+                    && (pl.profile == android.media.MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
+                    || pl.profile == android.media.MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10)) {
+                return true;
+            }
+            if ("video/avc".equalsIgnoreCase(mime)
+                    && pl.profile == android.media.MediaCodecInfo.CodecProfileLevel.AVCProfileHigh10) {
+                return true;
+            }
+            if ("video/x-vnd.on2.vp9".equalsIgnoreCase(mime)
+                    && pl.profile == android.media.MediaCodecInfo.CodecProfileLevel.VP9Profile2) {
+                return true;
+            }
+        }
+        return !"video/hevc".equalsIgnoreCase(mime) && !"video/avc".equalsIgnoreCase(mime)
+                && !"video/x-vnd.on2.vp9".equalsIgnoreCase(mime);
+    }
+
+    private static boolean looksTenBit(Format f) {
+        if (f == null) return false;
+        if (f.colorInfo != null && f.colorInfo.lumaBitdepth > 8) return true;
+        String c = f.codecs == null ? "" : f.codecs.toLowerCase(Locale.ROOT);
+        return c.startsWith("hvc1.2.") || c.startsWith("hev1.2.");
+    }
+
+    private static String supportName(int s) {
+        if (s == C.FORMAT_HANDLED) return "handled";
+        if (s == C.FORMAT_EXCEEDS_CAPABILITIES) return "exceeds";
+        if (s == C.FORMAT_UNSUPPORTED_TYPE || s == C.FORMAT_UNSUPPORTED_SUBTYPE
+                || s == C.FORMAT_UNSUPPORTED_DRM) return "unsupported";
+        return "";
+    }
+
+    /** One WARN/ERROR line naming the failing layer, the stream format,
+     *  the decoder and the device-capability check; then an adb-readable export. */
+    private void logVerdict(PlaybackException e, String name, Throwable root, int httpCode) {
+        try {
+            FailureVerdict.Input in = new FailureVerdict.Input();
+            in.errorCode = name;
+            in.rootClass = root.getClass().getSimpleName();
+            in.rootMessage = root.getMessage() == null ? "" : root.getMessage();
+            in.httpCode = httpCode;
+            Format f = null;
+            if (e instanceof ExoPlaybackException) {
+                ExoPlaybackException ee = (ExoPlaybackException) e;
+                if (ee.type == ExoPlaybackException.TYPE_RENDERER) {
+                    f = ee.rendererFormat;
+                    in.support = supportName(ee.rendererFormatSupport);
+                }
+            }
+            if (f == null || f.sampleMimeType == null
+                    || !f.sampleMimeType.startsWith("video/")) {
+                Format v = player.getVideoFormat();
+                if (v != null) f = v;
+            }
+            if (f != null) {
+                in.videoMime = f.sampleMimeType == null ? "" : f.sampleMimeType;
+                in.width = Math.max(0, f.width);
+                in.height = Math.max(0, f.height);
+                in.fps = f.frameRate > 0 ? f.frameRate : 0;
+                in.bitrate = Math.max(0, f.bitrate);
+                in.tenBit = looksTenBit(f);
+                if (in.videoMime.startsWith("video/")) {
+                    in.codecProbe = probeDecoder(in.videoMime, in.width, in.height, in.fps, in.tenBit);
+                }
+            }
+            in.decoderName = decoder;
+            FailureVerdict.Verdict v = FailureVerdict.decide(in);
+            Guard.count("player.verdict." + v.layer);
+            Guard.log(Level.ERROR, "verdict", v.line());
+            Guard.exportForAdb();
+        } catch (Throwable ignored) {
+            // diagnostics must never break playback
+        }
     }
 
     public PlayerGuard(Context ctx, ExoPlayer player, Callback cb) {
@@ -182,6 +290,7 @@ public final class PlayerGuard implements AnalyticsListener {
         Guard.crumb("player error " + cls);
         Guard.log(Level.ERROR, "player", "error " + name + http + " cause=" + root.getClass().getSimpleName()
                 + ": " + root.getMessage());
+        logVerdict(e, name, root, httpCode);
         // No alert here (v1.111): PlayerActivity.onFail owns the ONE
         // user-facing message; this guard only logs/counts. Two
         // messages for one error (red banner + dialog) was the defect.

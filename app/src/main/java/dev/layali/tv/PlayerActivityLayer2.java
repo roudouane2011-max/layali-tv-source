@@ -34,6 +34,7 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -409,12 +410,8 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
         Map<String, String> headers = new HashMap<>();
         if (!ch.referrer.isEmpty()) headers.put("Referer", ch.referrer);
         if (!ch.cookie.isEmpty()) headers.put("Cookie", ch.cookie);
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setUserAgent(ch.ua.isEmpty() ? currentUa : ch.ua)
-                .setDefaultRequestProperties(headers)
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(10000)
-                .setReadTimeoutMs(10000);
+        OkHttpDataSource.Factory http = SharedHttp.channel(ch.ua.isEmpty() ? currentUa : ch.ua)
+                .setDefaultRequestProperties(headers);
         // Generation tag: every player callback checks the current
         // item's mediaId against playGen, so late events from the
         // previous channel/copy are recognised as stale.
@@ -425,7 +422,7 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
         if (mimeHintOverride != null) mb.setMimeType(mimeHintOverride);
         else if ("hls".equals(kind)) mb.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8);
         else if ("live-ts".equals(kind)) mb.setMimeType("video/mp2t");
-        MediaSource main = new DefaultMediaSourceFactory(http)
+        MediaSource main = SharedHttp.mediaFactory(http)
                 .createMediaSource(mb.build());
         if (subs == null || subs.isEmpty()) return main;
         // Clean subtitle factory: no channel headers at all.

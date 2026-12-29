@@ -4,6 +4,7 @@ CoreTest
 IoUtilTest
 ClientParseTest
 guard.GuardTest
+guard.FailureVerdictTest
 SyncTest
 TvFixTest
 SplashTest
