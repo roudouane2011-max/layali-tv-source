@@ -168,12 +168,17 @@ public class SbPairActivity extends LayaliActivity {
                     int count = StoreSources.loadSources().size();
                     ui.post(() -> {
                         if (!alive) return;
-                        statusText.setText(getString(
-                            R.string.pair_linked_count, count));
+                        statusText.setText(ok ? getString(
+                            R.string.pair_linked_count, count)
+                            : getString(R.string.pair_linked_sync_failed));
                         if (ok) CatalogSources.refresh(this, "");
                     });
                     return;
                 }
+                ui.post(() -> {
+                    if (alive) statusText.setText(
+                            R.string.pair_exchange_failed);
+                });
             }
             postDelayed(this::poll, 2500);
         }).start();

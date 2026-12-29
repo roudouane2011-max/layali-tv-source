@@ -215,6 +215,9 @@ public final class SbSync {
             a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Exception e) {
             Guard.log(Level.WARN, "sb", "no browser for sign-in");
+            android.widget.Toast.makeText(a,
+                    R.string.sb_no_browser,
+                    android.widget.Toast.LENGTH_LONG).show();
         }
     }
 

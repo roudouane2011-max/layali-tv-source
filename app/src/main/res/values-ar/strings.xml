@@ -684,4 +684,9 @@
     <string name="about_privacy">Privacy policy</string>
     <string name="about_delete_account">Delete account</string>
     <string name="search_searching">جارٍ البحث…</string>
+    <string name="acct_not_linked_tv">غير مرتبط — اضغط لرمز الاقتران</string>
+    <string name="acct_sync_off_tv">متوقفة — اضغط لربط التلفاز</string>
+    <string name="sb_no_browser">لا متصفح على هذا الجهاز للدخول — اربط برمز الاقتران</string>
+    <string name="pair_linked_sync_failed">تم الربط لكن فشلت المزامنة — اضغط المزامنة لإعادة المحاولة</string>
+    <string name="pair_exchange_failed">تم التأكيد لكن فشل الربط — جارٍ إعادة المحاولة…</string>
 </resources>

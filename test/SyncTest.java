@@ -63,6 +63,16 @@ public class SyncTest {
 
     public static void main(String[] a) {
         watchHistoryTests();
+        check("tv google row pairs, never browser",
+            SbPairing.linkAction(true,false,false)==SbPairing.LinkAction.PAIR);
+        check("tv sync row pairs when signed out",
+            SbPairing.linkAction(true,false,true)==SbPairing.LinkAction.PAIR);
+        check("phone signed out uses browser",
+            SbPairing.linkAction(false,false,false)==SbPairing.LinkAction.BROWSER);
+        check("signed in sync row syncs",
+            SbPairing.linkAction(true,true,true)==SbPairing.LinkAction.SYNC);
+        check("signed in google row already linked",
+            SbPairing.linkAction(true,true,false)==SbPairing.LinkAction.ALREADY);
         // honest counts: zero applied stays zero and never reads as sources landed
         SyncReport zero = new SyncReport(0, 0, 3, 0);
         check("zero applied encodes counts", zero.encode().equals("done:0,0,3,0"));

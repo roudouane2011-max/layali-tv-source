@@ -56,6 +56,17 @@ public final class SbPairing {
         ConfirmResult(String k) { messageKey = k; }
     }
 
+    /** How an account/sync row press links this device. TV never
+     *  opens a browser (no suitable browser, silent failure, no
+     *  guaranteed deep-link return): it pairs by code. Phone keeps
+     *  browser PKCE. Signed-in sync row syncs. */
+    public enum LinkAction { PAIR, BROWSER, SYNC, ALREADY }
+    public static LinkAction linkAction(boolean tv, boolean signedIn,
+                                        boolean syncRow) {
+        if (signedIn) return syncRow ? LinkAction.SYNC : LinkAction.ALREADY;
+        return tv ? LinkAction.PAIR : LinkAction.BROWSER;
+    }
+
     private SbPairing() {}
 
     /** A fresh 6-digit code (leading zeros kept). */

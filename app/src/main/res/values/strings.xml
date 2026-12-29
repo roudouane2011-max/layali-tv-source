@@ -683,4 +683,9 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="about_privacy">Privacy policy</string>
     <string name="about_delete_account">Delete account</string>
     <string name="search_searching">Searching…</string>
+    <string name="acct_not_linked_tv">Not linked — press for a pairing code</string>
+    <string name="acct_sync_off_tv">Off — press to pair this TV</string>
+    <string name="sb_no_browser">No browser on this device to sign in — pair by code instead</string>
+    <string name="pair_linked_sync_failed">Linked, but sync failed — press Sync to retry</string>
+    <string name="pair_exchange_failed">Confirmed, but linking failed — retrying…</string>
 </resources>

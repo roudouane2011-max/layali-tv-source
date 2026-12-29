@@ -50,6 +50,7 @@ public class AccountActivity extends LayaliActivity {
     private View profileReturnTarget; // current profile (rebuilt rows)
     private View lastCardFocus; // restored on resume (Back from Settings)
     private int lastRightIdx = -1, lastLeftIdx = -1;
+    private boolean signedInAtBuild;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -309,13 +310,17 @@ public class AccountActivity extends LayaliActivity {
                         new android.content.Intent(this, DiagActivity.class)))));
         right.addView(sectionTitle(getString(R.string.acct_info)));
         boolean in = SbSync.signedIn();
+        signedInAtBuild = in;
+        boolean tv = UiAdaptive.isTV(this);
         right.addView(row(R.drawable.ic_nav_profile, getString(R.string.acct_google),
-                in ? getString(R.string.acct_linked_email, SbSync.accountEmail()) : getString(R.string.acct_not_linked),
-                v -> { if (in) toast(getString(R.string.acct_google_linked));
-                       else SbSync.signInBrowser(this); }));
+                in ? getString(R.string.acct_linked_email, SbSync.accountEmail())
+                   : getString(tv ? R.string.acct_not_linked_tv
+                                  : R.string.acct_not_linked),
+                v -> linkPress(false)));
         right.addView(row(R.drawable.ic_nav_guide, getString(R.string.acct_sync),
-                in ? syncValue() : getString(R.string.acct_sync_off),
-                v -> { if (in) doSync(); else SbSync.signInBrowser(this); }));
+                in ? syncValue() : getString(tv ? R.string.acct_sync_off_tv
+                                                 : R.string.acct_sync_off),
+                v -> linkPress(true)));
 
         right.addView(row(R.drawable.ic_nav_account, getString(R.string.acct_e2e),
                 in ? e2eValue() : getString(R.string.acct_e2e_guest),
@@ -1130,6 +1135,20 @@ public class AccountActivity extends LayaliActivity {
             w.setGravity(Gravity.CENTER);
         }
         d.show();
+    }
+
+    /** Google/sync row press: TV pairs by code, phone uses browser. */
+    private void linkPress(boolean syncRow) {
+        switch (SbPairing.linkAction(UiAdaptive.isTV(this),
+                SbSync.signedIn(), syncRow)) {
+            case PAIR:
+                startActivity(new android.content.Intent(
+                        this, SbPairActivity.class));
+                break;
+            case BROWSER: SbSync.signInBrowser(this); break;
+            case SYNC: doSync(); break;
+            default: toast(getString(R.string.acct_google_linked));
+        }
     }
 
     private void doSync() {
