@@ -161,6 +161,14 @@ public final class LiveCardPolicyTest {
                 LiveCardPolicy.hasCategory(good));
         check("null channel is not a chip", !LiveCardPolicy.hasCategory(null));
 
+        check("plain source name unchanged", "Main".equals(LiveCardPolicy.safeOrigin("Main")));
+        check("url keeps host:port only",
+                "aabb.is:2095".equals(LiveCardPolicy.safeOrigin("http://aabb.is:2095/get.php?username=u1&password=p1")));
+        check("credentials in userinfo dropped",
+                "h.tv".equals(LiveCardPolicy.safeOrigin("https://user:secret@h.tv/x/y")));
+        check("null is empty", "".equals(LiveCardPolicy.safeOrigin(null)));
+        check("no password leaks", !LiveCardPolicy.safeOrigin("http://a.tv/get.php?password=p1").contains("p1"));
+
         System.out.println("LiveCardPolicyTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

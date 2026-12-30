@@ -153,4 +153,20 @@ public final class LiveCardPolicy {
     public static String nameWithFav(String displayName, boolean fav) {
         return (fav ? FAV_PREFIX : "") + displayName;
     }
+
+    /** Text shown for a source under a live channel. A source with no name
+     *  falls back to its URL, which can carry login data in the query string
+     *  (get.php?username=..&password=..). Show only host[:port]; plain names
+     *  are returned unchanged. Display only: stored identity is untouched. */
+    public static String safeOrigin(String label) {
+        if (label == null) return "";
+        String s = label.trim();
+        if (!s.contains("://") && s.indexOf('?') < 0) return s;
+        String t = s.replaceFirst("^[a-zA-Z][a-zA-Z0-9+.-]*://", "");
+        int cut = t.indexOf('?'); if (cut >= 0) t = t.substring(0, cut);
+        cut = t.indexOf('#'); if (cut >= 0) t = t.substring(0, cut);
+        int at = t.lastIndexOf('@'); if (at >= 0) t = t.substring(at + 1);
+        cut = t.indexOf('/'); if (cut >= 0) t = t.substring(0, cut);
+        return t;
+    }
 }
