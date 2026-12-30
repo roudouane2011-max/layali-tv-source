@@ -167,7 +167,7 @@ public final class StadiumSceneView extends View {
             p.setShader(null);
             // lamp cluster
             for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
-                p.setColor(DesignTokens.COLOR_FFFFD97A);
+                p.setColor(DesignTokens.COLOR_FFF59E0B);
                 cv.drawCircle(cx + a * w * 0.012f, cy + b * h * 0.016f,
                         Math.max(2.5f, w * 0.004f), p);
             }
@@ -412,7 +412,7 @@ public final class StadiumSceneView extends View {
             p.setColor(DesignTokens.COLOR_99EFC362);
             cv.drawRoundRect(pill, pillH / 2f, pillH / 2f, p);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(DesignTokens.COLOR_FFFFD97A);
+            p.setColor(DesignTokens.COLOR_FFF59E0B);
             Paint.FontMetrics fm2 = p.getFontMetrics();
             cv.drawText(leagueLabel, cx,
                     pillY + pillH / 2f - (fm2.ascent + fm2.descent) / 2f, p);

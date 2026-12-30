@@ -195,7 +195,7 @@ public class SplashView extends View {
         paint.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
         paint.setTextSize(34f * d);
         paint.setLetterSpacing(6f / 34f);
-        paint.setColor(DesignTokens.COLOR_FFFFD97A);
+        paint.setColor(DesignTokens.COLOR_FFF59E0B);
         paint.setAlpha((int) (255 * alpha));
         y += 34f * d;
         cv.drawText("LAYALI", cx, y, paint);
@@ -231,7 +231,7 @@ public class SplashView extends View {
         float segX = barX - segW + phase * (barW + segW);
         cv.save();
         cv.clipRect(barX, barY, barX + barW, barY + barH);
-        paint.setColor(DesignTokens.COLOR_FFFFD97A);
+        paint.setColor(DesignTokens.COLOR_FFF59E0B);
         paint.setAlpha((int) (255 * alpha));
         cv.drawRoundRect(new RectF(segX, barY, segX + segW, barY + barH),
                 4f * d, 4f * d, paint);

@@ -169,7 +169,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         if (!s.enabled) return DesignTokens.COLOR_FF160926;
         StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(s));
         if (ss == null || ss.state == 0) return DesignTokens.COLOR_FF160926;
-        if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) return DesignTokens.COLOR_FFFFD97A;
+        if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) return DesignTokens.COLOR_FFF59E0B;
         if (ss.state == 1) return DesignTokens.COLOR_FF22C55E;
         return DesignTokens.COLOR_FFEF4444;
     }
@@ -196,7 +196,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         } else if (ss.state == 2) {
             res = R.string.status_disconnected; bg = DesignTokens.COLOR_FF7F1D1D; fg = Theme.MUTED_ALERT;
         } else if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) {
-            res = R.string.st_in_use; bg = DesignTokens.COLOR_FFD8C7F2; fg = DesignTokens.COLOR_FFFFD97A;
+            res = R.string.st_in_use; bg = DesignTokens.COLOR_FFD8C7F2; fg = DesignTokens.COLOR_FFF59E0B;
         } else {
             res = R.string.status_connected; bg = DesignTokens.COLOR_FF14532D; fg = DesignTokens.COLOR_FF86EFAC;
         }

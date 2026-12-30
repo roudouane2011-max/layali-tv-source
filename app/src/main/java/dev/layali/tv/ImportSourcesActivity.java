@@ -459,7 +459,7 @@ public class ImportSourcesActivity extends LayaliActivity {
         switch (status) {
             case ST_USABLE: return DesignTokens.COLOR_FFD8C7F2;
             case ST_CONNECTED: return DesignTokens.COLOR_FFD8C7F2;
-            case ST_IN_USE: return DesignTokens.COLOR_FFFFD97A;
+            case ST_IN_USE: return DesignTokens.COLOR_FFF59E0B;
             case ST_EXPIRED: return DesignTokens.COLOR_FFDC2626;
             case ST_AUTH: return DesignTokens.COLOR_FFDC2626;
             case ST_DEAD: return DesignTokens.COLOR_FF170A29;
