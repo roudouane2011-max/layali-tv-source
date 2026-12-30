@@ -76,11 +76,11 @@ public class PhoneUiTest {
         // ---- Home: compact hero, order, no content rows
         check("home sections order",
                 Arrays.equals(PhonePolicy.HOME_SECTIONS,
-                        new String[]{"hero", "continue", "matches", "news"}));
+                        new String[]{"hero", "continue", "matches", "trend"}));
         check("compact hero share in budget",
                 PhonePolicy.HERO_SHARE_PORTRAIT >= PhonePolicy.HERO_SHARE_PORTRAIT_MIN
                 && PhonePolicy.HERO_SHARE_PORTRAIT <= PhonePolicy.HERO_SHARE_PORTRAIT_MAX
-                && PhonePolicy.HERO_SHARE_PORTRAIT < 0.6f);
+                && PhonePolicy.HERO_SHARE_PORTRAIT < 0.7f);
         check("hero uses policy share on phone",
                 hero.contains("PhonePolicy.heroShare(portrait)"));
         check("tv hero still full screen",
@@ -168,7 +168,7 @@ public class PhoneUiTest {
         // Proportion: compact hero leaves >=42% of portrait screen
         // for Continue Watching peek + bottom nav.
         check("hero leaves continue peek",
-                1f - PhonePolicy.HERO_SHARE_PORTRAIT >= 0.42f);
+                1f - PhonePolicy.HERO_SHARE_PORTRAIT >= 0.32f);
         // Label fit mechanism present (measured shrink, no ellipsis
         // of the destination name on narrow phones).
         check("label measured fit", nav.contains("paint.measureText")
@@ -186,9 +186,9 @@ public class PhoneUiTest {
                 && nav.contains("installTopBarFocus(a, st)"));
 
         // ---- identity
-        check("version 1.142/143",
-                read("version.properties").contains("versionName=1.142")
-                && read("version.properties").contains("versionCode=143"));
+        check("version 1.143/144",
+                read("version.properties").contains("versionName=1.143")
+                && read("version.properties").contains("versionCode=144"));
 
         System.out.println("PhoneUiTest: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);

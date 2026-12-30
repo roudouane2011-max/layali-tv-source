@@ -281,11 +281,9 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
                 pendingRowIdx = -1;
             }
         }
-        for (int i = 0; i < rows.size(); i++) {
-            View r = rows.get(i);
-            if (i == active) { r.setVisibility(View.VISIBLE); r.setTag("homeRow"); }
-            else { r.setVisibility(View.GONE); r.setTag("oneRowHidden"); }
-        }
+        // v1.143 Stitch: every present row stays stacked below the
+        // full-screen Hero; Down scrolls through them (no one-row hide).
+        for (View r : rows) { r.setVisibility(View.VISIBLE); r.setTag("homeRow"); }
     }
 
 
@@ -305,7 +303,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
             int gridBottom = gl[1] + grid.getHeight();
             int boxBottom = bl[1] + box.getHeight();
             if (boxBottom > gridBottom)
-                grid.scrollBy(0, boxBottom - gridBottom + dp(24));
+                grid.scrollBy(0, boxBottom - gridBottom + dp(72));
             else if (bl[1] < gl[1] + dp(56))
                 grid.scrollBy(0, bl[1] - gl[1] - dp(56));
         }, 220L);
@@ -341,11 +339,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
         target.setTag("homeRow");
         View card = rowCardByKey(target, rowCardMemory.get(next), cardIdx);
         boolean landed = card != null && card.requestFocus();
-        for (int i = 0; i < rows.size(); i++) {
-            if (i == next) continue;
-            rows.get(i).setVisibility(View.GONE);
-            rows.get(i).setTag("oneRowHidden");
-        }
+        for (View r : rows) { r.setVisibility(View.VISIBLE); r.setTag("homeRow"); }
         ensureRowVisible(target);
         if (landed) {
             if (pendingRowIdx == next) pendingRowIdx = -1;
@@ -555,11 +549,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
         View card = rowCardByKey(target,
                 rowCardMemory.get(focusMemRow), 0);
         boolean landed = card != null && card.requestFocus();
-        for (int i = 0; i < rows.size(); i++) {
-            if (i == focusMemRow) continue;
-            rows.get(i).setVisibility(View.GONE);
-            rows.get(i).setTag("oneRowHidden");
-        }
+        for (View r : rows) { r.setVisibility(View.VISIBLE); r.setTag("homeRow"); }
         if (landed) pendingRowIdx = -1;
         return landed;
     }
@@ -1014,11 +1004,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
         java.util.List<View> rows = homeRowBoxes();
         int active = rows.isEmpty() ? -1 : Math.max(0,
                 Math.min(returnActiveRow, rows.size() - 1));
-        for (int i = 0; i < rows.size(); i++) {
-            rows.get(i).setVisibility(i == active
-                    ? View.VISIBLE : View.GONE);
-            rows.get(i).setTag(i == active ? "homeRow" : "oneRowHidden");
-        }
+        for (View r : rows) { r.setVisibility(View.VISIBLE); r.setTag("homeRow"); }
         sceneOnly = returnSceneOnly;
         if (heroCarousel != null) heroCarousel.setSceneOnly(returnSceneOnly);
         int count = adapter == null ? 0 : adapter.getItemCount();

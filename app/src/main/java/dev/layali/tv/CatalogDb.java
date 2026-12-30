@@ -27,6 +27,28 @@ public final class CatalogDb extends SQLiteOpenHelper {
         setWriteAheadLoggingEnabled(true);
     }
 
+    /** Per-connection tuning, applied to every pooled connection
+     *  (readers included), not just the writable migrate path:
+     *  synchronous=NORMAL is the WAL-safe setting (a power cut may
+     *  lose the last transaction, never corrupt; this DB is a
+     *  rebuildable cache), busy_timeout lets paging/search wait out
+     *  a sync writer instead of failing SQLITE_BUSY, and
+     *  wal_autocheckpoint bounds WAL growth at ~1000 pages.
+     *  Best-effort: a rejected pragma keeps the legacy behaviour. */
+    @Override public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        pragma(db, "PRAGMA synchronous=NORMAL");
+        pragma(db, "PRAGMA busy_timeout=5000");
+        pragma(db, "PRAGMA wal_autocheckpoint=1000");
+    }
+
+    private static void pragma(SQLiteDatabase db, String sql) {
+        try {
+            Cursor c = db.rawQuery(sql, null);
+            try { c.moveToFirst(); } finally { c.close(); }
+        } catch (Throwable ignored) { /* intentional: legacy defaults serve */ }
+    }
+
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE channels ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -37,6 +59,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX idx_channels_key_id ON channels(unified_key, id)");
         db.execSQL("CREATE INDEX idx_channels_source ON channels(source_name)");
         db.execSQL("CREATE INDEX idx_channels_kind_id ON channels(kind, id)");
+        db.execSQL("CREATE INDEX idx_channels_kind_group ON channels(kind, group_name)");
         db.execSQL("CREATE TABLE IF NOT EXISTS source_meta ("
                 + "source_name TEXT PRIMARY KEY, rows INTEGER,"
                 + " updated_at INTEGER)");
@@ -139,6 +162,46 @@ public final class CatalogDb extends SQLiteOpenHelper {
         }
         normColumnReady = hasColumn(db, "channels", "name_norm")
                 && hasColumn(db, "channels", "group_norm");
+        // Category counters index (additive, idempotent, no VERSION
+        // bump): groupCounters() GROUP BY kind, group_name then reads
+        // the index instead of scanning/sorting the whole catalogue.
+        // Created here (writable/background paths only) so a cold
+        // deep-link read never pays the one-time build on 272k rows;
+        // until it exists the counters query is still correct.
+        try {
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_channels_kind_group"
+                    + " ON channels(kind, group_name)");
+        } catch (Throwable ignored) { /* counters fall back to a scan */ }
+    }
+
+    /** Unified counters from DB (single source of truth):
+     *  kind -> group_name -> raw row count. Raw rows, i.e. every
+     *  stored record including alternatives/duplicates of one
+     *  unified key — NOT representative counts. Unclassified rows
+     *  (kind NULL or -1, backfill pending) land under kind -1,
+     *  never silently under live (0); a NULL group lands under "".
+     *  Empty map on any failure; callers keep their resident counts. */
+    public java.util.Map<Integer, java.util.Map<String, Long>> groupCounters() {
+        java.util.Map<Integer, java.util.Map<String, Long>> out =
+                new java.util.HashMap<>();
+        try {
+            Cursor c = getReadableDatabase().rawQuery(
+                    "SELECT kind, group_name, COUNT(*) FROM channels"
+                            + " GROUP BY kind, group_name", null);
+            try {
+                while (c.moveToNext()) {
+                    int kind = c.isNull(0) ? -1 : c.getInt(0);
+                    String group = c.getString(1) == null ? "" : c.getString(1);
+                    java.util.Map<String, Long> byGroup = out.get(kind);
+                    if (byGroup == null) {
+                        byGroup = new java.util.HashMap<>();
+                        out.put(kind, byGroup);
+                    }
+                    byGroup.put(group, c.getLong(2));
+                }
+            } finally { c.close(); }
+        } catch (Throwable ignored) { /* intentional: empty = no counters */ }
+        return out;
     }
 
     /** True when the normalized columns exist; checked (and cached

@@ -9,7 +9,7 @@ package dev.layali.tv.phone;
  *    home, live, movies, series, account (حسابي fifth — Settings is
  *    NOT a bottom destination; it lives inside Account);
  *  - Home composition: compact Hero, then Continue Watching, then
- *    today's matches, then Arabic news — no channel/movie/series
+ *    today's matches, then trending — no channel/movie/series
  *    rows on Home;
  *  - Live: a tap on a different channel SELECTS it and switches the
  *    fixed now/next preview; a tap on the selected channel (or on
@@ -47,15 +47,15 @@ public final class PhonePolicy {
 
     /** Home sections in model order, top -> bottom. */
     public static final String[] HOME_SECTIONS = {
-            "hero", "continue", "matches", "news"
+            "hero", "continue", "matches", "trend"
     };
 
     /** Compact phone Hero share of screen height (portrait budget:
      *  the Continue Watching title and poster tops must peek below
      *  the fold, so the Hero may not take the whole screen). */
-    public static final float HERO_SHARE_PORTRAIT = 0.52f;
+    public static final float HERO_SHARE_PORTRAIT = 0.62f;
     public static final float HERO_SHARE_PORTRAIT_MIN = 0.46f;
-    public static final float HERO_SHARE_PORTRAIT_MAX = 0.58f;
+    public static final float HERO_SHARE_PORTRAIT_MAX = 0.68f;
     /** Landscape phones are height-starved; the Hero keeps more. */
     public static final float HERO_SHARE_LANDSCAPE = 0.72f;
 

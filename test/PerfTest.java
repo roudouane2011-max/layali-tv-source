@@ -257,6 +257,51 @@ public class PerfTest {
                         && tmdb.contains("CLEAN_CACHE_MAX")
                         && !tmdb.contains(".replaceAll(\"(?i)"));
 
+        // ---- DB/engine wiring: pragmas, kind/group index + counters,
+        // ABR vs fixed quality, conditional bulk EPG ----
+        String db = read(pkg + "CatalogDb.java");
+        String epg = read(pkg + "CatalogEpg.java");
+        String player1 = read(pkg + "PlayerActivityLayer1.java");
+        check("db pragmas per-connection in onConfigure",
+                db.contains("onConfigure(SQLiteDatabase db)")
+                        && db.contains("PRAGMA synchronous=NORMAL")
+                        && db.contains("PRAGMA busy_timeout=5000")
+                        && db.contains("PRAGMA wal_autocheckpoint=1000"));
+        check("kind/group index created fresh and migrated",
+                db.contains("CREATE INDEX idx_channels_kind_group"
+                                + " ON channels(kind, group_name)")
+                        && db.contains("CREATE INDEX IF NOT EXISTS"
+                                + " idx_channels_kind_group"));
+        check("group counters group by kind and group",
+                db.contains("groupCounters()")
+                        && db.contains("GROUP BY kind, group_name"));
+        check("group counters never count unclassified as live",
+                db.contains("c.isNull(0) ? -1 : c.getInt(0)"));
+        int abrAt = player1.indexOf("void applyAbrCap()");
+        int fixedAt = player1.indexOf(
+                "settingInt(\"quality\", 0) != 0", abrAt);
+        int downgradeAt = player1.indexOf(
+                "if (qualityDowngraded) return;", abrAt);
+        int capAt = player1.indexOf("b.setMaxVideoBitrate(cap)", abrAt);
+        check("ABR respects fixed quality and recovery cap",
+                abrAt >= 0 && fixedAt > abrAt && downgradeAt > abrAt
+                        && capAt > fixedAt && capAt > downgradeAt);
+        check("epg validators sent only with a parsed cached guide",
+                epg.contains("boolean canRenew = cached > 0")
+                        && epg.contains("canRenew ? ep.getString(\"etag\""));
+        check("epg validators bound to their URL by hash only",
+                epg.contains("urlHash.equals(ep.getString(\"urlhash\"")
+                        && epg.contains("putString(\"urlhash\", urlHash)"));
+        check("epg 304 renews only an existing guide",
+                epg.contains("if (cached <= 0) return false;")
+                        && epg.contains("dst.setLastModified"));
+        int renameAt = epg.indexOf("renameOver(tmp, dst)");
+        int storeAt = epg.indexOf("putString(\"etag\", pv[0])");
+        check("epg validators stored only after cache replace",
+                renameAt >= 0 && storeAt > renameAt);
+        check("epg pending validators never leak to playlist commit",
+                epg.contains("CatalogSources.clearPendingValidators();"));
+
         System.out.println("PerfTest " + pass + "/" + (pass + fail));
         if (fail > 0) System.exit(1);
     }

@@ -662,11 +662,15 @@ abstract class PlayerActivityLayer1 extends LayaliActivity {
     /**
      * Throughput-based ABR ceiling, Netflix-style start-low-then-ramp: cap the video bitrate at
      * a fraction of the *measured* segment throughput (stricter when the buffer is running low,
-     * i.e. buffer-based). Skipped when the user pinned a quality for this channel, and harmless
+     * i.e. buffer-based). Skipped when the user pinned a quality for this channel, when a fixed
+     * global quality (1080p/720p/480p) is set, or while a recovery downgrade cap is in force —
+     * ABR must never raise the ceiling those choices set. Harmless
      * for single-track TS streams because exceeding the cap is allowed when nothing else fits.
      */
     void applyAbrCap() {
         if (StoreSettings.settingInt("abr", 0) == 1) return;
+        if (StoreSettings.settingInt("quality", 0) != 0) return; // fixed quality wins over ABR cap
+        if (qualityDowngraded) return; // recovery cap wins until the next item resets it
         if (trackSelector == null || bandwidthMeter == null || player == null) return;
         long now = SystemClock.elapsedRealtime();
         if (now - lastAbrAt < 4000) return;

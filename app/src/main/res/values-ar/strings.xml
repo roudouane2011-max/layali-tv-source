@@ -221,6 +221,7 @@
     <string name="rail_hidden">أُخفي قسم %1$s (اضغط «الكل» لاستعادته)</string>
     <string name="rail_normal">عاد قسم %1$s لطبيعته</string>
     <string name="home_continue">متابعة المشاهدة</string>
+    <string name="search_clear_history">مسح السجل</string>
     <string name="search_recent">عمليات بحث حديثة</string>
     <string name="search_start_hint">ابدأ الكتابة للبحث في الأفلام والمسلسلات والقنوات</string>
     <string name="sort_label">ترتيب</string>

@@ -821,7 +821,15 @@ public final class CatalogSources extends Catalog {
      *  after parse+persist), returns the final HTTP code (304 = unchanged). */
     static int downloadConditional(String url, File dst, String etag, String lastMod,
                                     boolean manual) throws IOException {
-        long deadline = System.currentTimeMillis() + (manual ? 180_000L : 90_000L);
+        return downloadConditional(url, dst, etag, lastMod, manual, 0L);
+    }
+
+    /** deadlineMs > 0 caps total transfer time (bulk EPG keeps its
+     *  45 s trickle guard instead of the playlist 90 s window). */
+    static int downloadConditional(String url, File dst, String etag, String lastMod,
+                                    boolean manual, long deadlineMs) throws IOException {
+        long deadline = System.currentTimeMillis()
+                + (deadlineMs > 0 ? deadlineMs : manual ? 180_000L : 90_000L);
         String cur = url;
         for (int hop = 0; hop < 6; hop++) {
             HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();

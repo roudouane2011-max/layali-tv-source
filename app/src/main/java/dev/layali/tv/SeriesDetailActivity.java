@@ -29,7 +29,7 @@ public class SeriesDetailActivity extends LayaliActivity {
     private HorizontalScrollView seasonScroll;
     private TextView backPill;
     private View accountHub;
-    private TextView metaText, plotText, stateText, trailerBtn, retryButton;
+    private TextView metaText, plotText, stateText, trailerBtn, retryButton, favBtn;
     private ProgressBar stateProgress;
     private int curSeason = -1; // -1 = all seasons
     private boolean seasonChosen;
@@ -263,6 +263,20 @@ public class SeriesDetailActivity extends LayaliActivity {
         }
     }
 
+    private Channel seriesChannel() {
+        for (Channel c : Catalog.get().all())
+            if (c.kind() == Channel.KIND_SERIES && seriesName != null
+                    && seriesName.equals(c.name)) return c;
+        return new Channel(seriesName == null ? "" : seriesName,
+                "series://" + seriesId, "", coverUrl == null ? "" : coverUrl);
+    }
+    private void updateSeriesFav() {
+        if (favBtn == null) return;
+        boolean f = StoreFavourites.isFav(seriesChannel());
+        favBtn.setText((f ? "\u2605 " : "") + getString(R.string.player_fav));
+        Theme.setPillActive(favBtn, f);
+    }
+
     private void loadSeriesInfo() {
         setState(R.string.series_loading);
         XtreamCatalog.loadSeriesInfo(this, seriesId, ok -> {
@@ -359,6 +373,19 @@ public class SeriesDetailActivity extends LayaliActivity {
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(MATCH, WRAP);
         plp.topMargin = dp(10);
         textCol.addView(plotText, plp);
+
+        favBtn = Theme.brandPill(this, "", false);
+        favBtn.setTextSize(13);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        flp.topMargin = dp(10);
+        textCol.addView(favBtn, flp);
+        updateSeriesFav();
+        favBtn.setOnClickListener(v -> {
+            boolean now = StoreFavourites.toggleFav(seriesChannel());
+            android.widget.Toast.makeText(this, now ? R.string.fav_on : R.string.fav_off,
+                    android.widget.Toast.LENGTH_SHORT).show();
+            updateSeriesFav();
+        });
 
         // Provider trailer (get_series_info): shown only when the panel sends a link.
         trailerBtn = Theme.pill(this, "\u25B6  " + getString(R.string.trailer), false);

@@ -240,11 +240,11 @@ public final class CatalogEpg extends Catalog {
         File dst = new File(app.getFilesDir(), "epg.xml");
         boolean fresh = dst.exists() && dst.length() > 0
                 && System.currentTimeMillis() - dst.lastModified() < 24L * 3600 * 1000;
+        int cached = 0;
         if (dst.exists() && dst.length() > 0) {
             // Cached guide first: blocks render now, refresh after if
             // stale. A corrupt/empty cache parses to 0 and falls through
             // to the download instead of counting as fresh.
-            int cached = 0;
             try {
                 cached = parseBulk(dst);
             } catch (Throwable t) {
@@ -255,22 +255,58 @@ public final class CatalogEpg extends Catalog {
         File tmp = new File(app.getFilesDir(),
                 "epg_" + System.nanoTime() + ".tmp");
         try {
-            CatalogSources.download(url, tmp, 45_000L);
+            // Conditional refresh, same safety shape as the playlist
+            // (AUDIT P0-4/P0-6): validators are sent ONLY when a
+            // parsed, published cached guide exists to renew — a 304
+            // must never bless a missing/corrupt cache as loaded —
+            // and only for the exact URL they were issued for (hash
+            // only; the URL itself may carry credentials and is never
+            // stored). New validators stay pending until the download
+            // parses non-empty AND replaces the cache file.
+            android.content.SharedPreferences ep = app.getSharedPreferences(
+                    "epg_validators", Context.MODE_PRIVATE);
+            String urlHash = Integer.toHexString(url.hashCode())
+                    + ":" + url.length();
+            boolean canRenew = cached > 0
+                    && urlHash.equals(ep.getString("urlhash", ""));
+            CatalogSources.clearPendingValidators();
+            int epgCode = CatalogSources.downloadConditional(url, tmp,
+                    canRenew ? ep.getString("etag", "") : "",
+                    canRenew ? ep.getString("lastmod", "") : "",
+                    false, 45_000L);
+            if (epgCode == 304) {
+                CatalogSources.clearPendingValidators();
+                if (cached <= 0) return false; // misbehaving panel: no guide to renew
+                dst.setLastModified(System.currentTimeMillis());
+                return true; // cached guide already parsed + published above
+            }
             // Parse the TMP first and rename only a non-empty guide:
             // the old order renamed over epg.xml before parsing, so an
             // empty/corrupt download destroyed the last good guide.
             int parsed = parseBulk(tmp);
             if (parsed <= 0) {
+                CatalogSources.clearPendingValidators();
                 Guard.log(Level.WARN, "catalog", "epg download empty: cache kept");
                 return false;
             }
+            String[] pv = pendingValidatorsTl.get();
+            CatalogSources.clearPendingValidators();
             if (!CatalogSources.renameOver(tmp, dst)) {
                 // Guide is already published in memory; only the disk
-                // copy is stale, next session re-downloads.
+                // copy is stale, next session re-downloads. Validators
+                // are NOT stored: they describe the new body, not the
+                // old file still on disk.
                 Guard.log(Level.WARN, "catalog", "epg cache replace failed; guide kept in memory");
+                return true;
+            }
+            if (pv != null) {
+                ep.edit().putString("urlhash", urlHash)
+                        .putString("etag", pv[0])
+                        .putString("lastmod", pv[1]).apply();
             }
             return true;
         } catch (Throwable t) {
+            CatalogSources.clearPendingValidators();
             Guard.log(Level.WARN, "catalog", "epg bulk download failed: " + CatalogSources.describe(t));
             return false; // stale cache, if any, stays published
         } finally {

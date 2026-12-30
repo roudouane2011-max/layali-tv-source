@@ -221,6 +221,7 @@
     <string name="rail_hidden">%1$s hidden (tap All to restore)</string>
     <string name="rail_normal">%1$s back to normal</string>
     <string name="home_continue">Continue watching</string>
+    <string name="search_clear_history">Clear history</string>
     <string name="search_recent">Recent searches</string>
     <string name="search_start_hint">Start typing to search movies, series and channels</string>
     <string name="sort_label">Sort</string>

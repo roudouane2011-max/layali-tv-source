@@ -252,7 +252,8 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
         Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar");
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,
+                java.util.Locale.getDefault().getLanguage());
         i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,
                 getString(R.string.search_voice));
         if (i.resolveActivity(getPackageManager()) == null) {
@@ -537,6 +538,15 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setClipChildren(true);
+            TextView clear = Theme.pill(this, getString(R.string.search_clear_history), false);
+            clear.setTextSize(13);
+            clear.setOnClickListener(v -> {
+                StoreSession.putAccountPref(RECENT_KEY, "");
+                renderIdle();
+            });
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(WRAP, WRAP);
+            clp.setMarginStart(dp(8));
+            row.addView(clear, clp);
             for (final String r : recents) {
                 TextView chip = Theme.pill(this, r, false);
                 chip.setTextSize(13);

@@ -103,7 +103,7 @@ public class GuideActivity extends LayaliActivity implements Catalog.Listener {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(WRAP, WRAP);
         tlp.setMarginStart(dp(10));
         bar.addView(title, tlp);
-        TextView hint = Theme.text(this, getString(R.string.guide_hint), 12, Theme.MUTED, false);
+        TextView hint = Theme.text(this, getString(R.string.guide_hint) + " · " + MAX_ROWS, 12, Theme.MUTED, false);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0, WRAP, 1f);
         hlp.setMarginStart(dp(16));
         bar.addView(hint, hlp);
@@ -298,6 +298,12 @@ public class GuideActivity extends LayaliActivity implements Catalog.Listener {
                             : winStart + 30L * 60_000L;
                     guide.invalidate();
                     return true;
+                case KeyEvent.KEYCODE_PAGE_DOWN:
+                    sel = Math.min(rows.size() - 1, sel + 10);
+                    guide.invalidate(); fetchVisibleEpg(); return true;
+                case KeyEvent.KEYCODE_PAGE_UP:
+                    sel = Math.max(0, sel - 10);
+                    guide.invalidate(); fetchVisibleEpg(); return true;
                 case KeyEvent.KEYCODE_DPAD_CENTER:
                 case KeyEvent.KEYCODE_ENTER:
                     playSelected();

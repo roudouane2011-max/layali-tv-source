@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.142%20(143)-7800CE)
+![Version](https://img.shields.io/badge/version-1.143%20(144)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.142 (143)**, minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.143 (144)**, minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -82,8 +82,8 @@
 
 - **رئيسية سينمائية**: Hero يغطّي الشاشة كاملة، ثم «أكمل المشاهدة» أولًا،
   ثم مباريات مهمة وصف «ترند الآن» أفلام/مسلسلات من مصادر المستخدم نفسه
-  (الضغط يفتح التفاصيل) — بلا أخبار خارجية وبلا صفوف قنوات. صف واحد
-  ظاهر والأسفل يستبدله بالتالي.
+  (الضغط يفتح التفاصيل) — بلا أخبار خارجية. كل الصفوف الحاضرة
+  مكدّسة تحت Hero والنزول يمرّ بها مع لمحة من الصف التالي.
 - **أفلام/مسلسلات عائمة**: البوسترات تطفو فوق مشهد Hero بتدرّج قراءة
   سفلي، بلا منطقة محتوى سوداء معتمة.
 - **تنقّل D-pad حتمي** مدقّق بكل مراحله: النزول لا ينحرف في الصف الأخير
@@ -156,7 +156,7 @@ Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم ترند. 
 
 ```bash
 adb connect <TV-IP>:5555
-adb install -r layali-tv-v1.142.apk
+adb install -r layali-tv-v1.143.apk
 ```
 
 ### على الهاتف
@@ -293,6 +293,14 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
 
+### 2026-12-30 — v1.143 (144): كل تعديلات وثيقة القرار في بناء واحد
+
+| التعديل | الملف | الحالة |
+|---|---|---|
+| صفوف Home مكدّسة تحت Hero كامل الشاشة بلا إخفاء، لمحة صف تالٍ، Hero هاتف 62% | `HomeActivityLayer2.java`، `phone/PhonePolicy.java` | في هذا الباتش |
+| WAL pragmas وفهرس فئات وعدّادات DB موحدة، EPG شرطي ETag، جودة ثابتة فوق ABR | `CatalogDb.java`، `CatalogEpg.java`، `PlayerActivityLayer1.java` | في هذا الباتش |
+| مفضلة مسلسل، مسح سجل بحث، بحث صوتي بلغة الواجهة، دليل PageUp/Down وسقف ظاهر | `SeriesDetailActivity.java`، `SearchActivity.java`، `GuideActivity.java` | في هذا الباتش |
+
 ### 2026-12-30 — v1.142 (143): هوية بنفسجية VIP
 
 | التعديل | الملف | الحالة |
@@ -329,7 +337,7 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 ## هيكل المشروع
 
 ```
-version.properties                مصدر الهوية الوحيد (code 143 / 1.142)
+version.properties                مصدر الهوية الوحيد (code 144 / 1.143)
 app/build.gradle                  نكهتا direct + play، R8 مفعّل، layaliGate
 app/src/main/java/dev/layali/tv/  النواة المشتركة + الواجهتان + الحارس،
   phone/PhonePolicy.java            وطبقات *Policy النقية (TelemetryConsent,
@@ -365,9 +373,9 @@ remote_gate.ps1                   بوابة الريموت على أجهزة ا
 
 ## حالة المشروع بصراحة
 
-**v1.142 (143)** — مرحلة أولى من خطة Stitch لا حرفيًا: هوية
-بنفسجية VIP، كل الألوان في `DesignTokens`، حلقة ذهبية بلا توهّج.
-حد فرض التحديث 143.
+**v1.143 (144)** — كل تعديلات وثيقة قرار Stitch القابلة بأمان في
+بناء واحد فوق هوية v1.142 البنفسجية: صفوف مكدّسة، قاعدة/محرك،
+شاشات. غير المثبت ميدانيًا يُصرَّح في تقرير البناء. حد الفرض 144.
 
 **v1.140 (141)** — آلية فرض التحديث: مانيفست `layali-version.json`
 يحمل `minVersionCode` و`force`؛ دون الحد حوار غير قابل للإغلاق
