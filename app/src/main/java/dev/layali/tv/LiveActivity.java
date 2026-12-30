@@ -525,7 +525,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         // catalogue actually has more than one source.
         // liveSourceCount is counted once per filter pass: CatalogSources.enabledSources()
         // re-reads preferences and allocates, which must not happen per bind (P1-9).
-        String origin = liveSourceCount > 1 ? c.sourceName : "";
+        String origin = liveSourceCount > 1 ? LiveCardPolicy.safeOrigin(c.sourceName) : "";
         previewMeta.setText(LiveCardPolicy.subline(
                 CategoryLabels.display(this, c.group), origin, qb,
                 getString(R.string.channel_unavailable),
@@ -1032,9 +1032,11 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     private android.graphics.drawable.Drawable focusUnderline() {
         android.graphics.drawable.GradientDrawable g =
                 new android.graphics.drawable.GradientDrawable();
-        // Soft gold tint only: no frame around the card (owner rule).
+        // Soft gold tint plus a thin rounded gold edge (approved 2026-12-30:
+        // focus must be visible from across the room). Rounded, never a square.
         g.setColor(Theme.GLASS_FOCUS_CARD);   // was the literal 0x33D6A52C
         g.setCornerRadius(dp(Theme.RADIUS_M));    // was the literal dp(14)
+        g.setStroke(dp(2), Theme.GOLD);
         return g;
     }
 

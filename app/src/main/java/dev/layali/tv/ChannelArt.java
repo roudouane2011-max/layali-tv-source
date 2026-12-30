@@ -148,6 +148,16 @@ public final class ChannelArt extends FrameLayout {
         // instead of shrinking to a faded small icon in an empty card.
         int p = crop ? 0 : Theme.dp(getContext(), logoContain ? 6 : 12);
         img.setPadding(p, p, p, p);
+        // Contained logos sit on a dark rounded plate: white-backed provider
+        // logos no longer read as bare white squares (approved 2026-12-30).
+        if (crop) {
+            img.setBackground(null);
+        } else {
+            android.graphics.drawable.GradientDrawable plate = new android.graphics.drawable.GradientDrawable();
+            plate.setColor(Theme.BG_ELEVATED);
+            plate.setCornerRadius(Theme.dp(getContext(), 12));
+            img.setBackground(plate);
+        }
     }
 
     /** Grey out a dead/unavailable channel (called after bind). */
