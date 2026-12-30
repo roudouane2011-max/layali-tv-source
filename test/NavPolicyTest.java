@@ -17,9 +17,13 @@ public final class NavPolicyTest {
     public static void main(String[] args) {
         // TOP ladder
         eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.DOWN, true, 0).action,
-           NavPolicy.Action.ENTER, "top down enters");
+           NavPolicy.Action.MOVE_WITHIN, "sidebar down moves");
         eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.UP, true, 0).action,
-           NavPolicy.Action.STAY, "top up stays");
+           NavPolicy.Action.MOVE_WITHIN, "sidebar up moves");
+        eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.LEFT, true, 0).action,
+           NavPolicy.Action.ENTER, "sidebar left enters");
+        eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.RIGHT, true, 0).action,
+           NavPolicy.Action.STAY, "sidebar right stays");
         eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.LEFT, true, 0).consume,
            true, "top left consumed (no section switch)");
         // GRID edges never wrap / never jump to top bar sideways

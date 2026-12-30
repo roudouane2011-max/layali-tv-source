@@ -155,6 +155,15 @@ public final class DesignTokens {
     public static final int PURPLE = 0xFF7800CE;
     public static final int PURPLE_BRIGHT = 0xFF9D4EDD;
     public static final int FOCUS_RING = GOLD;
+    // ---- Stitch VIP replica (owner order 2026-12-30: exact model) ----
+    public static final int SIDEBAR_GLASS = 0xE61E0B36;
+    public static final int GLASS_CARD = 0xB32A154C;
+    public static final int GLASS_CARD_HI = 0xCC3B1A63;
+    public static final int GLOW = 0xFF9D4EDD;
+    public static final int GLOW_SOFT = 0x667800CE;
+    public static final int BTN_PRIMARY = 0xFF7800CE;
+    public static final int BTN_PRIMARY_HI = 0xFF9D4EDD;
+    public static final int SIDEBAR_WIDTH_DP = 96;
 
     // ---- spacing (dp) ----
     public static final int SPACE_XS = 4;

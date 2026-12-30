@@ -97,15 +97,16 @@ public final class NavPolicy {
         boolean edge = (flags & F_EDGE) != 0;
         switch (from) {
             case TOP:
+                // Stitch replica (owner 2026-12-30): TOP is the right glass
+                // SIDEBAR. Up/Down move within; Left enters content;
+                // Right is the outer edge and stays.
                 switch (key) {
-                    case LEFT:
-                    case RIGHT:
-                        // Focus pass never switches section; the bar
-                        // edge stays (consumed even with no neighbour).
-                        return of(true, Zone.TOP, Action.MOVE_WITHIN);
-                    case DOWN:
-                        return of(true, Zone.HERO, Action.ENTER);
                     case UP:
+                    case DOWN:
+                        return of(true, Zone.TOP, Action.MOVE_WITHIN);
+                    case LEFT:
+                        return of(true, Zone.HERO, Action.ENTER);
+                    case RIGHT:
                         return of(true, Zone.TOP, Action.STAY);
                     case OK:
                         return (flags & F_CURRENT_SECTION) != 0

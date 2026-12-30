@@ -114,7 +114,23 @@ public final class Theme {
 
     /** Solid cinematic black background. Artwork belongs to the Hero only. */
     public static android.graphics.drawable.Drawable unifiedBackground(Context c) {
-        return new ColorDrawable(BG);
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{DesignTokens.COLOR_FF2A154C, BG, DesignTokens.COLOR_FF160926});
+        return g;
+    }
+    public static GradientDrawable glassCard(Context c, float radiusDp) {
+        GradientDrawable g = rounded(c, DesignTokens.GLASS_CARD, radiusDp);
+        g.setStroke(dp(c, 1), DesignTokens.GLOW_SOFT);
+        return g;
+    }
+    public static GradientDrawable glassFocus(Context c, float radiusDp) {
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{DesignTokens.BTN_PRIMARY_HI, DesignTokens.BTN_PRIMARY});
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setStroke(dp(c, 2), DesignTokens.GLOW);
+        return g;
     }
 
     /** Apply the unified identity background to a screen root. */
@@ -190,15 +206,16 @@ public final class Theme {
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(c, 14), dp(c, 9), dp(c, 14), dp(c, 9));
         if (!UiAdaptive.isTV(c)) t.setMinimumHeight(dp(c, 48));
-        t.setBackground(null);
-        GradientDrawable bg = rounded(c, DesignTokens.COLOR_0012071F, 22); // tag only, never drawn
+        GradientDrawable bg = primary ? glassFocus(c, 22) : glassCard(c, 22);
+        t.setBackground(bg);
         t.setTag(bg);
         focusFx(t, bg);
         return t;
     }
 
     public static void setPillActive(TextView t, boolean active) {
-        t.setBackground(null); // current category: gold text only, no chip fill
+        t.setBackground(active ? glassFocus(t.getContext(), 22)
+                : glassCard(t.getContext(), 22));
         cancelTextAnim(t);
         t.setTextColor(active ? GOLD : TEXT);
         t.setTypeface(active ? bold(t.getContext()) : regular(t.getContext()));
@@ -209,8 +226,8 @@ public final class Theme {
         TextView t = text(c, label, 14, filled ? ACCENT_SOFT : TEXT, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(c, 14), dp(c, 9), dp(c, 14), dp(c, 9));
-        t.setBackground(null);
-        GradientDrawable g = rounded(c, DesignTokens.COLOR_0012071F, 22);
+        GradientDrawable g = filled ? glassFocus(c, 22) : glassCard(c, 22);
+        t.setBackground(g);
         t.setTag(g);
         focusFx(t, g);
         return t;
@@ -262,7 +279,7 @@ public final class Theme {
 
     /**
      * D-pad focus effect: scale the view slightly.
-     * Absolutely no selection boxes, borders, rings, frames, or glow containers.
+     * Stitch glass + purple glow focus (owner 2026-12-30).
      * Nothing is clipped and neighbouring elements never shift during zoom.
      * Callers who need a colour change should use focusFxIcon instead.
      */
@@ -322,11 +339,18 @@ public final class Theme {
         final int[] origText = {0};
         v.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View view, boolean has) {
-                // Owner rule: NO fill/frame/glow on focus anywhere — scale only,
-                // and text turns white bold while focused.
-                if (bg != null && ((origFill[0] >>> 24) < 0x80)) {
-                    bg.setColor(DesignTokens.COLOR_0012071F);
-                    bg.setStroke(0, DesignTokens.COLOR_0012071F);
+                // Stitch replica (owner 2026-12-30): purple glow focus.
+                if (bg != null) {
+                    if (has) {
+                        bg.setColor(DesignTokens.GLOW_SOFT);
+                        bg.setStroke(dp(view.getContext(), 2), DesignTokens.GLOW);
+                        view.setElevation(dp(view.getContext(), 18));
+                    } else {
+                        bg.setColor(origFill[0]);
+                        bg.setStroke(dp(view.getContext(), 1), DesignTokens.GLOW_SOFT);
+                        view.setElevation(0f);
+                    }
+                    if (view.getBackground() == null) view.setBackground(bg);
                 }
                 if (view instanceof android.widget.TextView) {
                     android.widget.TextView tv = (android.widget.TextView) view;
@@ -416,7 +440,7 @@ public final class Theme {
                     GradientDrawable edge = new GradientDrawable();
                     edge.setColor(DesignTokens.COLOR_0012071F);
                     edge.setCornerRadius(dp(view.getContext(), 14));
-                    edge.setStroke(dp(view.getContext(), 2), GOLD);
+                    edge.setStroke(dp(view.getContext(), 3), DesignTokens.GLOW);
                     view.setForeground(edge);
                 } else {
                     view.setForeground(null);
@@ -457,10 +481,7 @@ public final class Theme {
         tile.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View view, boolean has) {
                 if (has) {
-                    // Owner 2026-12-15: NO glow, NO frame/fill. Gold belongs ONLY to the
-                    // current section (icon tag == ACCENT via AppNav.applyActive); a merely
-                    // focused item turns near-white + grows, so two yellows never show.
-                    view.setBackground(null);
+                    view.setBackground(glassFocus(view.getContext(), 16));
                     Object tag = icon != null ? icon.getTag() : null;
                     boolean current = tag instanceof Integer && (Integer) tag == ACCENT;
                     if (icon != null) {
@@ -481,7 +502,7 @@ public final class Theme {
                         label.setTypeface(bold(label.getContext()));
                     }
                 } else {
-                    view.setBackground(null); // glyph floats again, no disc at rest
+                    view.setBackground(null);
                     if (icon != null) {
                         icon.animate().cancel();
                         icon.setElevation(0f);

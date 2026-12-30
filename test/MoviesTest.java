@@ -39,16 +39,16 @@ public class MoviesTest {
         check("categories uncapped", !browse.contains("chipGroups.size() > 24"));
         check("movies search scoped", browse.contains("si.putExtra(\"mode\", mode)") && search.contains("search_movies") && search.contains("XtreamCatalog.vodItems()"));
         check("top bar destinations text", nav.contains("addSection") && nav.contains("TAB_GUIDE"));
-        check("no chip fill", read(pkg+"Theme.java").contains("gold text only, no chip fill"));
-        check("no focus fill", read(pkg+"Theme.java").contains("NO fill/frame/glow on focus anywhere"));
+        check("stitch glass chip", read(pkg+"Theme.java").contains("glassCard"));
+        check("stitch glow focus", read(pkg+"Theme.java").contains("purple glow focus"));
         check("usa network slot live", Channel.looksLive("USA Network (720p)","Comedy;Movies"));
         check("warner slot live", Channel.looksLive("WARNER BROS 1 HD","Movies"));
         // v1.118 owner: posters float over Hero, no opaque black zone
         check("browse posters float over hero", browse.contains("floatScrim")
                 && browse.contains("posters float over Hero")
                 && !browse.contains("setBackgroundColor(Theme.BG)"));
-        check("version 1.143/144", read("version.properties").contains("versionName=1.143")
-                && read("version.properties").contains("versionCode=144"));
+        check("version 1.144/145", read("version.properties").contains("versionName=1.144")
+                && read("version.properties").contains("versionCode=145"));
         System.out.println("MoviesTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

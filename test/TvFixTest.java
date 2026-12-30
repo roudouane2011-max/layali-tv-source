@@ -91,7 +91,7 @@ public class TvFixTest {
                             && !s.contains("noClip(hs)") && !s.contains("noClip(hsv)"));
         }
         check("version bumped", read("version.properties")
-                .contains("versionCode=144"));
+                .contains("versionCode=145"));
         String entry = read(pkg + "EntryActivity.java");
         check("splash animated full screen, no spinner", entry.contains("new SplashView(this)")
                 && entry.contains("root.addView(splashView, new FrameLayout.LayoutParams(MATCH, MATCH))")
@@ -108,10 +108,10 @@ public class TvFixTest {
                 .contains("windowSplashScreenAnimatedIcon"));
         // Owner identity (2026-12-20): solid cinematic purple VIP, no image background.
         check("identity background wired", read(pkg + "Theme.java")
-                .contains("new ColorDrawable(BG)") && !read(pkg + "Theme.java")
+                .contains("Orientation.TL_BR") && !read(pkg + "Theme.java")
                 .contains("CoverDrawable"));
-        check("top bar transparent over one background", read(pkg + "AppNav.java")
-                .contains("bar.setBackground(null)")
+        check("sidebar glass over one background", read(pkg + "AppNav.java")
+                .contains("SIDEBAR_GLASS")
                 && read(pkg + "AppNav.java").contains("content.setBackground(null)"));
         check("refresh icon top beside search, lavender search icon", read(pkg + "HomeActivity.java")
                 .contains("R.drawable.ic_refresh") && read(pkg + "HomeActivity.java")

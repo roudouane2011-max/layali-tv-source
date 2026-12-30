@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.143%20(144)-7800CE)
+![Version](https://img.shields.io/badge/version-1.144%20(145)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.143 (144)**, minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.144 (145)**, minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -156,7 +156,7 @@ Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم ترند. 
 
 ```bash
 adb connect <TV-IP>:5555
-adb install -r layali-tv-v1.143.apk
+adb install -r layali-tv-v1.144.apk
 ```
 
 ### على الهاتف
@@ -293,6 +293,12 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
 
+### 2026-12-30 — v1.144 (145): نسخة طبق نموذج Stitch VIP
+
+| التعديل | الملف | الحالة |
+|---|---|---|
+| شريط جانبي زجاجي أيمن للتلفاز (أيقونة+اسم)، شريط سفلي زجاجي للهاتف، خلفية بنفسجية متدرجة، بطاقات/أزرار زجاجية، توهّج بنفسجي عند التركيز — بأمر المالك صراحة خلاف قواعد «لا شريط/لا توهّج» السابقة | `AppNav.java`، `Theme.java`، `design/DesignTokens.java`، `NavPolicy.java` | في هذا الباتش، بوابة 14/14؛ التوقيع والتثبيت واللقطات بانتظار حاسوب/تلفاز المالك |
+
 ### 2026-12-30 — v1.143 (144): كل تعديلات وثيقة القرار في بناء واحد
 
 | التعديل | الملف | الحالة |
@@ -337,7 +343,7 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 ## هيكل المشروع
 
 ```
-version.properties                مصدر الهوية الوحيد (code 144 / 1.143)
+version.properties                مصدر الهوية الوحيد (code 145 / 1.144)
 app/build.gradle                  نكهتا direct + play، R8 مفعّل، layaliGate
 app/src/main/java/dev/layali/tv/  النواة المشتركة + الواجهتان + الحارس،
   phone/PhonePolicy.java            وطبقات *Policy النقية (TelemetryConsent,
@@ -373,9 +379,10 @@ remote_gate.ps1                   بوابة الريموت على أجهزة ا
 
 ## حالة المشروع بصراحة
 
-**v1.143 (144)** — كل تعديلات وثيقة قرار Stitch القابلة بأمان في
-بناء واحد فوق هوية v1.142 البنفسجية: صفوف مكدّسة، قاعدة/محرك،
-شاشات. غير المثبت ميدانيًا يُصرَّح في تقرير البناء. حد الفرض 144.
+**v1.144 (145)** — نسخة طبق نموذج Stitch بأمر المالك: شريط جانبي
+زجاجي، توهّج بنفسجي، بطاقات زجاجية. بوابة 14/14. غير مثبت بعد:
+بناء موقّع وتثبيت تلفاز ولقطات مقارنة ورفع مغلق (حاسوب المالك
+مطفأ عند الكتابة، مفتاح التوقيع عليه وحده). حد الفرض لم يُرفع بعد.
 
 **v1.140 (141)** — آلية فرض التحديث: مانيفست `layali-version.json`
 يحمل `minVersionCode` و`force`؛ دون الحد حوار غير قابل للإغلاق

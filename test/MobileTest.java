@@ -22,7 +22,7 @@ public class MobileTest {
         // Phone model 2026-12-23: حسابي fifth, Settings inside Account.
         check("phone account fifth in bottom bar", nav.contains("addPhoneAccountItem(c, st, bar)")
                 && !nav.contains("addPhoneAction"));
-        check("bottom bar transparent kept", nav.contains("No background container: floating icons"));
+        check("bottom bar glass stitch", nav.contains("Stitch glass bottom bar"));
         check("phone bars locale direction", live.contains("LAYOUT_DIRECTION_LOCALE") && browse.contains("LAYOUT_DIRECTION_LOCALE"));
         check("compact hero phone", hero.contains("Phone Hero compact")
                 && hero.contains("PhonePolicy.heroShare(portrait)")
@@ -41,7 +41,7 @@ public class MobileTest {
         check("snapshot flag only when bound", home.contains("snap != null && heroCarousel.setSnapshotItems(snap, heroActions)"));
         check("no dead hero actions before bind", cine.contains("watchButton.setVisibility(View.GONE)"));
         check("phone hero content fits actions", cine.contains("(tv ? 0.52f : 0.92f)"));
-        check("version 1.143/144", read("version.properties").contains("versionName=1.143"));
+        check("version 1.144/145", read("version.properties").contains("versionName=1.144"));
         System.out.println("MobileTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }
