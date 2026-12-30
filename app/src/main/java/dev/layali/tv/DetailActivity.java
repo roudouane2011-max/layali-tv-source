@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
@@ -119,10 +121,10 @@ public class DetailActivity extends LayaliActivity {
         });
         String qb = Theme.qualityBadge(channel.name);
         if (!qb.isEmpty()) {
-            TextView badge = Theme.text(this, qb, 11, 0xFFFFFFFF, true);
+            TextView badge = Theme.text(this, qb, 11, DesignTokens.ON_LIVE, true);
             badge.setGravity(Gravity.CENTER);
             badge.setPadding(dp(8), dp(3), dp(8), dp(3));
-            badge.setBackground(null); badge.setShadowLayer(dp(4), 0, dp(1), 0xFF000000);
+            badge.setBackground(null); badge.setShadowLayer(dp(4), 0, dp(1), DesignTokens.COLOR_FF12071F);
             android.widget.FrameLayout.LayoutParams bpad = new android.widget.FrameLayout.LayoutParams(
                     WRAP, WRAP, Gravity.TOP | Gravity.END);
             bpad.setMargins(dp(8), dp(8), dp(8), dp(8));
@@ -257,7 +259,7 @@ public class DetailActivity extends LayaliActivity {
                 final Channel alt = alts.get(i);
                 LinearLayout arow = new LinearLayout(this);
                 arow.setOrientation(LinearLayout.HORIZONTAL);
-                android.graphics.drawable.GradientDrawable abg = Theme.rounded(this, 0x00000000, 14); // floating row, no fill
+                android.graphics.drawable.GradientDrawable abg = Theme.rounded(this, DesignTokens.COLOR_0012071F, 14); // floating row, no fill
                 arow.setBackground(abg);
                 arow.setPadding(dp(14), dp(10), dp(14), dp(10));
                 arow.setFocusable(true);
@@ -312,7 +314,7 @@ public class DetailActivity extends LayaliActivity {
                 final int idx = i;
                 LinearLayout item = new LinearLayout(this);
                 item.setOrientation(LinearLayout.VERTICAL);
-                android.graphics.drawable.GradientDrawable ibg = Theme.rounded(this, 0x00000000, 14);
+                android.graphics.drawable.GradientDrawable ibg = Theme.rounded(this, DesignTokens.COLOR_0012071F, 14);
                 item.setBackground(ibg);
                 item.setFocusable(true);
                 Theme.focusFx(item, ibg);

@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.ComponentCallbacks2;
 import android.content.res.ColorStateList;
@@ -96,7 +98,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         ib.setOrientation(LinearLayout.VERTICAL);
         ib.setPadding(dp(28), dp(20), dp(28), dp(40));
         ib.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xDD000000, 0x00000000}));
+                new int[]{DesignTokens.COLOR_DD12071F, DesignTokens.COLOR_0012071F}));
         title = Theme.text(this, "", 24, Color.WHITE, true);
         title.setMaxLines(1);
         sub = Theme.text(this, "", 14, Theme.ACCENT_SOFT, false);
@@ -110,7 +112,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         epgBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         epgBar.setMax(1000);
         epgBar.setProgressTintList(ColorStateList.valueOf(Theme.BRAND));
-        epgBar.setProgressBackgroundTintList(ColorStateList.valueOf(0x33FFFFFF));
+        epgBar.setProgressBackgroundTintList(ColorStateList.valueOf(DesignTokens.COLOR_33FFFFFF));
         epgBar.setVisibility(View.GONE);
         LinearLayout.LayoutParams ebp = new LinearLayout.LayoutParams(MATCH, dp(3));
         ebp.topMargin = dp(6);
@@ -124,9 +126,9 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         hud.setTypeface(Typeface.MONOSPACE);
         hud.setTextSize(10);
         hud.setMaxWidth(dp(300));
-        hud.setTextColor(0xFFA7F3D0);
+        hud.setTextColor(DesignTokens.COLOR_FFA7F3D0);
         hud.setPadding(dp(12), dp(8), dp(12), dp(8));
-        hud.setBackground(Theme.rounded(this, 0xB3000000, 10));
+        hud.setBackground(Theme.rounded(this, DesignTokens.COLOR_B312071F, 10));
         hud.setVisibility(View.GONE);
         FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.END);
         hl.topMargin = dp(96);
@@ -195,7 +197,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
         hsv.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0xDD000000, 0x00000000}));
+                new int[]{DesignTokens.COLOR_DD12071F, DesignTokens.COLOR_0012071F}));
         Theme.clipToBounds(hsv);
         hsv.addView(ctl, new ViewGroup.LayoutParams(WRAP, WRAP));
         root.addView(hsv, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM));
@@ -234,7 +236,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         // typed channel number overlay (live number entry)
         zapView = Theme.text(this, "", 26, Color.WHITE, true);
         zapView.setPadding(dp(22), dp(10), dp(22), dp(10));
-        zapView.setBackground(Theme.rounded(this, 0xCC141311, 18));
+        zapView.setBackground(Theme.rounded(this, DesignTokens.COLOR_CC1A0C2E, 18));
         zapView.setVisibility(View.GONE);
         FrameLayout.LayoutParams zlp = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         zlp.topMargin = dp(118);
@@ -245,7 +247,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         eb.setOrientation(LinearLayout.VERTICAL);
         eb.setGravity(Gravity.CENTER);
         eb.setPadding(dp(28), dp(22), dp(28), dp(22));
-        eb.setBackground(Theme.rounded(this, 0xE6141311, 20));
+        eb.setBackground(Theme.rounded(this, DesignTokens.COLOR_E61A0C2E, 20));
         TextView et = Theme.text(this, getString(R.string.player_failed), 16, Color.WHITE, true);
         et.setGravity(Gravity.CENTER);
         // No clipped error text (field defect 2026-12-21): the box
@@ -286,7 +288,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         trackList = new LinearLayout(this);
         trackList.setOrientation(LinearLayout.VERTICAL);
         trackList.setPadding(dp(16), dp(16), dp(16), dp(16));
-        trackList.setBackground(Theme.rounded(this, 0xE6141311, 20));
+        trackList.setBackground(Theme.rounded(this, DesignTokens.COLOR_E61A0C2E, 20));
         tsv.addView(trackList, new ViewGroup.LayoutParams(MATCH, WRAP));
         tsv.setVisibility(View.GONE);
         trackPanel = tsv;
@@ -298,7 +300,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         guideList = new LinearLayout(this);
         guideList.setOrientation(LinearLayout.VERTICAL);
         guideList.setPadding(dp(16), dp(16), dp(16), dp(16));
-        guideList.setBackground(Theme.rounded(this, 0xE6141311, 20));
+        guideList.setBackground(Theme.rounded(this, DesignTokens.COLOR_E61A0C2E, 20));
         gsv.addView(guideList, new ViewGroup.LayoutParams(MATCH, WRAP));
         gsv.setVisibility(View.GONE);
         guidePanel = gsv;
@@ -308,7 +310,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         // Header chips (All / Favorites / categories / previous channel) sit above the lazy rows.
         LinearLayout cwrap = new LinearLayout(this);
         cwrap.setOrientation(LinearLayout.VERTICAL);
-        cwrap.setBackground(Theme.rounded(this, 0xE6141311, 20));
+        cwrap.setBackground(Theme.rounded(this, DesignTokens.COLOR_E61A0C2E, 20));
         cwrap.setPadding(dp(8), dp(10), dp(8), dp(10));
         cwrap.setVisibility(View.GONE);
         android.widget.HorizontalScrollView chsv = new android.widget.HorizontalScrollView(this);
@@ -369,7 +371,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         seekRow.setPadding(dp(28), dp(8), dp(28), dp(8));
         seekBar = new android.widget.SeekBar(this);
         seekBar.setProgressTintList(ColorStateList.valueOf(Theme.ACCENT));
-        seekBar.setSecondaryProgressTintList(ColorStateList.valueOf(0x55FFFFFF));
+        seekBar.setSecondaryProgressTintList(ColorStateList.valueOf(DesignTokens.COLOR_55FFFFFF));
         seekBar.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
         seekBar.setLayoutParams(new LinearLayout.LayoutParams(0, WRAP, 1f));
         seekBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
@@ -405,7 +407,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         playerSettingsList = new LinearLayout(this);
         playerSettingsList.setOrientation(LinearLayout.VERTICAL);
         playerSettingsList.setPadding(dp(16), dp(16), dp(16), dp(16));
-        playerSettingsList.setBackground(Theme.rounded(this, 0xE6141311, 20));
+        playerSettingsList.setBackground(Theme.rounded(this, DesignTokens.COLOR_E61A0C2E, 20));
         psv.addView(playerSettingsList, new ViewGroup.LayoutParams(MATCH, WRAP));
         psv.setVisibility(View.GONE);
         playerSettingsPanel = psv;

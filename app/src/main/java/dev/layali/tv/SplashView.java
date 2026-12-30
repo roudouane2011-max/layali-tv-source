@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -88,7 +90,7 @@ public class SplashView extends View {
         }
         float barH = Math.max(3f, barW * 0.028f);
         float barX = cx - barW / 2f;
-        paint.setColor(0xFF262626);
+        paint.setColor(DesignTokens.COLOR_FF12071F);
         paint.setAlpha((int) (255 * alpha));
         cv.drawRoundRect(new RectF(barX, barY, barX + barW, barY + barH), 4f * d, 4f * d, paint);
         float phase = SplashMotion.barPhase(elapsed);
@@ -104,7 +106,7 @@ public class SplashView extends View {
         paint.setTypeface(Theme.regular(getContext()));
         paint.setTextSize(11f * d);
         paint.setLetterSpacing(0.5f / 11f);
-        paint.setColor(0xFFFFFFFF);
+        paint.setColor(DesignTokens.ON_LIVE);
         paint.setAlpha((int) (255 * 0.65f * alpha));
         cv.drawText("Loading streams ... \u2022 \u062c\u0627\u0631\u064a \u0627\u0644\u062a\u062d\u0645\u064a\u0644..", cx,
                 barY + barH + (14f + 11f) * d, paint);
@@ -133,7 +135,7 @@ public class SplashView extends View {
         // Gradient background (cached shader, rebuilt only on height change).
         if (gradient == null || gradientH != (int) h) {
             gradient = new LinearGradient(0, 0, 0, h,
-                    0xFF0D0D0F, 0xFF050505, Shader.TileMode.CLAMP);
+                    DesignTokens.COLOR_FF190B2D, DesignTokens.BG, Shader.TileMode.CLAMP);
             gradientH = (int) h;
         }
         paint.setStyle(Paint.Style.FILL);
@@ -193,7 +195,7 @@ public class SplashView extends View {
         paint.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
         paint.setTextSize(34f * d);
         paint.setLetterSpacing(6f / 34f);
-        paint.setColor(0xFFF5C553);
+        paint.setColor(DesignTokens.COLOR_FFFFD97A);
         paint.setAlpha((int) (255 * alpha));
         y += 34f * d;
         cv.drawText("LAYALI", cx, y, paint);
@@ -201,7 +203,7 @@ public class SplashView extends View {
         paint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
         paint.setTextSize(14f * d);
         paint.setLetterSpacing(4f / 14f);
-        paint.setColor(0xFFFFFFFF);
+        paint.setColor(DesignTokens.ON_LIVE);
         paint.setAlpha((int) (255 * 0.70f * alpha));
         y += (6f + 14f) * d;
         cv.drawText("IPTV PLAYER", cx, y, paint);
@@ -209,7 +211,7 @@ public class SplashView extends View {
         paint.setTypeface(Theme.bold(getContext()));
         paint.setTextSize(16f * d);
         paint.setLetterSpacing(0f);
-        paint.setColor(0xFFE0A93B);
+        paint.setColor(DesignTokens.COLOR_FFF6CC6C);
         paint.setAlpha((int) (255 * alpha));
         y += (10f + 16f) * d;
         cv.drawText("ليالي IPTV", cx, y, paint);
@@ -220,7 +222,7 @@ public class SplashView extends View {
         float barW = 160f * d, barH = Math.max(2f, 3.5f * d);
         float barX = cx - barW / 2f;
         float barY = h - (40f + 16f + 14f) * d - barH;
-        paint.setColor(0xFF262626);
+        paint.setColor(DesignTokens.COLOR_FF12071F);
         paint.setAlpha((int) (255 * alpha));
         cv.drawRoundRect(new RectF(barX, barY, barX + barW, barY + barH),
                 4f * d, 4f * d, paint);
@@ -229,7 +231,7 @@ public class SplashView extends View {
         float segX = barX - segW + phase * (barW + segW);
         cv.save();
         cv.clipRect(barX, barY, barX + barW, barY + barH);
-        paint.setColor(0xFFF1B846);
+        paint.setColor(DesignTokens.COLOR_FFFFD97A);
         paint.setAlpha((int) (255 * alpha));
         cv.drawRoundRect(new RectF(segX, barY, segX + segW, barY + barH),
                 4f * d, 4f * d, paint);
@@ -239,7 +241,7 @@ public class SplashView extends View {
         paint.setTypeface(Theme.regular(getContext()));
         paint.setTextSize(11f * d);
         paint.setLetterSpacing(0.5f / 11f);
-        paint.setColor(0xFFFFFFFF);
+        paint.setColor(DesignTokens.ON_LIVE);
         paint.setAlpha((int) (255 * 0.5f * alpha));
         cv.drawText("Loading streams ... \u2022 \u062c\u0627\u0631\u064a \u0627\u0644\u062a\u062d\u0645\u064a\u0644..", cx,
                 barY + barH + (14f + 11f) * d, paint);

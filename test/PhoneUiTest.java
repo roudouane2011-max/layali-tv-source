@@ -64,8 +64,8 @@ public class PhoneUiTest {
                 nav.contains("addPhoneAccountItem")
                 && nav.contains("accountHub((Activity) c, true)")
                 && nav.contains("sourceHealthColor()")
-                && nav.contains("0xFF22C55E") && nav.contains("0xFFEF4444")
-                && nav.contains("0xFFF59E0B"));
+                && nav.contains("DesignTokens.COLOR_FF22C55E") && nav.contains("DesignTokens.COLOR_FFEF4444")
+                && nav.contains("DesignTokens.COLOR_FFF59E0B"));
         check("exact phone labels ar",
                 ar.contains(">الرئيسية<") && ar.contains(">البث<")
                 && ar.contains(">أفلام<") && ar.contains(">مسلسلات<")
@@ -186,9 +186,9 @@ public class PhoneUiTest {
                 && nav.contains("installTopBarFocus(a, st)"));
 
         // ---- identity
-        check("version 1.141/142",
-                read("version.properties").contains("versionName=1.141")
-                && read("version.properties").contains("versionCode=142"));
+        check("version 1.142/143",
+                read("version.properties").contains("versionName=1.142")
+                && read("version.properties").contains("versionCode=143"));
 
         System.out.println("PhoneUiTest: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);

@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -94,7 +96,7 @@ public final class StadiumSceneView extends View {
         // tiered bowl arcs, gold LED ring, floodlight beams, reflective
         // pitch, vignette. Static draw, zero per-frame cost.
         p.setShader(new LinearGradient(0, 0, 0, horizon,
-                new int[]{0xFF030507, 0xFF050505, 0xFF101410},
+                new int[]{DesignTokens.COLOR_FF030507, DesignTokens.BG, DesignTokens.COLOR_FF1D0E34},
                 null, Shader.TileMode.CLAMP));
         cv.drawRect(0, 0, w, horizon, p);
         p.setShader(null);
@@ -105,13 +107,13 @@ public final class StadiumSceneView extends View {
             float x = ((seed >>> 16) % 10000) / 10000f * w;
             seed = seed * 6364136223846793005L + 1442695040888963407L;
             float y = ((seed >>> 16) % 10000) / 10000f * horizon * 0.55f;
-            p.setColor(i % 4 == 0 ? 0x99FFE9A8 : 0x55FFFFFF);
+            p.setColor(i % 4 == 0 ? DesignTokens.COLOR_99FFD97A : DesignTokens.COLOR_55FFFFFF);
             cv.drawCircle(x, y, Math.max(1f, w * 0.0008f), p);
         }
         // Tiered stands: three curved bands (arcs) with crowd specks,
         // darker with depth, gold trim on the roof rim.
         float bowlCx = w * 0.5f, bowlCy = horizon * 1.55f;
-        int[] tierCol = {0xFF0D1512, 0xFF111C16, 0xFF16241B};
+        int[] tierCol = {DesignTokens.COLOR_FF2A154C, DesignTokens.COLOR_FF2A164D, DesignTokens.COLOR_FF2A164D};
         for (int t = 0; t < 3; t++) {
             float rx = w * (0.72f - t * 0.055f);
             float ry = horizon * (1.28f - t * 0.14f);
@@ -128,29 +130,29 @@ public final class StadiumSceneView extends View {
             float y = bowlCy + (float) Math.sin(ang) * horizon * 1.28f * rr;
             if (y > horizon) continue;
             int pick = (int) ((seed >>> 8) % 6);
-            p.setColor(pick == 0 ? 0xB3D6A52C : pick == 1 ? 0x80E8E3D5
-                    : pick == 2 ? 0x66C0392B : 0x4D9DB8A6);
+            p.setColor(pick == 0 ? DesignTokens.COLOR_B3EFC362 : pick == 1 ? DesignTokens.COLOR_80BD811A
+                    : pick == 2 ? DesignTokens.COLOR_66C0392B : DesignTokens.COLOR_4D9DB8A6);
             cv.drawCircle(x, y, Math.max(1.1f, w * 0.001f), p);
         }
         // Roof rim + gold LED ring along the bowl lip.
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(3f, h * 0.006f));
-        p.setColor(0xFFD6A52C);
+        p.setColor(DesignTokens.GOLD);
         cv.drawArc(new android.graphics.RectF(bowlCx - w * 0.72f,
                 bowlCy - horizon * 1.28f, bowlCx + w * 0.72f,
                 bowlCy + horizon * 1.28f), 195f, 150f, false, p);
         p.setStrokeWidth(Math.max(1.5f, h * 0.003f));
-        p.setColor(0x66FFE9A8);
+        p.setColor(DesignTokens.COLOR_66FFD97A);
         cv.drawArc(new android.graphics.RectF(bowlCx - w * 0.665f,
                 bowlCy - horizon * 1.14f, bowlCx + w * 0.665f,
                 bowlCy + horizon * 1.14f), 198f, 144f, false, p);
         p.setStyle(Paint.Style.FILL);
         // LED advertising band at the pitch edge.
         p.setShader(new LinearGradient(0, horizon * 0.94f, 0, horizon,
-                new int[]{0xFF1A1712, 0xFF0D0D0F}, null, Shader.TileMode.CLAMP));
+                new int[]{DesignTokens.COLOR_FF241241, DesignTokens.COLOR_FF190B2D}, null, Shader.TileMode.CLAMP));
         cv.drawRect(0, horizon * 0.94f, w, horizon, p);
         p.setShader(null);
-        p.setColor(0xFFD6A52C);
+        p.setColor(DesignTokens.GOLD);
         cv.drawRect(0, horizon * 0.94f, w, horizon * 0.94f + Math.max(2f, h * 0.003f), p);
 
         // Floodlights: two corner towers + beams (cinematic, not flat).
@@ -159,13 +161,13 @@ public final class StadiumSceneView extends View {
             float cx = w * f, cy = horizon * 0.16f;
             float r = w * 0.20f;
             p.setShader(new RadialGradient(cx, cy, r,
-                    new int[]{0xF2FFF6D8, 0x55FFE9A8, 0x00FFE9A8},
+                    new int[]{DesignTokens.COLOR_F2FFD97A, DesignTokens.COLOR_55FFD97A, DesignTokens.COLOR_00FFD97A},
                     null, Shader.TileMode.CLAMP));
             cv.drawCircle(cx, cy, r, p);
             p.setShader(null);
             // lamp cluster
             for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
-                p.setColor(0xFFFFF3C4);
+                p.setColor(DesignTokens.COLOR_FFFFD97A);
                 cv.drawCircle(cx + a * w * 0.012f, cy + b * h * 0.016f,
                         Math.max(2.5f, w * 0.004f), p);
             }
@@ -175,14 +177,14 @@ public final class StadiumSceneView extends View {
             cone.lineTo(w * (f < 0.5f ? 0.62f : 0.38f), h);
             cone.close();
             p.setShader(new LinearGradient(cx, cy, w * 0.5f, h,
-                    new int[]{0x2EFFF2C0, 0x00FFF2C0}, null, Shader.TileMode.CLAMP));
+                    new int[]{DesignTokens.COLOR_2EFFD97A, DesignTokens.COLOR_00FFD97A}, null, Shader.TileMode.CLAMP));
             cv.drawPath(cone, p);
             p.setShader(null);
         }
 
         // Reflective pitch: deep green gradient + perspective stripes.
         p.setShader(new LinearGradient(0, horizon, 0, h,
-                new int[]{0xFF174A2A, 0xFF0F3D22, 0xFF082818},
+                new int[]{DesignTokens.COLOR_FF174A2A, DesignTokens.COLOR_FF0F3D22, DesignTokens.COLOR_FFD8C7F2},
                 null, Shader.TileMode.CLAMP));
         cv.drawRect(0, horizon, w, h, p);
         p.setShader(null);
@@ -197,22 +199,22 @@ public final class StadiumSceneView extends View {
             stripe.lineTo(w * t1, h);
             stripe.lineTo(w * t0, h);
             stripe.close();
-            p.setColor(i % 2 == 0 ? 0x221B6B3A : 0x220A2E1E);
+            p.setColor(i % 2 == 0 ? DesignTokens.COLOR_221B6B3A : DesignTokens.COLOR_220A2E1E);
             cv.drawPath(stripe, p);
         }
         // Centre sheen + vignette for cinema depth.
         p.setShader(new RadialGradient(w * 0.5f, h * 0.78f, w * 0.55f,
-                new int[]{0x26FFF2C0, 0x00000000}, null, Shader.TileMode.CLAMP));
+                new int[]{DesignTokens.COLOR_26FFD97A, DesignTokens.COLOR_0012071F}, null, Shader.TileMode.CLAMP));
         cv.drawRect(0, horizon, w, h, p);
         p.setShader(new RadialGradient(w * 0.5f, h * 0.5f, w * 0.72f,
-                new int[]{0x00000000, 0x8C000000}, null, Shader.TileMode.CLAMP));
+                new int[]{DesignTokens.COLOR_0012071F, DesignTokens.COLOR_8C12071F}, null, Shader.TileMode.CLAMP));
         cv.drawRect(0, 0, w, h, p);
         p.setShader(null);
 
         // Pitch lines, subtle so text/crests stay readable.
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(2f, h * 0.004f));
-        p.setColor(0x4DFFFFFF);
+        p.setColor(DesignTokens.COLOR_4DFFFFFF);
         cv.drawLine(w * 0.5f, horizon, w * 0.5f, h, p);
         float cyC = horizon + (h - horizon) * 0.46f;
         cv.drawOval(w * 0.5f - w * 0.115f, cyC - h * 0.08f,
@@ -231,7 +233,7 @@ public final class StadiumSceneView extends View {
             float x = ((seed >>> 16) % 10000) / 10000f * w;
             seed = seed * 6364136223846793005L + 1442695040888963407L;
             float y = ((seed >>> 16) % 10000) / 10000f * h * 0.6f;
-            p.setColor(i % 3 == 0 ? 0xCCD6A52C : 0x99FFE9A8);
+            p.setColor(i % 3 == 0 ? DesignTokens.COLOR_CCEFC362 : DesignTokens.COLOR_99FFD97A);
             float s = Math.max(2f, w * 0.0018f);
             cv.save();
             cv.rotate((seed >>> 8) % 70 - 35, x, y);
@@ -253,16 +255,16 @@ public final class StadiumSceneView extends View {
             float x2 = w * (rtl ? 0.5f - CREST_DX : 0.5f + CREST_DX);
             // soft glow behind the composition
             p.setShader(new RadialGradient(w * 0.5f, cy, w * 0.36f,
-                    new int[]{0x38FFE9A8, 0x00FFE9A8}, null,
+                    new int[]{DesignTokens.COLOR_38FFD97A, DesignTokens.COLOR_00FFD97A}, null,
                     Shader.TileMode.CLAMP));
             cv.drawCircle(w * 0.5f, cy, w * 0.36f, p);
             p.setShader(null);
             if (!crest1Loaded)
                 drawShield(cv, x1, cy, size, size * 1.12f,
-                        initials1, 0xFF8E2323, 0xFF5E1414);
+                        initials1, DesignTokens.COLOR_FF8E2323, DesignTokens.COLOR_FF5E1414);
             if (!crest2Loaded)
                 drawShield(cv, x2, cy, size, size * 1.12f,
-                        initials2, 0xFF1D4E89, 0xFF12325A);
+                        initials2, DesignTokens.COLOR_FFD8C7F2, DesignTokens.COLOR_FFD8C7F2);
             float nameY = cy + size * 0.56f + h * 0.038f;
             drawTeamName(cv, x1, nameY, w * 0.30f, name1);
             drawTeamName(cv, x2, nameY, w * 0.30f, name2);
@@ -275,11 +277,11 @@ public final class StadiumSceneView extends View {
             // gold VS stay as the centre composition.
             // gold VS aligned with the team names
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFFD6A52C);
+            p.setColor(DesignTokens.GOLD);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(Theme.bold(getContext()));
             p.setTextSize(h * 0.045f);
-            p.setShadowLayer(h * 0.008f, 0, h * 0.003f, 0xCC000000);
+            p.setShadowLayer(h * 0.008f, 0, h * 0.003f, DesignTokens.COLOR_CC12071F);
             cv.drawText("VS", w * 0.5f, nameY, p);
             p.clearShadowLayer();
         }
@@ -315,7 +317,7 @@ public final class StadiumSceneView extends View {
         cv.save();
         cv.translate(0, sh * 0.035f);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0x66000000);
+        p.setColor(DesignTokens.COLOR_6612071F);
         cv.drawPath(shield, p);
         cv.restore();
         p.setShader(new LinearGradient(0, t, 0, b,
@@ -324,23 +326,23 @@ public final class StadiumSceneView extends View {
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(3f, sw * 0.035f));
-        p.setColor(0xFFD6A52C);
+        p.setColor(DesignTokens.GOLD);
         cv.drawPath(shield, p);
         // inner rim
         cv.save();
         cv.scale(0.86f, 0.88f, cx, cy);
         p.setStrokeWidth(Math.max(1.5f, sw * 0.016f));
-        p.setColor(0x99FFE9A8);
+        p.setColor(DesignTokens.COLOR_99FFD97A);
         cv.drawPath(shield, p);
         cv.restore();
         p.setStyle(Paint.Style.FILL);
         // star + initials
-        p.setColor(0xFFD6A52C);
+        p.setColor(DesignTokens.GOLD);
         p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(Theme.bold(getContext()));
         p.setTextSize(sh * 0.16f);
         cv.drawText("\u2605", cx, t + sh * 0.24f, p);
-        p.setColor(0xFFFFFFFF);
+        p.setColor(DesignTokens.ON_LIVE);
         p.setTextSize(sh * 0.34f);
         Paint.FontMetrics fm = p.getFontMetrics();
         cv.drawText(initials, cx,
@@ -359,9 +361,9 @@ public final class StadiumSceneView extends View {
             size *= 0.92f;
             p.setTextSize(size);
         }
-        p.setColor(0xFFFFFFFF);
+        p.setColor(DesignTokens.ON_LIVE);
         p.setShadowLayer(getHeight() * 0.007f, 0,
-                getHeight() * 0.003f, 0xDD000000);
+                getHeight() * 0.003f, DesignTokens.COLOR_DD12071F);
         cv.drawText(name, cx, y, p);
         p.clearShadowLayer();
     }
@@ -371,21 +373,21 @@ public final class StadiumSceneView extends View {
     private void drawLeagueEmblem(Canvas cv, float cx, float cy, float r) {
         if (leagueMono.isEmpty() && leagueLabel.isEmpty()) return;
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0x59000000);
+        p.setColor(DesignTokens.COLOR_5912071F);
         cv.drawCircle(cx, cy + r * 0.10f, r, p);
         p.setShader(new RadialGradient(cx, cy - r * 0.3f, r * 1.3f,
-                new int[]{0xFF1B6B3A, 0xFF0A2E1E}, null, Shader.TileMode.CLAMP));
+                new int[]{DesignTokens.COLOR_FF1B6B3A, DesignTokens.COLOR_FF0A2E1E}, null, Shader.TileMode.CLAMP));
         cv.drawCircle(cx, cy, r, p);
         p.setShader(null);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(3f, r * 0.09f));
-        p.setColor(0xFFD6A52C);
+        p.setColor(DesignTokens.GOLD);
         cv.drawCircle(cx, cy, r, p);
         p.setStrokeWidth(Math.max(1.5f, r * 0.04f));
-        p.setColor(0xCCFFE9A8);
+        p.setColor(DesignTokens.COLOR_CCFFD97A);
         cv.drawCircle(cx, cy, r * 0.82f, p);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFFD6A52C);
+        p.setColor(DesignTokens.GOLD);
         p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(Theme.bold(getContext()));
         p.setTextSize(r * 0.62f);
@@ -400,17 +402,17 @@ public final class StadiumSceneView extends View {
             float tw = p.measureText(leagueLabel);
             float padX = r * 0.42f, pillH = size * 1.9f;
             float pillY = cy + r * 1.18f;
-            p.setColor(0xB30A2E1E);
+            p.setColor(DesignTokens.COLOR_B30A2E1E);
             android.graphics.RectF pill = new android.graphics.RectF(
                     cx - tw / 2f - padX, pillY,
                     cx + tw / 2f + padX, pillY + pillH);
             cv.drawRoundRect(pill, pillH / 2f, pillH / 2f, p);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(Math.max(1.5f, r * 0.035f));
-            p.setColor(0x99D6A52C);
+            p.setColor(DesignTokens.COLOR_99EFC362);
             cv.drawRoundRect(pill, pillH / 2f, pillH / 2f, p);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFFFFE9A8);
+            p.setColor(DesignTokens.COLOR_FFFFD97A);
             Paint.FontMetrics fm2 = p.getFontMetrics();
             cv.drawText(leagueLabel, cx,
                     pillY + pillH / 2f - (fm2.ascent + fm2.descent) / 2f, p);
@@ -420,16 +422,16 @@ public final class StadiumSceneView extends View {
     private void drawCrest(Canvas cv, float cx, float cy, float r,
                            String initials, int fill) {
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0x59000000);
+        p.setColor(DesignTokens.COLOR_5912071F);
         cv.drawCircle(cx, cy + r * 0.08f, r, p);
         p.setColor(fill);
         cv.drawCircle(cx, cy, r, p);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(2f, r * 0.07f));
-        p.setColor(0xFFD6A52C);
+        p.setColor(DesignTokens.GOLD);
         cv.drawCircle(cx, cy, r, p);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFFFFFFFF);
+        p.setColor(DesignTokens.ON_LIVE);
         p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(Theme.bold(getContext()));
         p.setTextSize(r * 0.78f);

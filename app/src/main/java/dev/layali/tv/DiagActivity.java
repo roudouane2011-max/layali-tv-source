@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -255,7 +257,7 @@ public class DiagActivity extends LayaliActivity {
                     : row.status == DiagPolicy.WARN ? R.string.diag_status_warn
                     : R.string.diag_status_ok;
             int color = row.status == DiagPolicy.ERROR ? Theme.DANGER
-                    : row.status == DiagPolicy.WARN ? 0xFFFBBF24 : 0xFF6EE7B7;
+                    : row.status == DiagPolicy.WARN ? DesignTokens.COLOR_FFFFD97A : DesignTokens.COLOR_FF6EE7B7;
             summaryBox.addView(diagRow(R.drawable.ic_nav_diag,
                     getString(areaLabel(row.area)), row.detail,
                     getString(label), color, null), rowLp());
@@ -271,7 +273,7 @@ public class DiagActivity extends LayaliActivity {
             sb.append(line).append('\n');
             int color = 0;
             if (line.matches("^\\d\\d:\\d\\d:\\d\\d\\.\\d{3} E/.*")) color = Theme.DANGER;
-            else if (line.matches("^\\d\\d:\\d\\d:\\d\\d\\.\\d{3} W/.*")) color = 0xFFFBBF24;
+            else if (line.matches("^\\d\\d:\\d\\d:\\d\\d\\.\\d{3} W/.*")) color = DesignTokens.COLOR_FFFFD97A;
             else if (line.startsWith("==")) color = Theme.ACCENT_SOFT;
             if (color != 0) sb.setSpan(new ForegroundColorSpan(color), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }

@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.app.Dialog;
 import android.graphics.Color;
@@ -32,7 +34,7 @@ public class ProfilesActivity extends LayaliActivity {
     }
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
-    private static final int[] COLORS = {0xFF0F766E, 0xFF2563EB, 0xFFB98A24, 0xFFDB2777, 0xFFEA580C, 0xFF65A30D};
+    private static final int[] COLORS = {DesignTokens.COLOR_FFD8C7F2, DesignTokens.COLOR_FF2563EB, DesignTokens.COLOR_FFEFC362, DesignTokens.COLOR_FFDB2777, DesignTokens.COLOR_FFEA580C, DesignTokens.COLOR_FFF3EAFF};
 
     private LinearLayout avatarRow, formBox;
     private TextView selectedName, switchBtn;
@@ -383,7 +385,7 @@ public class ProfilesActivity extends LayaliActivity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(22), dp(20), dp(22), dp(22));
-        panel.setBackground(Theme.outline(this, Theme.SURFACE, 0x40FFFFFF, 26, 1));
+        panel.setBackground(Theme.outline(this, Theme.SURFACE, DesignTokens.COLOR_40FFFFFF, 26, 1));
         TextView t = Theme.text(this, getString(R.string.profile_pin_title), 19, Theme.TEXT, true);
         panel.addView(t);
         final EditText pin = Theme.field(this, getString(R.string.profile_pin_hint), Theme.INPUT_PASSWORD);
@@ -421,7 +423,7 @@ public class ProfilesActivity extends LayaliActivity {
         d.setContentView(panel);
         Window w = d.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(0x99000000));
+            w.setBackgroundDrawable(new ColorDrawable(DesignTokens.COLOR_9912071F));
             w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.88f), WRAP);
             w.setGravity(Gravity.CENTER);
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
@@ -449,11 +451,11 @@ public class ProfilesActivity extends LayaliActivity {
             GradientDrawable hg = new GradientDrawable();
             hg.setShape(GradientDrawable.OVAL);
             if (sel) {
-                hg.setColor(0x33D6A52C);
+                hg.setColor(DesignTokens.GLASS_FOCUS_CARD);
                 hg.setStroke(dp(2), Theme.BRAND_SOFT);
             } else {
-                hg.setColor(0x14FFFFFF);
-                hg.setStroke(dp(1), 0x33FFFFFF);
+                hg.setColor(DesignTokens.COLOR_14FFFFFF);
+                hg.setStroke(dp(1), DesignTokens.COLOR_33FFFFFF);
             }
             halo.setBackground(hg);
             halo.setFocusable(true);

@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
@@ -146,7 +148,7 @@ public final class AppNav {
             View scrim = new View(a);
             GradientDrawable scrimBg = new GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0xB308090D, 0x5908090D, 0x0008090D});
+                    new int[]{DesignTokens.COLOR_B32A154C, DesignTokens.COLOR_592A154C, DesignTokens.COLOR_002A154C});
             scrim.setBackground(scrimBg);
             scrim.setFocusable(false);
             scrim.setClickable(false);
@@ -301,7 +303,7 @@ public final class AppNav {
                 boolean focused = it.holder != null && it.holder.isFocused();
                 // Gold = current section only; focused = white. Never two golds.
                 it.label.setTextColor(on ? Theme.ACCENT
-                        : focused ? Theme.TEXT : (st.tv ? 0xFFD6CDB8 : Theme.MUTED));
+                        : focused ? Theme.TEXT : (st.tv ? DesignTokens.COLOR_FFBA7D15 : Theme.MUTED));
                 Context ctx = st.context();
                 if (ctx != null) it.label.setTypeface(on || focused
                         ? Theme.bold(ctx) : Theme.regular(ctx));
@@ -521,7 +523,7 @@ public final class AppNav {
         FrameLayout searchHolder = new FrameLayout(a);
         Theme.noClip(searchHolder);
         search.holder = searchHolder;
-        search.icon = Theme.icon(a, R.drawable.ic_nav_search, 20, 0xFFD6CDB8);
+        search.icon = Theme.icon(a, R.drawable.ic_nav_search, 20, DesignTokens.COLOR_FFBA7D15);
         searchHolder.addView(search.icon, new FrameLayout.LayoutParams(
                 dp(a, 22), dp(a, 22), Gravity.CENTER));
         searchHolder.setContentDescription(a.getString(R.string.search_hint));
@@ -561,11 +563,11 @@ public final class AppNav {
         Theme.noClip(holder);
         it.holder = holder;
         it.label = Theme.text(a, a.getString(labelRes), TopBarPolicy.LABEL_SP,
-                0xFFD6CDB8, false);
+                DesignTokens.COLOR_FFBA7D15, false);
         it.label.setGravity(Gravity.CENTER);
         it.label.setSingleLine(true);
         it.label.setIncludeFontPadding(false);
-        it.label.setShadowLayer(dp(a, 6), 0, dp(a, 1), 0x99000000);
+        it.label.setShadowLayer(dp(a, 6), 0, dp(a, 1), DesignTokens.COLOR_9912071F);
         FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(
                 WRAP, WRAP, Gravity.CENTER);
         llp.setMargins(dp(a, 13), 0, dp(a, 13), dp(a, 3));
@@ -597,7 +599,7 @@ public final class AppNav {
             if (it.icon != null) {
                 boolean on = it.tab != null && it.tab.equals(st.activeTab);
                 it.icon.setColorFilter(on ? Theme.ACCENT
-                        : f ? Theme.TEXT : 0xFFD6CDB8);
+                        : f ? Theme.TEXT : DesignTokens.COLOR_FFBA7D15);
             }
             applyActive(st, st.activeTab);
         });
@@ -1223,7 +1225,7 @@ public final class AppNav {
         Theme.applyBackground(panel); // ONE background, floating glyphs (owner)
 
         View handle = new View(a);
-        handle.setBackground(Theme.rounded(a, 0x55FFFFFF, 3));
+        handle.setBackground(Theme.rounded(a, DesignTokens.COLOR_55FFFFFF, 3));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(a, 38), dp(a, 4));
         hlp.gravity = Gravity.CENTER_HORIZONTAL;
         panel.addView(handle, hlp);
@@ -1248,7 +1250,7 @@ public final class AppNav {
         d.setContentView(panel);
         Window w = d.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(0x99000000));
+            w.setBackgroundDrawable(new ColorDrawable(DesignTokens.COLOR_9912071F));
             w.setLayout(MATCH, WRAP);
             w.setGravity(Gravity.BOTTOM);
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
@@ -1263,7 +1265,7 @@ public final class AppNav {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(a, 12), dp(a, 12), dp(a, 12), dp(a, 12));
-        GradientDrawable bg = Theme.rounded(a, 0x00000000, 16);
+        GradientDrawable bg = Theme.rounded(a, DesignTokens.COLOR_0012071F, 16);
         row.setBackground(bg);
         ImageView icon = Theme.icon(a, iconRes, 22, Theme.BRAND_SOFT);
         row.addView(icon);
@@ -1297,21 +1299,21 @@ public final class AppNav {
         hub.setOrientation(LinearLayout.HORIZONTAL);
         hub.setGravity(Gravity.CENTER_VERTICAL);
         hub.setPadding(dp(a, 3), dp(a, 3), dp(a, 3), dp(a, 3));
-        GradientDrawable hubBg = Theme.rounded(a, 0x00000000, 21);
+        GradientDrawable hubBg = Theme.rounded(a, DesignTokens.COLOR_0012071F, 21);
         Theme.focusFx(hub, hubBg); // floating glyph, glass only on focus
 
         FrameLayout ring = new FrameLayout(a);
         GradientDrawable ringBg = new GradientDrawable();
         ringBg.setShape(GradientDrawable.OVAL);
-        ringBg.setColor(0x00000000);
-        ringBg.setStroke(dp(a, 2), 0xFF71717A);
+        ringBg.setColor(DesignTokens.COLOR_0012071F);
+        ringBg.setStroke(dp(a, 2), DesignTokens.COLOR_FF160926);
         ring.setBackground(ringBg);
 
         TextView avatar = Theme.text(a, "+", 14, Theme.ACCENT_SOFT, true);
         avatar.setGravity(Gravity.CENTER);
         GradientDrawable avatarBg = new GradientDrawable();
         avatarBg.setShape(GradientDrawable.OVAL);
-        avatarBg.setColor(0x00000000);
+        avatarBg.setColor(DesignTokens.COLOR_0012071F);
         avatar.setBackground(avatarBg);
         int av = compact ? 26 : 34;
         ring.addView(avatar, new FrameLayout.LayoutParams(dp(a, av), dp(a, av), Gravity.CENTER));
@@ -1352,7 +1354,7 @@ public final class AppNav {
             avatar.setText(in && !display.isEmpty()
                     ? display.substring(0, 1).toUpperCase(java.util.Locale.ROOT) : "+");
         }
-        avatarBg.setColor(0x00000000); // floating initial, no coloured disc
+        avatarBg.setColor(DesignTokens.COLOR_0012071F); // floating initial, no coloured disc
         // Sources-status alert ring around the profile (owner meaning, restored
         // 2026-12-15): green = all enabled sources connected, red = some
         // disconnected, amber = unchecked, grey = none enabled.
@@ -1374,10 +1376,10 @@ public final class AppNav {
         int[] arr = new int[states.size()];
         for (int i = 0; i < arr.length; i++) arr[i] = states.get(i);
         switch (HomePolicy.sourceRingState(arr)) {
-            case HomePolicy.RING_GREEN: return 0xFF22C55E;
-            case HomePolicy.RING_RED: return 0xFFEF4444;
-            case HomePolicy.RING_AMBER: return 0xFFF59E0B;
-            default: return 0xFF71717A;
+            case HomePolicy.RING_GREEN: return DesignTokens.COLOR_FF22C55E;
+            case HomePolicy.RING_RED: return DesignTokens.COLOR_FFEF4444;
+            case HomePolicy.RING_AMBER: return DesignTokens.COLOR_FFF59E0B;
+            default: return DesignTokens.COLOR_FF160926;
         }
     }
 

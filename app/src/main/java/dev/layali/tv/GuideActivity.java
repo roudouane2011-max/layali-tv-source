@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Canvas;
@@ -342,7 +344,7 @@ public class GuideActivity extends LayaliActivity implements Catalog.Listener {
             for (long t : GuidePolicy.ticks(winStart)) {
                 float x = GuidePolicy.xFor(t, winStart, gridW);
                 cv.drawText(hm.format(new Date(t)), x, dp(20), paint);
-                paint.setColor(0x33FFFFFF);
+                paint.setColor(DesignTokens.COLOR_33FFFFFF);
                 cv.drawLine(x, headerH, x, h, paint);
                 paint.setColor(Theme.MUTED);
             }
@@ -356,7 +358,7 @@ public class GuideActivity extends LayaliActivity implements Catalog.Listener {
                 float top = headerH + vi * rowH;
                 boolean selected = idx == sel;
                 if (selected) {
-                    paint.setColor(0x33D6A52C);
+                    paint.setColor(DesignTokens.GLASS_FOCUS_CARD);
                     cv.drawRect(0, top, w, top + rowH, paint);
                 }
                 // Channel name on the right edge (RTL leading side).
@@ -374,7 +376,7 @@ public class GuideActivity extends LayaliActivity implements Catalog.Listener {
                     RectF r = new RectF(blk[0] + dp(2), top + dp(5),
                             blk[1] - dp(2), top + rowH - dp(5));
                     boolean current = p.covers(now);
-                    paint.setColor(current ? Theme.BRAND : 0xFF1C1A17);
+                    paint.setColor(current ? Theme.BRAND : DesignTokens.COLOR_FF1C0D32);
                     cv.drawRoundRect(r, dp(8), dp(8), paint);
                     if (r.width() > dp(56)) {
                         paint.setColor(Color.WHITE);

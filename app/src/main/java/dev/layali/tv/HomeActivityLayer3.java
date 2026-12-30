@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -486,12 +488,12 @@ abstract class HomeActivityLayer3 extends HomeActivityLayer2 implements Catalog.
             card.setPadding(dp(18), dp(14), dp(18), dp(14));
             card.setFocusable(true);
             card.setClickable(true);
-            final GradientDrawable bg = Theme.rounded(this, 0xE6171717, 14); // landscape match card, black-gold
+            final GradientDrawable bg = Theme.rounded(this, DesignTokens.COLOR_E612071F, 14); // landscape match card, black-gold
             card.setBackground(bg);
             card.setOnFocusChangeListener((v, foc) -> {
                 if (foc) setRowsOverHero(true);
                 GradientDrawable g = Theme.rounded(((HomeActivity) HomeActivityLayer3.this),
-                        foc ? 0xE62A2110 : 0xE6171717, 14);
+                        foc ? DesignTokens.COLOR_E62A2110 : DesignTokens.COLOR_E612071F, 14);
                 v.setBackground(g);
                 // No bringToFront (child reorder breaks row stepping);
                 // elevation + translationZ carry the lift.

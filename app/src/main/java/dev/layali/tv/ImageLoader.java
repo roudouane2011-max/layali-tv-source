@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import dev.layali.tv.guard.Guard;
 
 import android.content.Context;
@@ -432,7 +434,7 @@ public final class ImageLoader {
             return;
         }
         image.setImageDrawable(null);
-        image.setColorFilter(0x33FFFFFF);
+        image.setColorFilter(DesignTokens.COLOR_33FFFFFF);
         Long failedAt = FAILED.get(cacheKey);
         // Backoff covers crests too (priority < 0): a dead crest URL was
         // re-downloaded on every Hero bind. Backdrop stays exempt so the

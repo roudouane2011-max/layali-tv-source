@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.os.Bundle;
@@ -220,100 +222,100 @@ public class SettingsActivity extends LayaliActivity
         // Diagnostics pinned FIRST (owner 2026-12-17 could not find it
         // buried at cell 23 / TV grid row 6): TV row 1, phone first row,
         // initial focus. One merged entry only, group stays System.
-        out.add(act(R.drawable.ic_nav_diag, R.string.set_diag, R.string.d_diag, G4, 0xFF6EE7B7,
+        out.add(act(R.drawable.ic_nav_diag, R.string.set_diag, R.string.d_diag, G4, DesignTokens.COLOR_FF6EE7B7,
                 s(R.string.v_open), () -> startActivity(new Intent(this, DiagActivity.class))));
-        out.add(val(R.drawable.ic_set_speed, R.string.m_quality, R.string.d_abr, G0, 0xFFE8C766,
+        out.add(val(R.drawable.ic_set_speed, R.string.m_quality, R.string.d_abr, G0, DesignTokens.COLOR_FFF7CE6E,
                 "quality", 0, new String[]{s(R.string.val_auto), "1080p", "720p", "480p"}));
-        out.add(val(R.drawable.ic_set_fit, R.string.m_ratio, R.string.d_screen, G0, 0xFFE3D3A8,
+        out.add(val(R.drawable.ic_set_fit, R.string.m_ratio, R.string.d_screen, G0, DesignTokens.COLOR_FFDAA744,
                 "screenmode", 0, vs(R.string.screen_fit, R.string.screen_fill, R.string.screen_stretch)));
-        out.add(val(R.drawable.ic_refresh, R.string.m_resume, R.string.d_resume, G0, 0xFFFDA4AF,
+        out.add(val(R.drawable.ic_refresh, R.string.m_resume, R.string.d_resume, G0, DesignTokens.COLOR_FFFDA4AF,
                 "resume", 0, vs(R.string.v_resume, R.string.v_start, R.string.v_ask)));
-        out.add(val(R.drawable.ic_play, R.string.m_nextep, R.string.d_nextep, G0, 0xFF6EE7B7,
+        out.add(val(R.drawable.ic_play, R.string.m_nextep, R.string.d_nextep, G0, DesignTokens.COLOR_FF6EE7B7,
                 "nextep", 0, vs(R.string.val_on, R.string.val_off)));
-        out.add(val(R.drawable.ic_set_pulse, R.string.m_sleep, R.string.d_sleep, G0, 0xFFFCD34D,
+        out.add(val(R.drawable.ic_set_pulse, R.string.m_sleep, R.string.d_sleep, G0, DesignTokens.COLOR_FFFFD97A,
                 "sleepdef", 0, new String[]{s(R.string.val_off), "15", "30", "45", "60", "90"}));
         out.add(val(R.drawable.ic_set_health, R.string.m_health_beh, R.string.d_health, G0, Theme.MUTED_ALERT,
                 "healthbeh", 0, vs(R.string.v_retry, R.string.v_alertonly, R.string.v_stop)));
-        out.add(val(R.drawable.ic_set_audio, R.string.set_audio_lang, R.string.d_audiolang, G1, 0xFFE8C766,
+        out.add(val(R.drawable.ic_set_audio, R.string.set_audio_lang, R.string.d_audiolang, G1, DesignTokens.COLOR_FFF7CE6E,
                 "audiolang", 0, vs(R.string.lang_device, R.string.lang_ar, R.string.lang_en)));
-        out.add(val(R.drawable.ic_set_audio, R.string.m_volnorm, R.string.d_volnorm, G1, 0xFF6EE7B7,
+        out.add(val(R.drawable.ic_set_audio, R.string.m_volnorm, R.string.d_volnorm, G1, DesignTokens.COLOR_FF6EE7B7,
                 "volnorm", 1, vs(R.string.val_off, R.string.val_on)));
-        out.add(val(R.drawable.ic_nav_subs, R.string.set_sub_lang, R.string.d_sublang, G1, 0xFFFDA4AF,
+        out.add(val(R.drawable.ic_nav_subs, R.string.set_sub_lang, R.string.d_sublang, G1, DesignTokens.COLOR_FFFDA4AF,
                 "sublang", 0, vs(R.string.val_auto, R.string.lang_ar, R.string.lang_en, R.string.val_off)));
-        Cell subSize = val(R.drawable.ic_set_subsize, R.string.set_sub_size, R.string.d_subsize, G1, 0xFFFCD34D,
+        Cell subSize = val(R.drawable.ic_set_subsize, R.string.set_sub_size, R.string.d_subsize, G1, DesignTokens.COLOR_FFFFD97A,
                 "subsize", 1, vs(R.string.val_small, R.string.val_medium, R.string.val_large, R.string.val_xlarge));
         subSize.tag = s(R.string.v_new); out.add(subSize);
-        out.add(val(R.drawable.ic_set_font, R.string.m_subbg, R.string.d_subfont, G1, 0xFFE3D3A8,
+        out.add(val(R.drawable.ic_set_font, R.string.m_subbg, R.string.d_subfont, G1, DesignTokens.COLOR_FFDAA744,
                 "subbg", 0, vs(R.string.v_transparent, R.string.v_dark, R.string.v_none)));
-        out.add(val(R.drawable.ic_cat_content, R.string.m_catorder, R.string.d_catorder, G2, 0xFFFCD34D,
+        out.add(val(R.drawable.ic_cat_content, R.string.m_catorder, R.string.d_catorder, G2, DesignTokens.COLOR_FFFFD97A,
                 "catorder", 0, vs(R.string.v_custom, R.string.v_provider, R.string.v_alpha)));
-        out.add(val(R.drawable.ic_cat_playback, R.string.m_freecat, R.string.d_freecat, G2, 0xFF6EE7B7,
+        out.add(val(R.drawable.ic_cat_playback, R.string.m_freecat, R.string.d_freecat, G2, DesignTokens.COLOR_FF6EE7B7,
                 "freecat", -1, vs(R.string.val_off, R.string.val_on)));
-        out.add(val(R.drawable.ic_nav_live, R.string.m_radiohome, R.string.d_radiohome, G2, 0xFFE8C766,
+        out.add(val(R.drawable.ic_nav_live, R.string.m_radiohome, R.string.d_radiohome, G2, DesignTokens.COLOR_FFF7CE6E,
                 "radiohome", 0, vs(R.string.val_on, R.string.val_off)));
-        out.add(val(R.drawable.ic_nav_guide, R.string.m_trendrow, R.string.d_trendrow, G2, 0xFF6EE7B7,
+        out.add(val(R.drawable.ic_nav_guide, R.string.m_trendrow, R.string.d_trendrow, G2, DesignTokens.COLOR_FF6EE7B7,
                 "trendrow", 0, vs(R.string.val_on, R.string.val_off)));
         // Provider promo trailers: OFF by default (owner 2026-12-23).
-        out.add(val(R.drawable.ic_play, R.string.m_providertrailers, R.string.d_providertrailers, G2, 0xFFFDA4AF,
+        out.add(val(R.drawable.ic_play, R.string.m_providertrailers, R.string.d_providertrailers, G2, DesignTokens.COLOR_FFFDA4AF,
                 "providertrailers", 0, vs(R.string.val_off, R.string.val_on)));
         out.add(val(R.drawable.ic_set_shield, R.string.set_hide_adult, R.string.d_hideadult, G2, Theme.MUTED_ALERT,
                 "hideadult", Distribution.adultFilterDefault(), vs(R.string.val_off, R.string.val_on)));
-        out.add(act(R.drawable.ic_set_shield, R.string.m_kidspin, R.string.d_kidspin, G2, 0xFFE3D3A8,
+        out.add(act(R.drawable.ic_set_shield, R.string.m_kidspin, R.string.d_kidspin, G2, DesignTokens.COLOR_FFDAA744,
                 s(R.string.v_change_pin), () -> startActivity(new Intent(this, ProfilesActivity.class))));
-        out.add(val(R.drawable.ic_nav_guide, R.string.set_epg_auto, R.string.d_epg, G2, 0xFFFDA4AF,
+        out.add(val(R.drawable.ic_nav_guide, R.string.set_epg_auto, R.string.d_epg, G2, DesignTokens.COLOR_FFFDA4AF,
                 "epgauto", 0, vs(R.string.val_on, R.string.val_off)));
-        out.add(act(R.drawable.ic_nav_sources, R.string.set_sources, R.string.d_sources, G3, 0xFFE8C766,
+        out.add(act(R.drawable.ic_nav_sources, R.string.set_sources, R.string.d_sources, G3, DesignTokens.COLOR_FFF7CE6E,
                 s(R.string.v_open), () -> startActivity(new Intent(this, SourcesActivity.class))));
-        out.add(val(R.drawable.ic_refresh, R.string.m_autorefresh, R.string.d_autorefresh, G3, 0xFFFCD34D,
+        out.add(val(R.drawable.ic_refresh, R.string.m_autorefresh, R.string.d_autorefresh, G3, DesignTokens.COLOR_FFFFD97A,
                 "autorefresh", 0, vs(R.string.v_6h, R.string.v_12h, R.string.v_daily, R.string.v_manual)));
-        out.add(act(R.drawable.ic_refresh, R.string.m_updatenow, R.string.d_updatenow, G3, 0xFFE3D3A8,
+        out.add(act(R.drawable.ic_refresh, R.string.m_updatenow, R.string.d_updatenow, G3, DesignTokens.COLOR_FFDAA744,
                 s(R.string.v_updatenow), () -> {
                     CatalogSources.refresh(getApplicationContext(), "");
                     Toast.makeText(this, R.string.set_refresh_started, Toast.LENGTH_LONG).show();
                 }));
-        Cell lang = new Cell(R.drawable.ic_set_lang, R.string.set_app_lang, R.string.d_applang, G4, 0xFFE8C766);
+        Cell lang = new Cell(R.drawable.ic_set_lang, R.string.set_app_lang, R.string.d_applang, G4, DesignTokens.COLOR_FFF7CE6E);
         lang.key = "applang"; lang.values = vs(R.string.lang_ar, R.string.lang_en); lang.tag = s(R.string.v_new);
         out.add(lang);
         // UI layout audit (guard): walks the view tree 350 ms after every
         // screen settles. It is a diagnostics aid, so it is OFF unless the
         // owner asks for it — it used to run on the UI thread in release.
-        out.add(val(R.drawable.ic_set_pulse, R.string.m_uiaudit, R.string.d_uiaudit, G4, 0xFF93C5FD,
+        out.add(val(R.drawable.ic_set_pulse, R.string.m_uiaudit, R.string.d_uiaudit, G4, DesignTokens.COLOR_FF93C5FD,
                 "uiaudit", 0, vs(R.string.val_off, R.string.val_on)));
-        Cell cache = act(R.drawable.ic_set_cache, R.string.set_clear_cache, R.string.d_cache, G4, 0xFFFDA4AF,
+        Cell cache = act(R.drawable.ic_set_cache, R.string.set_clear_cache, R.string.d_cache, G4, DesignTokens.COLOR_FFFDA4AF,
                 s(R.string.v_updatenow), this::clearCache);
         cache.tag = s(R.string.v_new); out.add(cache);
         // ---- preserved real settings the model omitted ----
-        out.add(val(R.drawable.ic_set_buffer, R.string.set_buffer, R.string.d_buffer, G0, 0xFFE8C766,
+        out.add(val(R.drawable.ic_set_buffer, R.string.set_buffer, R.string.d_buffer, G0, DesignTokens.COLOR_FFF7CE6E,
                 "buffer", 0, vs(R.string.val_auto, R.string.val_medium, R.string.val_high)));
-        out.add(val(R.drawable.ic_set_speed, R.string.set_abr, R.string.d_abr, G0, 0xFF6EE7B7,
+        out.add(val(R.drawable.ic_set_speed, R.string.set_abr, R.string.d_abr, G0, DesignTokens.COLOR_FF6EE7B7,
                 "abr", 0, vs(R.string.val_on, R.string.val_off)));
-        out.add(val(R.drawable.ic_set_font, R.string.set_sub_font, R.string.d_subfont, G1, 0xFFFCD34D,
+        out.add(val(R.drawable.ic_set_font, R.string.set_sub_font, R.string.d_subfont, G1, DesignTokens.COLOR_FFFFD97A,
                 "subfont", 0, vs(R.string.font_cairo, R.string.font_almarai, R.string.font_default)));
-        out.add(act(R.drawable.ic_set_subsrc, R.string.subs_sources_title, R.string.d_subsrc, G1, 0xFFFDA4AF,
+        out.add(act(R.drawable.ic_set_subsrc, R.string.subs_sources_title, R.string.d_subsrc, G1, DesignTokens.COLOR_FFFDA4AF,
                 s(R.string.v_open), () -> startActivity(new Intent(this, OpenSubsActivity.class))));
         out.add(val(R.drawable.ic_set_hide, R.string.set_hide_bad, R.string.d_hidebad, G2, Theme.MUTED_ALERT,
                 "hidebad", 1, vs(R.string.val_off, R.string.val_on)));
-        out.add(act(R.drawable.ic_set_health, R.string.health_open, R.string.d_health, G3, 0xFF6EE7B7,
+        out.add(act(R.drawable.ic_set_health, R.string.health_open, R.string.d_health, G3, DesignTokens.COLOR_FF6EE7B7,
                 s(R.string.v_open), () -> startActivity(new Intent(this, HealthActivity.class))));
-        Cell disp = new Cell(R.drawable.ic_set_display, R.string.set_display_ui, R.string.d_display, G4, 0xFFE3D3A8);
+        Cell disp = new Cell(R.drawable.ic_set_display, R.string.set_display_ui, R.string.d_display, G4, DesignTokens.COLOR_FFDAA744);
         disp.key = "displaymode"; disp.values = vs(R.string.disp_auto, R.string.disp_phone, R.string.disp_tv);
         out.add(disp);
         // Rollback switch for the Compose proof page (v1.108):
         // 0 = Compose (new), 1 = classic. Instant, no restart.
-        out.add(val(R.drawable.ic_set_display, R.string.m_composeui, R.string.d_composeui, G4, 0xFF93C5FD,
+        out.add(val(R.drawable.ic_set_display, R.string.m_composeui, R.string.d_composeui, G4, DesignTokens.COLOR_FF93C5FD,
                 "composeui", 0, new String[]{"Compose", s(R.string.v_classic)}));
-        out.add(act(R.drawable.ic_nav_movies, R.string.set_tmdb, R.string.d_tmdb, G2, 0xFF6EE7B7,
+        out.add(act(R.drawable.ic_nav_movies, R.string.set_tmdb, R.string.d_tmdb, G2, DesignTokens.COLOR_FF6EE7B7,
                 TmdbClient.hasOwnKey() ? s(R.string.tmdb_connected) : s(R.string.tmdb_not_set),
                 this::tmdbDialog));
         // ---- About / Reset / Update: very end of the grid (owner order) ----
-        Cell aboutC = act(R.drawable.ic_set_about, R.string.set_about, R.string.d_about, G4, 0xFFE3D3A8,
+        Cell aboutC = act(R.drawable.ic_set_about, R.string.set_about, R.string.d_about, G4, DesignTokens.COLOR_FFDAA744,
                 versionLabel(), () -> {
                     preAboutFocusIdx = focusIdx;
                     about = true; focusIdx = 0; lastAboutIdx = 0;
                     render();
                 });
         aboutC.tag = s(R.string.v_new); out.add(aboutC);
-        out.add(val(R.drawable.ic_set_display, R.string.set_simple_mode, R.string.d_simple_mode, G4, 0xFF6EE7B7,
+        out.add(val(R.drawable.ic_set_display, R.string.set_simple_mode, R.string.d_simple_mode, G4, DesignTokens.COLOR_FF6EE7B7,
                 "simplemode", 0, vs(R.string.val_off, R.string.val_on)));
         // Per-group reset (v1.98): each settings page resets alone;
         // sources/favourites/history are never touched by any reset.
@@ -324,7 +326,7 @@ public class SettingsActivity extends LayaliActivity
         }
         out.add(act(R.drawable.ic_refresh, R.string.m_reset, R.string.d_reset, G4, Theme.MUTED_ALERT,
                 s(R.string.v_reset), this::resetSettings));
-        out.add(act(R.drawable.ic_refresh, R.string.set_update_check, R.string.d_updatecheck, G4, 0xFFFCD34D,
+        out.add(act(R.drawable.ic_refresh, R.string.set_update_check, R.string.d_updatecheck, G4, DesignTokens.COLOR_FFFFD97A,
                 versionLabel(), () -> UpdateChecker.checkManual(this)));
         return out;
     }

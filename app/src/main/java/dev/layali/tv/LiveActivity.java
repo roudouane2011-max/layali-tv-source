@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -362,8 +364,8 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     /** Model 1 «live preview» (owner approved 2026-12-21): large
      *  channel art at the RTL start, name + LIVE badge beside it,
      *  category/quality in gold, EPG now on one line and next on
-     *  its own line, progress under them. Black #050505 surface,
-     *  gold #D6A52C only for meta/focused/selected, no yellow
+     *  its own line, progress under them. Black #12071F surface,
+     *  gold #F5B841 only for meta/focused/selected, no yellow
      *  frame/fill, no card background, floating art. */
     private View buildPreviewStrip(boolean tv) {
         previewBox = new LinearLayout(this);
@@ -1034,7 +1036,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 new android.graphics.drawable.GradientDrawable();
         // Soft gold tint plus a thin rounded gold edge (approved 2026-12-30:
         // focus must be visible from across the room). Rounded, never a square.
-        g.setColor(Theme.GLASS_FOCUS_CARD);   // was the literal 0x33D6A52C
+        g.setColor(Theme.GLASS_FOCUS_CARD);   // was the literal DesignTokens.GLASS_FOCUS_CARD
         g.setCornerRadius(dp(Theme.RADIUS_M));    // was the literal dp(14)
         g.setStroke(dp(2), Theme.GOLD);
         return g;

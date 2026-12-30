@@ -12,7 +12,7 @@ import android.widget.TextView;
  * Small reusable full-screen state card: spinner + message for
  * LOADING, message + focusable Retry for ERROR / EMPTY.
  *
- * Identity: black (#08090D, Theme.BG) card, gold (#D6A52C,
+ * Identity: black (#08090D, Theme.BG) card, gold (#F5B841,
  * Theme.GOLD) only as spinner tint and Retry text. No yellow
  * frame, fill or glow anywhere: the Retry is floating gold text
  * (Theme.pill) whose focus cue is scale, per the owner rule.
@@ -42,7 +42,7 @@ public final class ScreenStateView extends LinearLayout {
         spinner = new ProgressBar(ctx);
         spinner.setIndeterminate(true);
         spinner.setIndeterminateTintList(
-                ColorStateList.valueOf(Theme.GOLD)); // #D6A52C
+                ColorStateList.valueOf(Theme.GOLD)); // #F5B841
         spinner.setVisibility(View.GONE);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 Theme.dp(ctx, 48), Theme.dp(ctx, 48));

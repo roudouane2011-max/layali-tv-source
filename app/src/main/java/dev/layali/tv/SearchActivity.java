@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -709,7 +711,7 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClipChildren(false);
-        GradientDrawable bg = Theme.rounded(this, 0x00000000, 16);
+        GradientDrawable bg = Theme.rounded(this, DesignTokens.COLOR_0012071F, 16);
         card.setBackground(bg);
         Theme.focusFx(card, bg);
         PosterPlate plate = new PosterPlate(this);
@@ -747,7 +749,7 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClipChildren(false);
-        GradientDrawable bg = Theme.rounded(this, 0x00000000, 16);
+        GradientDrawable bg = Theme.rounded(this, DesignTokens.COLOR_0012071F, 16);
         card.setBackground(bg);
         Theme.focusFx(card, bg);
         FrameLayout plate = new FrameLayout(this);

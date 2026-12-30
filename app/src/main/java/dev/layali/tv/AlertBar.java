@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -34,7 +36,7 @@ public final class AlertBar extends TextView {
         setEllipsize(TextUtils.TruncateAt.END);
         setMaxWidth(Theme.dp(c, 640));
         setPadding(Theme.dp(c, 20), Theme.dp(c, 10), Theme.dp(c, 20), Theme.dp(c, 10));
-        bg = Theme.rounded(c, 0xF0B45309, 22);
+        bg = Theme.rounded(c, DesignTokens.COLOR_F0B45309, 22);
         setBackground(bg);
         setElevation(Theme.dp(c, 12));
         setAlpha(0f);
@@ -44,7 +46,7 @@ public final class AlertBar extends TextView {
     }
 
     public void show(Level level, String text) {
-        bg.setColor(level == Level.ERROR ? 0xF0B91C1C : level == Level.WARN ? 0xF0B45309 : 0xF00F766E);
+        bg.setColor(level == Level.ERROR ? DesignTokens.COLOR_F0B91C1C : level == Level.WARN ? DesignTokens.COLOR_F0B45309 : DesignTokens.COLOR_F0D8C7F2);
         setText(text);
         setVisibility(View.VISIBLE);
         animate().cancel();

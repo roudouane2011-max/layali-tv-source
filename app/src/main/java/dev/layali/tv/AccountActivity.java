@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.app.Dialog;
 import android.graphics.drawable.ColorDrawable;
@@ -380,9 +382,9 @@ public class AccountActivity extends LayaliActivity {
         card.setPadding(dp(16), dp(12), dp(16), dp(12));
         android.graphics.drawable.GradientDrawable bgd =
                 new android.graphics.drawable.GradientDrawable();
-        bgd.setColor(0xFF171717);
+        bgd.setColor(DesignTokens.COLOR_FF12071F);
         bgd.setCornerRadius(dp(14));
-        bgd.setStroke(0, 0x00000000); // no gold frame (owner)
+        bgd.setStroke(0, DesignTokens.COLOR_0012071F); // no gold frame (owner)
         card.setBackground(bgd);
         android.widget.ImageView iv = Theme.icon(this, icon, 26, Theme.GOLD);
         card.addView(iv, new LinearLayout.LayoutParams(dp(30), dp(30)));
@@ -410,9 +412,9 @@ public class AccountActivity extends LayaliActivity {
         card.setOnFocusChangeListener((view, has) -> {
             android.graphics.drawable.GradientDrawable d =
                     new android.graphics.drawable.GradientDrawable();
-            d.setColor(has ? 0xFF211C10 : 0xFF171717);
+            d.setColor(has ? DesignTokens.COLOR_FF211C10 : DesignTokens.COLOR_FF12071F);
             d.setCornerRadius(dp(14));
-            d.setStroke(0, 0x00000000); // focus = gold title + lift, no frame
+            d.setStroke(0, DesignTokens.COLOR_0012071F); // focus = gold title + lift, no frame
             view.setBackground(d);
             t.setTextColor(has ? Theme.GOLD : Theme.TEXT);
             view.setElevation(has ? dp(24) : 0f);
@@ -475,9 +477,9 @@ public class AccountActivity extends LayaliActivity {
             if (has) {
                 android.graphics.drawable.GradientDrawable edge =
                         new android.graphics.drawable.GradientDrawable();
-                edge.setColor(0x00000000);
+                edge.setColor(DesignTokens.COLOR_0012071F);
                 edge.setCornerRadius(dp(14));
-                edge.setStroke(0, 0x00000000); // no gold frame (owner)
+                edge.setStroke(0, DesignTokens.COLOR_0012071F); // no gold frame (owner)
                 view.setForeground(null);
                 lastProfileFocus = view;
                 lastCardFocus = null;
@@ -516,7 +518,7 @@ public class AccountActivity extends LayaliActivity {
             av.setGravity(Gravity.CENTER);
             GradientDrawable bg = new GradientDrawable();
             bg.setShape(GradientDrawable.OVAL);
-            bg.setColor(p.color != 0 ? p.color : 0xFF3A2E14);
+            bg.setColor(p.color != 0 ? p.color : DesignTokens.COLOR_FF3A2E14);
             av.setBackground(bg);
             int avS = UiAdaptive.isTV(this) ? 84 : 64;
             wrap.addView(av, new FrameLayout.LayoutParams(dp(avS), dp(avS), Gravity.CENTER));
@@ -550,8 +552,8 @@ public class AccountActivity extends LayaliActivity {
         plus.setGravity(Gravity.CENTER);
         GradientDrawable dash = new GradientDrawable();
         dash.setShape(GradientDrawable.OVAL);
-        dash.setColor(0x00000000);
-        dash.setStroke(dp(2), 0x73D8CDB4);
+        dash.setColor(DesignTokens.COLOR_0012071F);
+        dash.setStroke(dp(2), DesignTokens.COLOR_73C0851E);
         plus.setBackground(dash);
         FrameLayout wrap = new FrameLayout(this);
         wrap.setClipChildren(false);
@@ -893,7 +895,7 @@ public class AccountActivity extends LayaliActivity {
         btns.setOrientation(LinearLayout.HORIZONTAL);
         TextView cancel = Theme.pill(this, getString(R.string.acct_cancel), false);
         TextView out = Theme.pill(this, getString(R.string.acct_sign_out), false);
-        out.setTextColor(0xFFFF5A5A);
+        out.setTextColor(DesignTokens.COLOR_FFFF5A5A);
         btns.addView(cancel, new LinearLayout.LayoutParams(0, WRAP, 1f));
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(0, WRAP, 1f);
         olp.setMarginStart(dp(20));
@@ -1106,7 +1108,7 @@ public class AccountActivity extends LayaliActivity {
         TextView cancel = Theme.pill(this, getString(R.string.acct_cancel), false);
         TextView del = Theme.pill(this,
                 getString(R.string.acct_delete_account), false);
-        del.setTextColor(0xFFFF5A5A);
+        del.setTextColor(DesignTokens.COLOR_FFFF5A5A);
         btns.addView(cancel, new LinearLayout.LayoutParams(0, WRAP, 1f));
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(0, WRAP, 1f);
         olp.setMarginStart(dp(20));
@@ -1130,7 +1132,7 @@ public class AccountActivity extends LayaliActivity {
         d.setContentView(panel);
         Window w = d.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(0xFF17130E));
+            w.setBackgroundDrawable(new ColorDrawable(DesignTokens.COLOR_FF2A164D));
             w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * (UiAdaptive.isTV(this) ? 0.62f : 0.92f)), WRAP);
             w.setGravity(Gravity.CENTER);
         }

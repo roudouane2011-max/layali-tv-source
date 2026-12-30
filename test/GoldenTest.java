@@ -11,7 +11,7 @@ public class GoldenTest {
         String pkg="app/src/main/java/dev/layali/tv/";
         String theme=read(pkg+"Theme.java"), tokens=read(pkg+"design/DesignTokens.java"), nav=read(pkg+"AppNav.java"),
                browse=read(pkg+"BrowseActivity.java"), player=read(pkg+"PlayerActivity.java");
-        check("one gold hex", tokens.contains("GOLD = 0xFFD6A52C")
+        check("one gold hex", tokens.contains("GOLD = 0xFFF5B841")
                 && theme.contains("ACCENT = GOLD") && theme.contains("ACCENT_SOFT = GOLD")
                 && !theme.contains("0xFFFFD964"));
         check("focus 150ms scale 1.06", tokens.contains("FOCUS_MS = 150")
@@ -29,8 +29,8 @@ public class GoldenTest {
                 && player.contains("Theme.FOCUS_MS") && !player.contains("1.18f"));
         check("no fill frame glow on focus", theme.contains("view.setBackground(null)")
                 && !theme.contains("RADIAL_GRADIENT"));
-        check("version 1.141/142", read("version.properties").contains("versionName=1.141")
-                && read("version.properties").contains("versionCode=142"));
+        check("version 1.142/143", read("version.properties").contains("versionName=1.142")
+                && read("version.properties").contains("versionCode=143"));
         System.out.println("GoldenTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

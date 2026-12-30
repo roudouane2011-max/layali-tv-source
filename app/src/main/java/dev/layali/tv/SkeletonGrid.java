@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
@@ -68,8 +70,8 @@ public final class SkeletonGrid extends LinearLayout {
             bg.setCornerRadius(Theme.dp(getContext(), 10));
             // Neutral grey, not gold: a placeholder must read as "not
             // content yet". SURFACE_HI is 12% gold and all but vanishes
-            // on #050505.
-            bg.setColor(0xFF232323);
+            // on #12071F.
+            bg.setColor(DesignTokens.COLOR_FF12071F);
             tile.setBackground(bg);
             tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(

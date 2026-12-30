@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -480,7 +482,7 @@ public class SeriesDetailActivity extends LayaliActivity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(14), dp(12), dp(14), dp(12));
         final android.graphics.drawable.GradientDrawable bg =
-                Theme.rounded(this, 0x00000000, 16);
+                Theme.rounded(this, DesignTokens.COLOR_0012071F, 16);
         row.setBackground(bg);
         row.setForeground(null);
         row.setFocusable(true);
@@ -498,11 +500,11 @@ public class SeriesDetailActivity extends LayaliActivity {
         ChannelArt tart = new ChannelArt(this, 10, 240, 135);
         tart.setFill(true);
         thumb.addView(tart, new FrameLayout.LayoutParams(MATCH, MATCH));
-        TextView num = Theme.text(this, numLabel, 12, 0xFFFFFFFF, true);
+        TextView num = Theme.text(this, numLabel, 12, DesignTokens.ON_LIVE, true);
         num.setGravity(Gravity.CENTER);
         num.setPadding(dp(6), dp(2), dp(6), dp(2));
         num.setBackground(null);
-        num.setShadowLayer(dp(4), 0, dp(1), 0xFF000000);
+        num.setShadowLayer(dp(4), 0, dp(1), DesignTokens.COLOR_FF12071F);
         FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(WRAP, WRAP,
                 Gravity.BOTTOM | Gravity.START);
         nlp.setMargins(dp(5), 0, 0, dp(5));
@@ -536,8 +538,8 @@ public class SeriesDetailActivity extends LayaliActivity {
         row.addView(play);
 
         row.setOnFocusChangeListener((v, has) -> {
-            bg.setColor(has ? 0x24FFFFFF : 0x00000000);
-            bg.setStroke(0, 0x00000000);
+            bg.setColor(has ? DesignTokens.COLOR_24FFFFFF : DesignTokens.COLOR_0012071F);
+            bg.setStroke(0, DesignTokens.COLOR_0012071F);
             v.setForeground(null);
             // No bringToFront: it reorders epList children and would
             // corrupt episode indices; elevation/translationZ lift z.
@@ -551,7 +553,7 @@ public class SeriesDetailActivity extends LayaliActivity {
                             new android.view.animation.DecelerateInterpolator(1.5f))
                     .start();
             t.setTypeface(has ? Theme.bold(this) : Theme.regular(this));
-            t.setTextColor(has ? 0xFFFFFFFF : Theme.TEXT);
+            t.setTextColor(has ? DesignTokens.ON_LIVE : Theme.TEXT);
             play.setTextColor(has ? Theme.GOLD : Theme.MUTED);
         });
         row.setOnClickListener(v -> {

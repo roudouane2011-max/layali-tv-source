@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -893,7 +895,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             floatScrim.setFocusable(false);
             floatScrim.setBackground(new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0x00050505, 0x59050505, 0xCC050505}));
+                    new int[]{DesignTokens.COLOR_0012071F, DesignTokens.COLOR_5912071F, DesignTokens.COLOR_CC12071F}));
             FrameLayout.LayoutParams fslp = new FrameLayout.LayoutParams(
                     MATCH, Math.round(getResources().getDisplayMetrics().heightPixels * 0.55f),
                     Gravity.BOTTOM);
@@ -1030,7 +1032,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         if (tv) sortRow.setPadding(dp(48), 0, dp(48), 0);
         if (fullHero) sortRow.setBackground(null); // sort floats over Hero
         TextView sortLabel = Theme.text(this, getString(R.string.sort_label) + ":", 12, Theme.MUTED, false);
-        if (fullHero) sortLabel.setShadowLayer(dp(4), 0, dp(1), 0xCC000000); // legible over Hero
+        if (fullHero) sortLabel.setShadowLayer(dp(4), 0, dp(1), DesignTokens.COLOR_CC12071F); // legible over Hero
         sortRow.addView(sortLabel);
         sortPills = new TextView[3];
         int[] sortRes = {R.string.sort_default, R.string.sort_name, R.string.sort_quality};
@@ -1068,7 +1070,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         // above the single visible poster row on TV.
         countText = Theme.text(this, "", 12, Theme.MUTED, false);
         countText.setGravity(Gravity.END);
-        if (fullHero) countText.setShadowLayer(dp(4), 0, dp(1), 0xCC000000);
+        if (fullHero) countText.setShadowLayer(dp(4), 0, dp(1), DesignTokens.COLOR_CC12071F);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, WRAP, 1f);
         clp.setMarginStart(dp(12));
         sortRow.addView(countText, clp);
@@ -1923,10 +1925,10 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             art.setHideInitials(true); // poster or glyph placeholder, never letter tiles
             plate.addView(art, new FrameLayout.LayoutParams(MATCH, MATCH));
 
-            TextView badge = Theme.text(BrowseActivity.this, "", 9, 0xFFFFFFFF, true);
+            TextView badge = Theme.text(BrowseActivity.this, "", 9, DesignTokens.ON_LIVE, true);
             badge.setGravity(Gravity.CENTER);
             badge.setPadding(dp(6), dp(2), dp(6), dp(2));
-            badge.setBackground(null); badge.setShadowLayer(dp(4), 0, dp(1), 0xFF000000); // floating badge, no fill
+            badge.setBackground(null); badge.setShadowLayer(dp(4), 0, dp(1), DesignTokens.COLOR_FF12071F); // floating badge, no fill
             badge.setVisibility(View.GONE);
             FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(WRAP, WRAP,
                     Gravity.TOP | Gravity.END);

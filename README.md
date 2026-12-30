@@ -11,11 +11,11 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.141%20(142)-D6A52C)
+![Version](https://img.shields.io/badge/version-1.142%20(143)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
-![Platform](https://img.shields.io/badge/Android%20TV%20%7C%20Phone-050505)
+![Platform](https://img.shields.io/badge/Android%20TV%20%7C%20Phone-12071F)
 
 [المزايا](#المزايا) · [لقطات](#لقطات) · [التثبيت](#التثبيت) ·
 [البدء السريع](#البدء-السريع-إضافة-مصدر) · [الريموت](#التحكم-بالريموت) ·
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.141 (142)**, minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.142 (143)**, minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -53,9 +53,9 @@
 
 ## الهوية
 
-أسود سينمائي `#050505` وذهبي `#D6A52C` للعنصر المركّز/المختار وعنوان
-الصفحة فقط — بلا إطار أو تعبئة صفراء وبلا خلفيات بطاقات ملوّنة،
-باستثناء حافة تركيز Live الرفيعة 2dp المعتمدة صراحة في v1.141. أيقونات
+بنفسجي VIP سينمائي `#12071F` / `#7800CE` وحلقة تركيز ذهبية
+`#F5B841` بلا توهّج، باعتماد المالك 2026-12-30. كل الألوان الصلبة
+في `DesignTokens` وحده. أيقونات
 عائمة رمزية، خط Almarai، أرقام غربية (123456789) دائمًا، عربي/إنجليزي
 فقط، وRTL كامل من الجذر.
 
@@ -156,7 +156,7 @@ Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم ترند. 
 
 ```bash
 adb connect <TV-IP>:5555
-adb install -r layali-tv-v1.141.apk
+adb install -r layali-tv-v1.142.apk
 ```
 
 ### على الهاتف
@@ -293,6 +293,12 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
 
+### 2026-12-30 — v1.142 (143): هوية بنفسجية VIP
+
+| التعديل | الملف | الحالة |
+|---|---|---|
+| إرجاع كل الألوان الصلبة إلى `DesignTokens` وقلب الهوية بنفسجي VIP بلا توهّج، حلقة ذهبية للتركيز | `design/DesignTokens.java` + كل الشاشات | في هذا الباتش |
+
 ### 2026-12-30 — v1.141 (142): إخفاء الرابط المعروض في Live
 
 | التعديل | الملف | الحالة |
@@ -323,7 +329,7 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 ## هيكل المشروع
 
 ```
-version.properties                مصدر الهوية الوحيد (code 142 / 1.141)
+version.properties                مصدر الهوية الوحيد (code 143 / 1.142)
 app/build.gradle                  نكهتا direct + play، R8 مفعّل، layaliGate
 app/src/main/java/dev/layali/tv/  النواة المشتركة + الواجهتان + الحارس،
   phone/PhonePolicy.java            وطبقات *Policy النقية (TelemetryConsent,
@@ -359,10 +365,9 @@ remote_gate.ps1                   بوابة الريموت على أجهزة ا
 
 ## حالة المشروع بصراحة
 
-**v1.141 (142)** — حافة تركيز ذهبية رفيعة 2dp لبطاقات Live باعتماد
-المالك، شعارات محتواة على لوحة داكنة مدوّرة، وإخفاء رابط المصدر
-الكامل في Live بعرض host[:port] فقط دون تغيير الهوية المخزّنة.
-حد فرض التحديث 142.
+**v1.142 (143)** — مرحلة أولى من خطة Stitch لا حرفيًا: هوية
+بنفسجية VIP، كل الألوان في `DesignTokens`، حلقة ذهبية بلا توهّج.
+حد فرض التحديث 143.
 
 **v1.140 (141)** — آلية فرض التحديث: مانيفست `layali-version.json`
 يحمل `minVersionCode` و`force`؛ دون الحد حوار غير قابل للإغلاق

@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.ComponentCallbacks2;
 import android.content.res.ColorStateList;
@@ -794,7 +796,7 @@ abstract class PlayerActivityLayer1 extends LayaliActivity {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(16), dp(14), dp(16), dp(14));
-        GradientDrawable bg = Theme.rounded(this, 0x00000000, 16);
+        GradientDrawable bg = Theme.rounded(this, DesignTokens.COLOR_0012071F, 16);
         r.setBackground(bg);
         r.setFocusable(true);
         Theme.focusFx(r, bg);

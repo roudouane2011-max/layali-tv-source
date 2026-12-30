@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Context;
 import dev.layali.tv.guard.Guard;
 import dev.layali.tv.guard.Level;
@@ -62,7 +64,7 @@ public final class CinematicHeroView extends FrameLayout {
     private LinearLayout.LayoutParams titleLp, metaLp, chipsLabelLp, chipsLp, actionsLp;
     private int matchGen;
 
-    private static final int BLACK = 0xFF050505;
+    private static final int BLACK = DesignTokens.BG;
 
     public CinematicHeroView(Context context, boolean isTv) {
         super(context);
@@ -137,11 +139,11 @@ public final class CinematicHeroView extends FrameLayout {
         badge = Theme.text(context, "", 12, isTv ? Theme.TEXT : Theme.GOLD, true);
         if (isTv) {
             badge.setBackground(null); // no gold outline/red dot competing with Watch
-            badge.setShadowLayer(Theme.dp(context, 6), 0, Theme.dp(context, 1), 0x99000000);
+            badge.setShadowLayer(Theme.dp(context, 6), 0, Theme.dp(context, 1), DesignTokens.COLOR_9912071F);
             badge.setPadding(0, Theme.dp(context, 4), 0, Theme.dp(context, 4));
         } else {
             GradientDrawable badgeBg = new GradientDrawable();
-            badgeBg.setColor(0x59000000);
+            badgeBg.setColor(DesignTokens.COLOR_5912071F);
             badgeBg.setCornerRadius(Theme.dp(context, 999));
             badgeBg.setStroke(Math.max(1, Theme.dp(context, 1.5f)), Theme.GOLD);
             badge.setBackground(badgeBg);
@@ -156,7 +158,7 @@ public final class CinematicHeroView extends FrameLayout {
         title.setIncludeFontPadding(true);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setShadowLayer(Theme.dp(context, 10), 0, Theme.dp(context, 2), 0xCC000000);
+        title.setShadowLayer(Theme.dp(context, 10), 0, Theme.dp(context, 2), DesignTokens.COLOR_CC12071F);
         title.setLineSpacing(0, 1.15f);
         titleLp = new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
@@ -182,8 +184,8 @@ public final class CinematicHeroView extends FrameLayout {
         descLp.topMargin = Theme.dp(context, 8);
         content.addView(desc, descLp);
 
-        chipsLabel = Theme.text(context, "", 12, 0xFFF5F1E6, true);
-        chipsLabel.setShadowLayer(Theme.dp(context, 6), 0, Theme.dp(context, 1), 0x99000000);
+        chipsLabel = Theme.text(context, "", 12, DesignTokens.TEXT, true);
+        chipsLabel.setShadowLayer(Theme.dp(context, 6), 0, Theme.dp(context, 1), DesignTokens.COLOR_9912071F);
         chipsLabel.setVisibility(View.GONE);
         chipsLabelLp = new LinearLayout.LayoutParams(
                 LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
@@ -210,7 +212,7 @@ public final class CinematicHeroView extends FrameLayout {
 
         watchButton = Theme.text(context,
                 "\u25B6  " + context.getString(R.string.hero_watch),
-                isTv ? 15 : 14, 0xFF2A1503, true);
+                isTv ? 15 : 14, DesignTokens.COLOR_FFF3EAFF, true);
         watchButton.setGravity(Gravity.CENTER);
         watchButton.setPadding(Theme.dp(context, 26), Theme.dp(context, 10),
                 Theme.dp(context, 26), Theme.dp(context, 10));
@@ -247,7 +249,7 @@ public final class CinematicHeroView extends FrameLayout {
 
     private GradientDrawable badgePill(Context c) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0x59000000);
+        g.setColor(DesignTokens.COLOR_5912071F);
         g.setCornerRadius(Theme.dp(c, 999));
         g.setStroke(Math.max(1, Theme.dp(c, 1.5f)), Theme.GOLD);
         return g;
@@ -315,10 +317,10 @@ public final class CinematicHeroView extends FrameLayout {
 
     private GradientDrawable roundBg(Context c, boolean focused, boolean added) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(focused ? Theme.GOLD : 0x59000000);
+        g.setColor(focused ? Theme.GOLD : DesignTokens.COLOR_5912071F);
         g.setCornerRadius(Theme.dp(c, 16));
         g.setStroke(Theme.dp(c, focused || added ? 1 : 0),
-                focused || added ? Theme.GOLD : 0x00000000);
+                focused || added ? Theme.GOLD : DesignTokens.COLOR_0012071F);
         return g;
     }
 
@@ -340,11 +342,11 @@ public final class CinematicHeroView extends FrameLayout {
         GradientDrawable side = new GradientDrawable(
                 rtl ? GradientDrawable.Orientation.RIGHT_LEFT
                         : GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xB808090D, 0x5908090D, 0x1408090D, 0x0008090D});
+                new int[]{DesignTokens.COLOR_B82A154C, DesignTokens.COLOR_592A154C, DesignTokens.COLOR_142A154C, DesignTokens.COLOR_002A154C});
         side.setGradientType(GradientDrawable.LINEAR_GRADIENT);
         GradientDrawable bottom = new GradientDrawable(
                 GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0xA608090D, 0x3308090D, 0x0008090D});
+                new int[]{DesignTokens.COLOR_A62A154C, DesignTokens.COLOR_332A154C, DesignTokens.COLOR_002A154C});
         return new LayerDrawable(new android.graphics.drawable.Drawable[]{side, bottom});
     }
 
@@ -582,7 +584,7 @@ public final class CinematicHeroView extends FrameLayout {
             badge.setTextColor(Theme.TEXT);
         } else {
             SpannableString bs = new SpannableString("\u25CF  " + badgeText);
-            bs.setSpan(new ForegroundColorSpan(0xFFFF4545), 0, 1,
+            bs.setSpan(new ForegroundColorSpan(DesignTokens.COLOR_FFFF4545), 0, 1,
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             badge.setText(bs);
         }
@@ -676,11 +678,11 @@ public final class CinematicHeroView extends FrameLayout {
 
     private GradientDrawable chipBg(Context c, boolean focused) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(focused ? 0xE6171717 : 0x9E171717); // Model A ghost, no green
+        g.setColor(focused ? DesignTokens.COLOR_E612071F : DesignTokens.COLOR_9E12071F); // Model A ghost, no green
         g.setCornerRadius(Theme.dp(c, 999));
         // Golden ring on focus only; never a white border.
         g.setStroke(Theme.dp(c, focused ? 3 : 1.5f),
-                focused ? Theme.GOLD : 0x66D6A52C);
+                focused ? Theme.GOLD : DesignTokens.COLOR_66EFC362);
         return g;
     }
 
@@ -752,7 +754,7 @@ public final class CinematicHeroView extends FrameLayout {
             liveBg.setColor(Theme.LIVE);
             liveBg.setCornerRadius(Theme.dp(getContext(), 999));
             badge.setBackground(liveBg);
-            badge.setTextColor(0xFFFFFFFF);
+            badge.setTextColor(DesignTokens.ON_LIVE);
             badge.setPadding(Theme.dp(getContext(), 14), Theme.dp(getContext(), 4),
                     Theme.dp(getContext(), 14), Theme.dp(getContext(), 4));
         } else {
@@ -935,22 +937,22 @@ public final class CinematicHeroView extends FrameLayout {
             android.graphics.LinearGradient g;
             if (kind == TOP) {
                 g = new android.graphics.LinearGradient(0, 0, 0, h,
-                        new int[]{0xA808090D, 0x0008090D},
+                        new int[]{DesignTokens.COLOR_A82A154C, DesignTokens.COLOR_002A154C},
                         new float[]{0f, 0.24f},
                         android.graphics.Shader.TileMode.CLAMP);
             } else if (kind == BOTTOM) {
                 g = new android.graphics.LinearGradient(0, h, 0, 0,
-                        new int[]{0xEB08090D, 0x0008090D},
+                        new int[]{DesignTokens.COLOR_EB2A154C, DesignTokens.COLOR_002A154C},
                         new float[]{0f, 0.52f},
                         android.graphics.Shader.TileMode.CLAMP);
             } else if (rtl) {
                 g = new android.graphics.LinearGradient(w, 0, 0, 0,
-                        new int[]{0x8008090D, 0x0008090D},
+                        new int[]{DesignTokens.COLOR_802A154C, DesignTokens.COLOR_002A154C},
                         new float[]{0f, 0.58f},
                         android.graphics.Shader.TileMode.CLAMP);
             } else {
                 g = new android.graphics.LinearGradient(0, 0, w, 0,
-                        new int[]{0x8008090D, 0x0008090D},
+                        new int[]{DesignTokens.COLOR_802A154C, DesignTokens.COLOR_002A154C},
                         new float[]{0f, 0.58f},
                         android.graphics.Shader.TileMode.CLAMP);
             }

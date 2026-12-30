@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -42,7 +44,7 @@ final class HomeChannelsAdapter extends RecyclerView.Adapter<HomeActivity.VH> {
             card.addView(plate, new LinearLayout.LayoutParams(MATCH, a.dp(92)));
             TextView name = Theme.text(a, "", 14, Theme.TEXT, true);
             if (UiAdaptive.capabilities(a).tv)
-                name.setShadowLayer(a.dp(5), 0, a.dp(1), 0xCC000000);
+                name.setShadowLayer(a.dp(5), 0, a.dp(1), DesignTokens.COLOR_CC12071F);
             a.installCardFocus(card, () -> a.setRowsOverHero(true));
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);

@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
@@ -432,7 +434,7 @@ public class ImportSourcesActivity extends LayaliActivity {
             row.badge.setText(statusText(row.status));
             GradientDrawable bg = (GradientDrawable) row.badge.getTag();
             if (bg != null) bg.setColor(statusColor(row.status));
-            row.badge.setTextColor(0xFFFFFFFF);
+            row.badge.setTextColor(DesignTokens.ON_LIVE);
         }
         if (row.detailView != null) row.detailView.setText(row.detail);
         if (row.check != null) {
@@ -455,13 +457,13 @@ public class ImportSourcesActivity extends LayaliActivity {
 
     private static int statusColor(int status) {
         switch (status) {
-            case ST_USABLE: return 0xFF15803D;
-            case ST_CONNECTED: return 0xFF0F766E;
-            case ST_IN_USE: return 0xFFD97706;
-            case ST_EXPIRED: return 0xFFDC2626;
-            case ST_AUTH: return 0xFFDC2626;
-            case ST_DEAD: return 0xFF52525B;
-            default: return 0xFF3F3F46;
+            case ST_USABLE: return DesignTokens.COLOR_FFD8C7F2;
+            case ST_CONNECTED: return DesignTokens.COLOR_FFD8C7F2;
+            case ST_IN_USE: return DesignTokens.COLOR_FFFFD97A;
+            case ST_EXPIRED: return DesignTokens.COLOR_FFDC2626;
+            case ST_AUTH: return DesignTokens.COLOR_FFDC2626;
+            case ST_DEAD: return DesignTokens.COLOR_FF170A29;
+            default: return DesignTokens.COLOR_FF170A29;
         }
     }
 

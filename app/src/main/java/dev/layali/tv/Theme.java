@@ -191,7 +191,7 @@ public final class Theme {
         t.setPadding(dp(c, 14), dp(c, 9), dp(c, 14), dp(c, 9));
         if (!UiAdaptive.isTV(c)) t.setMinimumHeight(dp(c, 48));
         t.setBackground(null);
-        GradientDrawable bg = rounded(c, 0x00000000, 22); // tag only, never drawn
+        GradientDrawable bg = rounded(c, DesignTokens.COLOR_0012071F, 22); // tag only, never drawn
         t.setTag(bg);
         focusFx(t, bg);
         return t;
@@ -210,7 +210,7 @@ public final class Theme {
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(c, 14), dp(c, 9), dp(c, 14), dp(c, 9));
         t.setBackground(null);
-        GradientDrawable g = rounded(c, 0x00000000, 22);
+        GradientDrawable g = rounded(c, DesignTokens.COLOR_0012071F, 22);
         t.setTag(g);
         focusFx(t, g);
         return t;
@@ -230,7 +230,7 @@ public final class Theme {
         e.setBackground(bg);
         e.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean has) {
-                bg.setColor(has ? GLASS_FOCUS : SURFACE_HI); bg.setStroke(0, 0x00000000);
+                bg.setColor(has ? GLASS_FOCUS : SURFACE_HI); bg.setStroke(0, DesignTokens.COLOR_0012071F);
             }
         });
         return e;
@@ -325,15 +325,15 @@ public final class Theme {
                 // Owner rule: NO fill/frame/glow on focus anywhere — scale only,
                 // and text turns white bold while focused.
                 if (bg != null && ((origFill[0] >>> 24) < 0x80)) {
-                    bg.setColor(0x00000000);
-                    bg.setStroke(0, 0x00000000);
+                    bg.setColor(DesignTokens.COLOR_0012071F);
+                    bg.setStroke(0, DesignTokens.COLOR_0012071F);
                 }
                 if (view instanceof android.widget.TextView) {
                     android.widget.TextView tv = (android.widget.TextView) view;
                     if (has) {
                         origText[0] = tv.getCurrentTextColor();
                         // Selected word stays gold like the rail; focused non-selected white bold.
-                        animateTextColor(tv, origText[0] == GOLD ? GOLD : 0xFFFFFFFF);
+                        animateTextColor(tv, origText[0] == GOLD ? GOLD : DesignTokens.ON_LIVE);
                         tv.setTypeface(bold(tv.getContext()));
                     } else if (tv.getCurrentTextColor() == GOLD) {
                         // BUG FIX (owner 2026-12-15, horror category): the chip was
@@ -414,7 +414,7 @@ public final class Theme {
                 // shadow alone is not readable from 3m on a TV.
                 if (has) {
                     GradientDrawable edge = new GradientDrawable();
-                    edge.setColor(0x00000000);
+                    edge.setColor(DesignTokens.COLOR_0012071F);
                     edge.setCornerRadius(dp(view.getContext(), 14));
                     edge.setStroke(dp(view.getContext(), 2), GOLD);
                     view.setForeground(edge);

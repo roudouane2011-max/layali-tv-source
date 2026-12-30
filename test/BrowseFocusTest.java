@@ -205,14 +205,14 @@ public class BrowseFocusTest {
         check("series visual matrix wired", series.contains("BrowseFocusPolicy.stripTarget(")
                 && series.contains("BrowseFocusPolicy.episodeTarget("));
         check("series no whole-row scale focus", !series.contains("Theme.focusFx(row"));
-        check("series episode glass lift", series.contains("bg.setColor(has ? 0x24FFFFFF")
+        check("series episode glass lift", series.contains("bg.setColor(has ? DesignTokens.COLOR_24FFFFFF")
                 && series.contains("setElevation(has ? dp(14) : 0f)"));
         check("series rounded thumb+poster", series.contains("plate.setClipToOutline(true)")
                 && series.contains("thumb.setClipToOutline(true)"));
         check("series back chevron rtl", series.contains("UiAdaptive.isRtl(this) ? \"›\" : \"‹\""));
         check("series default first season", series.contains("inf.seasons.size() > 1"));
-        check("version 1.141/142",
-                read("version.properties").contains("versionName=1.141"));
+        check("version 1.142/143",
+                read("version.properties").contains("versionName=1.142"));
         System.out.println("BrowseFocusTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

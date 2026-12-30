@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -27,7 +29,7 @@ import android.widget.Toast;
 public class OpenSubsActivity extends LayaliActivity {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
-    private static final int GREEN = 0xFF86EFAC;
+    private static final int GREEN = DesignTokens.COLOR_FF86EFAC;
 
     private EditText fKey, fUser, fPass, fSubdl;
     private TextView statusText, subdlStatus, osPreview, subdlPreview;

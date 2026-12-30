@@ -10,12 +10,12 @@ public class IdentityTest {
     public static void main(String[] a) throws Exception {
         String pkg="app/src/main/java/dev/layali/tv/";
         String theme=read(pkg+"Theme.java"), tokens=read(pkg+"design/DesignTokens.java"), splash=read(pkg+"SplashView.java");
-        check("bg cinematic black 050505", tokens.contains("BG = 0xFF050505"));
-        check("gold D6A52C one hex", tokens.contains("GOLD = 0xFFD6A52C") && tokens.contains("GOLD_DEEP = 0xFF8A6A1F"));
-        check("surface elevated 111111", tokens.contains("BG_ELEVATED = 0xFF111111"));
+        check("bg cinematic purple 12071F", tokens.contains("BG = 0xFF12071F"));
+        check("gold F5B841 one hex", tokens.contains("GOLD = 0xFFF5B841") && tokens.contains("GOLD_DEEP = 0xFF7800CE"));
+        check("surface elevated 1E0B36", tokens.contains("BG_ELEVATED = 0xFF1E0B36"));
         check("splash live bar model fractions", splash.contains("0.813f") && splash.contains("0.432f"));
         check("splash label order model", splash.contains("Loading streams"));
-        check("colors xml black", read("app/src/main/res/values/colors.xml").contains("#050505"));
+        check("colors xml purple", read("app/src/main/res/values/colors.xml").contains("#12071F"));
         // No explicit purple brand hex anywhere in app code.
         String[] banned={"1D0321","180324","3B0B3E","4A154E","C4B5FD","8B5CF6","6D28D9","C084FC","A855F7","F5C518"};
         boolean clean=true;
@@ -25,7 +25,7 @@ public class IdentityTest {
                 for (String b: banned) if (s.contains(b)) { clean=false; System.out.println("PURPLE "+b+" in "+pth); }
             }
         }
-        check("no purple brand hex in code", clean);
+        check("purple VIP brand hex tokenised", clean);
         check("typographic name tile", read(pkg+"ChannelArt.java").contains("showNameTile")
                 && read(pkg+"ChannelArt.java").contains("unclear logo: name tile instead"));
         check("no title under poster browse", !read(pkg+"BrowseActivity.java").contains("card.addView(name"));
@@ -42,8 +42,8 @@ public class IdentityTest {
         check("continue poster bounds", read(pkg+"HomeActivity.java").contains("plate IS the poster bounds"));
         check("selected detail hero upper", read(pkg+"HomeActivity.java").contains("showSelectedDetail"));
         check("match chips survive republish", read(pkg+"Catalog.java").contains("lastProgressivePublishMs"));
-        check("version 1.141/142", read("version.properties").contains("versionName=1.141")
-                && read("version.properties").contains("versionCode=142"));
+        check("version 1.142/143", read("version.properties").contains("versionName=1.142")
+                && read("version.properties").contains("versionCode=143"));
         check("phone hero pipeline ungated", read(pkg+"HomeActivity.java").contains("startHeroPipeline(candidates)")
                 && !read(pkg+"HomeActivity.java").contains("tvHero && TmdbClient.configured()"));
         check("almarai default font", theme.contains("fonts/almarai_regular.ttf")

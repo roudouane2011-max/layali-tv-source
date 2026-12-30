@@ -9,7 +9,7 @@
 #
 # What runs here automatically:
 #   1. pure-Java test suites (tools/run-tests.sh)
-#   2. identity scan: no purple/lavender accent hexes in UI code
+#   2. identity scan: purple VIP tokens, no old black/gold identity hexes
 #   3. Western digits only: no Eastern Arabic numerals in app sources
 #   4. RTL: manifest must declare supportsRtl=true
 #   5. version: version.properties defines code+name (badging is
@@ -58,10 +58,10 @@ echo "GATE 2/14 identity scan"
 # Audit 2026-12-28: the scan covered app/src/main/java only, so the flavour
 # source sets (app/src/direct, app/src/play — where PlotTranslator/MlKitInit
 # live) and every colour in res/*.xml escaped both identity checks.
-PURPLE='(#|0x)(ff)?(A855F7|8B5CF6|7C3AED|F3E9FB|EFE6F7|A670EB|9578EB|9575EC|7C5CE0)'
+PURPLE='(#|0x)(ff)?(050505|D6A52C)'
 if grep -rniE "$PURPLE" app/src --include='*.java' --include='*.kt' --include='*.xml' >/dev/null; then
   grep -rniE "$PURPLE" app/src --include='*.java' --include='*.kt' --include='*.xml'
-  fail "purple/lavender identity hex in UI code or resources"
+  fail "old black/gold identity hex in UI code or resources"
 fi
 echo "GATE 2/14 OK"
 
@@ -324,7 +324,7 @@ import os, sys
 # same lesson gate check 2 learned.
 TOKENS = {'FFE53935': 'DesignTokens.LIVE',
           'FFFCA5A5': 'DesignTokens.MUTED_ALERT',
-          'FF2A2519': 'DesignTokens.DIVIDER'}
+          'FF3B215C': 'DesignTokens.DIVIDER'}
 ALLOW = os.path.join('dev', 'layali', 'tv', 'design')
 hits = []
 for root, dirs, files in os.walk('app/src'):

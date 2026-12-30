@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Handler;
@@ -30,7 +32,7 @@ public final class FavUndoBar extends LinearLayout {
         setOrientation(HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
         setPadding(Theme.dp(a, 18), Theme.dp(a, 10), Theme.dp(a, 10), Theme.dp(a, 10));
-        setBackground(Theme.rounded(a, 0xF0141311, 22));
+        setBackground(Theme.rounded(a, DesignTokens.COLOR_F01A0C2E, 22));
         setElevation(Theme.dp(a, 12));
         setVisibility(View.GONE);
         TextView msg = Theme.text(a, a.getString(R.string.fav_removed), 14, Color.WHITE, false);

@@ -91,7 +91,7 @@ public class TvFixTest {
                             && !s.contains("noClip(hs)") && !s.contains("noClip(hsv)"));
         }
         check("version bumped", read("version.properties")
-                .contains("versionCode=142"));
+                .contains("versionCode=143"));
         String entry = read(pkg + "EntryActivity.java");
         check("splash animated full screen, no spinner", entry.contains("new SplashView(this)")
                 && entry.contains("root.addView(splashView, new FrameLayout.LayoutParams(MATCH, MATCH))")
@@ -106,7 +106,7 @@ public class TvFixTest {
                         && !splashBg.contains("ic_launcher"));
         check("android12 splash api", read("app/src/main/res/values-v31/themes.xml")
                 .contains("windowSplashScreenAnimatedIcon"));
-        // Owner identity (2026-12-20): solid cinematic black, no image background.
+        // Owner identity (2026-12-20): solid cinematic purple VIP, no image background.
         check("identity background wired", read(pkg + "Theme.java")
                 .contains("new ColorDrawable(BG)") && !read(pkg + "Theme.java")
                 .contains("CoverDrawable"));
@@ -118,8 +118,8 @@ public class TvFixTest {
                 .contains("searchIcon.setTint(Theme.BRAND_SOFT)")
                 && !read(pkg + "HomeActivity.java").contains("refreshBtn"));
         check("splash literal design", read(pkg + "SplashView.java")
-                .contains("0xFF0D0D0F") && read(pkg + "SplashView.java")
-                .contains("0xFF050505") && read(pkg + "SplashView.java")
+                .contains("DesignTokens.COLOR_") && read(pkg + "SplashView.java")
+                .contains("DesignTokens.BG") && read(pkg + "SplashView.java")
                 .contains("Loading streams"));
         check("splash fade transition", entry.contains("R.anim.splash_fade_in"));
 

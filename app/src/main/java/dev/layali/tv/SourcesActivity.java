@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
@@ -164,12 +166,12 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
 
     /** Ring color by persisted status (mirrors statusPill, incl. import-probe busy). */
     private int statusRingColor(Source s) {
-        if (!s.enabled) return 0xFF71717A;
+        if (!s.enabled) return DesignTokens.COLOR_FF160926;
         StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(CatalogHealth.sourceKey(s));
-        if (ss == null || ss.state == 0) return 0xFF71717A;
-        if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) return 0xFFD97706;
-        if (ss.state == 1) return 0xFF22C55E;
-        return 0xFFEF4444;
+        if (ss == null || ss.state == 0) return DesignTokens.COLOR_FF160926;
+        if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) return DesignTokens.COLOR_FFFFD97A;
+        if (ss.state == 1) return DesignTokens.COLOR_FF22C55E;
+        return DesignTokens.COLOR_FFEF4444;
     }
 
     /** Colored status pill: Connected (green) / Busy (amber) / Disconnected / Expired (red) / Disabled·Unknown (grey). */
@@ -186,17 +188,17 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         int bg;
         int fg = Color.WHITE;
         if (!s.enabled) {
-            res = R.string.status_disabled; bg = 0xFF3F3F46;
+            res = R.string.status_disabled; bg = DesignTokens.COLOR_FF170A29;
         } else if (ss == null || ss.state == 0) {
-            res = R.string.status_unknown; bg = 0xFF3F3F46;
+            res = R.string.status_unknown; bg = DesignTokens.COLOR_FF170A29;
         } else if (ss.state == 3) {
-            res = R.string.status_expired; bg = 0xFF7F1D1D; fg = Theme.MUTED_ALERT;
+            res = R.string.status_expired; bg = DesignTokens.COLOR_FF7F1D1D; fg = Theme.MUTED_ALERT;
         } else if (ss.state == 2) {
-            res = R.string.status_disconnected; bg = 0xFF7F1D1D; fg = Theme.MUTED_ALERT;
+            res = R.string.status_disconnected; bg = DesignTokens.COLOR_FF7F1D1D; fg = Theme.MUTED_ALERT;
         } else if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) {
-            res = R.string.st_in_use; bg = 0xFF92400E; fg = 0xFFFDE68A;
+            res = R.string.st_in_use; bg = DesignTokens.COLOR_FFD8C7F2; fg = DesignTokens.COLOR_FFFFD97A;
         } else {
-            res = R.string.status_connected; bg = 0xFF14532D; fg = 0xFF86EFAC;
+            res = R.string.status_connected; bg = DesignTokens.COLOR_FF14532D; fg = DesignTokens.COLOR_FF86EFAC;
         }
         t.setText(getString(res));
         t.setTextColor(fg);
@@ -757,8 +759,8 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                     : ss.state == 2 ? getString(R.string.status_disconnected)
                     : getString(R.string.status_connected);
             holder.sub.setText("\u25CF " + status + " \u00B7 " + statsLine(s));
-            holder.sub.setTextColor(statusRingColor(s) == 0xFF22C55E ? 0xFF86EFAC
-                    : statusRingColor(s) == 0xFFEF4444 ? Theme.MUTED_ALERT : Theme.MUTED);
+            holder.sub.setTextColor(statusRingColor(s) == DesignTokens.COLOR_FF22C55E ? DesignTokens.COLOR_FF86EFAC
+                    : statusRingColor(s) == DesignTokens.COLOR_FFEF4444 ? Theme.MUTED_ALERT : Theme.MUTED);
             holder.itemView.setContentDescription(CategoryLabels.freeName(SourcesActivity.this, CatalogSources.safeSourceLabel(s)) + ": " + status);
         }
     }

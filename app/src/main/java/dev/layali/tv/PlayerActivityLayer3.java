@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.ComponentCallbacks2;
 import android.content.res.ColorStateList;
@@ -242,9 +244,9 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
             if (pv.getSubtitleView() != null) {
                 int subBg = StoreSettings.settingInt("subbg", 0);
                 pv.getSubtitleView().setStyle(new androidx.media3.ui.CaptionStyleCompat(
-                        0xFFFFFFFF, subBg == 1 ? 0xCC000000 : 0x00000000,
-                        androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000,
-                        0x00000000, Theme.subtitleTypeface(this)));
+                        DesignTokens.ON_LIVE, subBg == 1 ? DesignTokens.COLOR_CC12071F : DesignTokens.COLOR_0012071F,
+                        androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, DesignTokens.COLOR_FF12071F,
+                        DesignTokens.COLOR_0012071F, Theme.subtitleTypeface(this)));
                 // Above the seek bar and controls, never covering them;
                 // fixed size instead of the giant default fraction.
                 pv.getSubtitleView().setFixedTextSize(

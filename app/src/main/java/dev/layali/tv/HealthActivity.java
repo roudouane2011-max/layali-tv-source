@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -124,7 +126,7 @@ public class HealthActivity extends LayaliActivity {
                 16, Theme.TEXT, true);
             head.addView(name, new LinearLayout.LayoutParams(
                 0, WRAP, 1f));
-            int color = v == HealthPolicy.Verdict.WORKS ? 0xFF4ADE80
+            int color = v == HealthPolicy.Verdict.WORKS ? DesignTokens.COLOR_FF4ADE80
                 : v == HealthPolicy.Verdict.SLOW ? Theme.ACCENT
                 : v == HealthPolicy.Verdict.DEAD ? Theme.DANGER
                 : Theme.MUTED;

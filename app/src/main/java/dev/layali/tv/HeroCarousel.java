@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -395,11 +397,11 @@ public final class HeroCarousel extends FrameLayout {
             final int target = i;
             FrameLayout holder = new FrameLayout(getContext());
             android.graphics.drawable.GradientDrawable hb =
-                    Theme.rounded(getContext(), 0x00000000, 11);
+                    Theme.rounded(getContext(), DesignTokens.COLOR_0012071F, 11);
             holder.setBackground(hb);
             holder.setFocusable(false); // indicators, not D-pad stops
             View dot = new View(getContext());
-            dot.setBackground(Theme.rounded(getContext(), 0x66FFFFFF, 4));
+            dot.setBackground(Theme.rounded(getContext(), DesignTokens.COLOR_66FFFFFF, 4));
             FrameLayout.LayoutParams dl = new FrameLayout.LayoutParams(
                     dp(getContext(), 7), dp(getContext(), 7), Gravity.CENTER);
             holder.addView(dot, dl);
@@ -545,7 +547,7 @@ public final class HeroCarousel extends FrameLayout {
         for (int i = 0; i < dotViews.size(); i++) {
             boolean cur = i == index;
             dotViews.get(i).setBackground(Theme.rounded(getContext(),
-                    cur ? Theme.GOLD : 0x73FFFFFF, 4));
+                    cur ? Theme.GOLD : DesignTokens.COLOR_73FFFFFF, 4));
             FrameLayout.LayoutParams dl = (FrameLayout.LayoutParams)
                     dotViews.get(i).getLayoutParams();
             dl.width = dp(getContext(), cur ? 26 : 8);

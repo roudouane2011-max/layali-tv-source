@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -518,7 +520,7 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
 
     /**
      * Same 3D lift plus a gold title (and gold play badge) while
-     * focused: identity gold #D6A52C on text only, never a yellow
+     * focused: identity gold #F5B841 on text only, never a yellow
      * frame/fill. Title/badge may be null (rails/grid unchanged).
      */
     void installCardFocus(View card, final TextView title,
@@ -534,7 +536,7 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
             if (title != null)
                 Theme.animateTextColor(title, has ? Theme.GOLD : Theme.TEXT);
             if (badge != null)
-                Theme.animateTextColor(badge, has ? Theme.GOLD : 0xFFFFFFFF);
+                Theme.animateTextColor(badge, has ? Theme.GOLD : DesignTokens.ON_LIVE);
             v.animate().cancel();
             v.animate().scaleX(has ? focusScale : 1f).scaleY(has ? focusScale : 1f)
                     .translationY(has ? -dp(8) : 0f)
@@ -773,7 +775,7 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
                 13, Theme.TEXT, true);
         shield.setGravity(Gravity.CENTER);
         shield.setIncludeFontPadding(false);
-        GradientDrawable bg = Theme.rounded(this, 0xFF14532D, 12);
+        GradientDrawable bg = Theme.rounded(this, DesignTokens.COLOR_FF14532D, 12);
         bg.setStroke(dp(1.5f), Theme.GOLD);
         shield.setBackground(bg);
         box.addView(shield, new FrameLayout.LayoutParams(MATCH, MATCH));

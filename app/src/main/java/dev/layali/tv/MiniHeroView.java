@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -42,7 +44,7 @@ public final class MiniHeroView extends FrameLayout {
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
         GradientDrawable base = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF1A1712, 0xFF12100D, 0xFF050505});
+                new int[]{DesignTokens.COLOR_FF241241, DesignTokens.COLOR_FF22113E, DesignTokens.BG});
         setBackground(base);
 
         backdrop = new ImageView(context);
@@ -80,17 +82,17 @@ public final class MiniHeroView extends FrameLayout {
         title.setIncludeFontPadding(true); // Cairo descenders (1.92x)
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setShadowLayer(Theme.dp(context, 8), 0, Theme.dp(context, 2), 0xCC000000);
+        title.setShadowLayer(Theme.dp(context, 8), 0, Theme.dp(context, 2), DesignTokens.COLOR_CC12071F);
         content.addView(title, new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        meta = Theme.text(context, "", 13, 0xFFF5F1E6, true);
+        meta = Theme.text(context, "", 13, DesignTokens.TEXT, true);
         meta.setMaxLines(1);
         meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         mlp.topMargin = Theme.dp(context, 4);
         content.addView(meta, mlp);
-        desc = Theme.text(context, "", 13, 0xFFF5F1E6, false);
+        desc = Theme.text(context, "", 13, DesignTokens.TEXT, false);
         desc.setMaxLines(3);
         desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
         desc.setLineSpacing(0, 1.4f);
@@ -110,13 +112,13 @@ public final class MiniHeroView extends FrameLayout {
         GradientDrawable side = new GradientDrawable(
                 rtl ? GradientDrawable.Orientation.RIGHT_LEFT
                         : GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xCC08090D, 0x5908090D, 0x0008090D, 0x0008090D});
+                new int[]{DesignTokens.COLOR_CC2A154C, DesignTokens.COLOR_592A154C, DesignTokens.COLOR_002A154C, DesignTokens.COLOR_002A154C});
         GradientDrawable bottom = new GradientDrawable(
                 GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0x9908090D, 0x1A08090D, 0x0008090D});
+                new int[]{DesignTokens.COLOR_992A154C, DesignTokens.COLOR_1A2A154C, DesignTokens.COLOR_002A154C});
         GradientDrawable top = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x8012021C, 0x0012021C});
+                new int[]{DesignTokens.COLOR_80F3EAFF, DesignTokens.COLOR_00F3EAFF});
         return new LayerDrawable(new android.graphics.drawable.Drawable[]{side, bottom, top});
     }
 

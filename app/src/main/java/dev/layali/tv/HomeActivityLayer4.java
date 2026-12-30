@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -300,7 +302,7 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
         // Start padding = card side padding (7dp): title text aligns
         // exactly with the first poster's edge.
         cwTitle.setPaddingRelative(dp(7), dp(6), dp(28), dp(2));
-        if (tv) cwTitle.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
+        if (tv) cwTitle.setShadowLayer(dp(6), 0, dp(1), DesignTokens.COLOR_CC12071F);
         // Scrim, not a tile: the row title floats over the fixed Hero
         // backdrop, so a black (#08090D) gradient fading toward the
         // end edge keeps it off the hero faces without a panel/frame.
@@ -308,7 +310,7 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
                 UiAdaptive.isRtl(this)
                         ? GradientDrawable.Orientation.RIGHT_LEFT
                         : GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xD908090D, 0x9908090D, 0x0008090D});
+                new int[]{DesignTokens.COLOR_D92A154C, DesignTokens.COLOR_992A154C, DesignTokens.COLOR_002A154C});
         cwScrim.setCornerRadius(dp(14));
         cwTitle.setBackground(cwScrim);
         LinearLayout.LayoutParams cwtlp = new LinearLayout.LayoutParams(WRAP, WRAP);
@@ -340,7 +342,7 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
                         : R.string.phone_home_matches),
                 18, Theme.TEXT, true);
         matchTitle.setPadding(dp(9), 0, dp(9), 0);
-        if (tv) matchTitle.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
+        if (tv) matchTitle.setShadowLayer(dp(6), 0, dp(1), DesignTokens.COLOR_CC12071F);
         LinearLayout.LayoutParams mtlp = new LinearLayout.LayoutParams(MATCH, WRAP);
         mtlp.topMargin = dp(20);
         matchRowBox.addView(matchTitle, mtlp);
@@ -372,7 +374,7 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
                 : R.string.phone_home_trend),
                 18, Theme.TEXT, true);
         trendTitle.setPaddingRelative(dp(7), dp(6), dp(28), dp(2));
-        if (tv) trendTitle.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
+        if (tv) trendTitle.setShadowLayer(dp(6), 0, dp(1), DesignTokens.COLOR_CC12071F);
         LinearLayout.LayoutParams ntlp = new LinearLayout.LayoutParams(WRAP, WRAP);
         ntlp.topMargin = dp(16);
         trendBox.addView(trendTitle, ntlp);
@@ -538,17 +540,17 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
         selDetail = new LinearLayout(this);
         selDetail.setOrientation(LinearLayout.VERTICAL);
         selDetail.setPadding(dp(28), dp(16), dp(28), dp(14));
-        selDetail.setBackground(Theme.rounded(this, 0xB308090D, 18));
+        selDetail.setBackground(Theme.rounded(this, DesignTokens.COLOR_B32A154C, 18));
         selDetail.setVisibility(View.GONE);
         selDetail.setFocusable(false);
         selDetailTitle = Theme.text(this, "", 30, Theme.TEXT, true);
         selDetailTitle.setMaxLines(1);
         selDetailTitle.setEllipsize(TextUtils.TruncateAt.END);
-        selDetailTitle.setShadowLayer(dp(8), 0, dp(2), 0xCC000000);
+        selDetailTitle.setShadowLayer(dp(8), 0, dp(2), DesignTokens.COLOR_CC12071F);
         selDetail.addView(selDetailTitle, new LinearLayout.LayoutParams(MATCH, WRAP));
         selDetailMeta = Theme.text(this, "", 14, Theme.GOLD, true);
         selDetailMeta.setMaxLines(1);
-        selDetailMeta.setShadowLayer(dp(6), 0, dp(1), 0xCC000000);
+        selDetailMeta.setShadowLayer(dp(6), 0, dp(1), DesignTokens.COLOR_CC12071F);
         LinearLayout.LayoutParams sdmlp = new LinearLayout.LayoutParams(MATCH, WRAP);
         sdmlp.topMargin = dp(4);
         selDetail.addView(selDetailMeta, sdmlp);
@@ -811,7 +813,7 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
             View posterScrim = new View(this);
             posterScrim.setBackground(new GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0x0008090D, 0xB308090D}));
+                    new int[]{DesignTokens.COLOR_002A154C, DesignTokens.COLOR_B32A154C}));
             posterScrim.setFocusable(false);
             FrameLayout.LayoutParams sclp = new FrameLayout.LayoutParams(
                     MATCH, dp(48), Gravity.BOTTOM);
@@ -820,10 +822,10 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
             // Play badge inside the poster: fixed box, end/bottom
             // margins measured from the poster edges, clear of the
             // progress bar below it. Symbol only, no tile/fill.
-            TextView play = Theme.text(this, "\u25B6", 16, 0xFFFFFFFF, true);
+            TextView play = Theme.text(this, "\u25B6", 16, DesignTokens.ON_LIVE, true);
             play.setGravity(Gravity.CENTER);
             play.setBackground(null);
-            play.setShadowLayer(dp(5), 0, dp(1), 0xCC000000);
+            play.setShadowLayer(dp(5), 0, dp(1), DesignTokens.COLOR_CC12071F);
             play.setPadding(0, 0, 0, 0);
             FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
                     dp(28), dp(32), Gravity.BOTTOM | Gravity.END); // 32: Cairo line height fits
@@ -837,7 +839,7 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
             bar.setMax(1000);
             bar.setProgress((int) (1000 * e.positionMs / e.durationMs));
             bar.setProgressTintList(ColorStateList.valueOf(Theme.GOLD));
-            bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x6608090D));
+            bar.setProgressBackgroundTintList(ColorStateList.valueOf(DesignTokens.COLOR_662A154C));
             FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
                     MATCH, dp(4), Gravity.BOTTOM);
             blp.setMargins(0, 0, 0, 0);

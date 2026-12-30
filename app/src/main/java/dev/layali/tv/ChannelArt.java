@@ -1,5 +1,7 @@
 package dev.layali.tv;
 
+import dev.layali.tv.design.DesignTokens;
+
 import android.content.Context;
 import android.graphics.Outline;
 import android.view.Gravity;
@@ -46,7 +48,7 @@ public final class ChannelArt extends FrameLayout {
         // tiles (owner rule). Floats on the single background.
         placeholder = new ImageView(c);
         placeholder.setImageResource(R.drawable.ic_nav_movies);
-        placeholder.setColorFilter(0xFFB8AE97);
+        placeholder.setColorFilter(DesignTokens.COLOR_FFB87A12);
         placeholder.setAlpha(0.55f);
         placeholder.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         int pp = Theme.dp(c, 26);
@@ -64,7 +66,7 @@ public final class ChannelArt extends FrameLayout {
         nameTile.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nameTile.setPadding(Theme.dp(c, 12), Theme.dp(c, 10),
                 Theme.dp(c, 12), Theme.dp(c, 10));
-        nameTile.setBackground(Theme.rounded(c, 0xFF171717, 14));
+        nameTile.setBackground(Theme.rounded(c, DesignTokens.COLOR_FF12071F, 14));
         nameTile.setVisibility(View.GONE);
         addView(nameTile, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
