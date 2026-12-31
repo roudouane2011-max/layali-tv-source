@@ -520,9 +520,27 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         }
         RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(target);
         if (vh != null && vh.itemView.requestFocus()) {
-            pendingGridPos = -1;
+            // v1.146 verified landing: requestFocus()==true only means
+            // acceptance. Keep pending alive until after layout, then
+            // verify focus really sits on target inside the frame;
+            // a failed verification retries instead of clearing, so
+            // the next press steps from the intended row (owner defect:
+            // row shown below, selection stayed above).
             focusedOnce = true;
             pendingGridFocus = false;
+            final View landed = vh.itemView;
+            landed.post(() -> {
+                if (gen != focusGen || pendingGridPos != target) return;
+                android.graphics.Rect r = new android.graphics.Rect();
+                boolean visible = landed.getGlobalVisibleRect(r)
+                        && r.width() > 0 && r.height() > 0;
+                if (landed.isFocused() && focusedGridPos() == target
+                        && visible) {
+                    pendingGridPos = -1;
+                } else if (attempt < 30) {
+                    focusGridPosition(target, attempt + 1);
+                }
+            });
         } else if (attempt < 30) {
             postDelayed(grid, () -> {
                 if (gen == focusGen && pendingGridPos == target)
@@ -1658,6 +1676,8 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private void addChip(String label, String group) {
+        // v1.146: no silent empty category pills (owner photo).
+        if (group != null && (label == null || label.trim().isEmpty())) return;
         TextView tv = Theme.pill(this, label, false);
         tv.setTextSize(13);
         final String g = group;

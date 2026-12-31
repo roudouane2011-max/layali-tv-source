@@ -42,8 +42,8 @@ public class IdentityTest {
         check("continue poster bounds", read(pkg+"HomeActivity.java").contains("plate IS the poster bounds"));
         check("selected detail hero upper", read(pkg+"HomeActivity.java").contains("showSelectedDetail"));
         check("match chips survive republish", read(pkg+"Catalog.java").contains("lastProgressivePublishMs"));
-        check("version 1.145/146", read("version.properties").contains("versionName=1.145")
-                && read("version.properties").contains("versionCode=146"));
+        check("version 1.146/147", read("version.properties").contains("versionName=1.146")
+                && read("version.properties").contains("versionCode=147"));
         check("phone hero pipeline ungated", read(pkg+"HomeActivity.java").contains("startHeroPipeline(candidates)")
                 && !read(pkg+"HomeActivity.java").contains("tvHero && TmdbClient.configured()"));
         check("almarai default font", theme.contains("fonts/almarai_regular.ttf")

@@ -57,10 +57,9 @@ public final class SubsHub {
                 addMissing(out, s);
             }
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
-        if (hasAll(out, langs)) {
-            if (sink != null) sink.onSubs(new ArrayList<>(out), true);
-            return;
-        }
+        // v1.146: never stop at one file per language — the viewer
+        // chooses among ALL files, so SubDL runs too even when every
+        // preferred language already has a candidate.
         // Partial: whatever OpenSubtitles found (Arabic first in
         // the language order) can attach while SubDL still runs.
         if (sink != null && !out.isEmpty()) sink.onSubs(new ArrayList<>(out), false);
@@ -76,7 +75,7 @@ public final class SubsHub {
         if (s == null || s.lang == null) return;
         String lang = SubtitleFetcher.normLang(s.lang);
         for (SubtitleFetcher.Sub o : out) {
-            if (lang.equals(SubtitleFetcher.normLang(o.lang))) return;
+            if (s.url != null && s.url.equals(o.url)) return; // URL dedupe only
         }
         out.add(new SubtitleFetcher.Sub(s.url, lang));
     }

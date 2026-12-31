@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.145%20(146)-7800CE)
+![Version](https://img.shields.io/badge/version-1.146%20(147)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.145 (146)** signed and installed on the owner's TV (data preserved); minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.146 (147)** in progress (five owner fixes, no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -294,6 +294,11 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
+
+### 2026-12-31 — v1.146 (147): خمسة إصلاحات ميدانية
+| التعديل | الملف | الحالة |
+|---|---|---|
+| هبوط تركيز موحّد متحقق بعد التخطيط (أفلام/مسلسلات/بث)، أيقونات مشغّل باتجاه ثابت LTR، ترجمة عربية أولًا وكل الملفات للاختيار، إخفاء فئات فارغة، وصف Hero داخل الإطار | `BrowseActivity.java`، `LiveActivity.java`، `PlayerActivity.java`، `SubsHub.java`، `CinematicHeroView.java` | بوابة 71/71؛ بناء/تثبيت بانتظار؛ لا رفع Google بأمر المالك |
 
 ### 2026-12-31 — v1.145 (146): شريط علوي نصي وفحص صحة القنوات المرئية
 

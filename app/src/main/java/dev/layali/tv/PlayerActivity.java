@@ -143,6 +143,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         // in a screen-wide row with uniform boxes/margins, and the
         // seek row sits exactly above the bar (see its bottomMargin).
         LinearLayout ctl = new LinearLayout(this);
+        ctl.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // v1.146 transport never mirrors in RTL
         ctl.setOrientation(LinearLayout.HORIZONTAL);
         ctl.setGravity(Gravity.CENTER);
         ctl.setPadding(dp(28), dp(16), dp(28), dp(16));
@@ -262,6 +263,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
                 getResources().getDisplayMetrics().widthPixels - dp(32));
         eb.addView(et, new LinearLayout.LayoutParams(errMaxW, WRAP));
         LinearLayout er = new LinearLayout(this);
+        er.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // v1.146 transport never mirrors in RTL
         er.setOrientation(LinearLayout.HORIZONTAL);
         er.setGravity(Gravity.CENTER);
         retryBtn = Theme.pill(this, getString(R.string.player_retry), true);
@@ -332,6 +334,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
 
         // ---- movie/series transport: big center buttons + seek bar (hidden in live mode)
         centerRow = new LinearLayout(this);
+        centerRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // v1.146 transport never mirrors in RTL
         centerRow.setOrientation(LinearLayout.HORIZONTAL);
         centerRow.setGravity(Gravity.CENTER);
         ImageView cPrev = centerIconButton(R.drawable.ic_skip_prev, 60, false);
@@ -366,6 +369,7 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         });
 
         seekRow = new LinearLayout(this);
+        seekRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // v1.146 transport never mirrors in RTL
         seekRow.setOrientation(LinearLayout.HORIZONTAL);
         seekRow.setGravity(Gravity.CENTER_VERTICAL);
         seekRow.setPadding(dp(28), dp(8), dp(28), dp(8));

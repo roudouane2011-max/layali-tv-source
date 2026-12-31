@@ -179,6 +179,15 @@ public final class CinematicHeroView extends FrameLayout {
         desc.setMaxLines(tv ? 3 : 2);
         desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
         desc.setLineSpacing(0, 1.25f);
+        // v1.146: description stays inside the frame (owner photo:
+        // first words cut at the start edge in RTL).
+        desc.setGravity(Gravity.START);
+        desc.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        title.setGravity(Gravity.START);
+        title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        meta.setGravity(Gravity.START);
+        meta.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        content.setClipChildren(true);
         LinearLayout.LayoutParams descLp = new LinearLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         descLp.topMargin = Theme.dp(context, 8);

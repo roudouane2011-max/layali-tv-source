@@ -344,6 +344,9 @@ public final class SubtitleFetcher {
         } else if (isUndetermined(lang)) {
             score = 500;
         } else if (isDefault) {
+            // v1.146: a foreign DEFAULT never beats the viewer's
+            // chosen language; eligible only as last resort below
+            // undetermined, and panel says Arabic is missing.
             score = 400;
         } else if (soleTrack) {
             score = 100;

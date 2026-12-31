@@ -757,10 +757,26 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
             });
         }
         int count = 0;
-        for (final Tracks.Group g : player.getCurrentTracks().getGroups()) {
-            if (g.getType() != type || !g.isSupported()) continue;
+        // v1.146: every subtitle file is listed (Arabic first), even
+        // one the renderer marks unsupported — hiding it left the
+        // viewer with a single choice among many files.
+        java.util.List<Tracks.Group> orderedGroups =
+                new java.util.ArrayList<>(player.getCurrentTracks().getGroups());
+        if (type == C.TRACK_TYPE_TEXT) {
+            final String[] prio0 = PlayerFormats.preferredSubLangs();
+            orderedGroups.sort((a, b) -> {
+                int pa = a.length > 0 ? SubtitleFetcher.prioIndex(prio0,
+                        a.getTrackFormat(0).language) : 99;
+                int pb = b.length > 0 ? SubtitleFetcher.prioIndex(prio0,
+                        b.getTrackFormat(0).language) : 99;
+                return Integer.compare(pa, pb);
+            });
+        }
+        for (final Tracks.Group g : orderedGroups) {
+            if (g.getType() != type) continue;
+            if (type != C.TRACK_TYPE_TEXT && !g.isSupported()) continue;
             for (int i = 0; i < g.length; i++) {
-                if (!g.isTrackSupported(i)) continue;
+                if (type != C.TRACK_TYPE_TEXT && !g.isTrackSupported(i)) continue;
                 final int idx = i;
                 final Format f = g.getTrackFormat(i);
                 TextView row = addTrackRow(PlayerFormats.trackLabel(f, type), g.isTrackSelected(i), new View.OnClickListener() {

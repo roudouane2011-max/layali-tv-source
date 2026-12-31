@@ -900,6 +900,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
     }
 
     private void addChip(String label, String group, boolean fav, int count) {
+        if (group != null && (label == null || label.trim().isEmpty())) return; // v1.146 no silent empty pills
         final ChipInfo ci = new ChipInfo();
         ci.group = group;
         ci.fav = fav;
@@ -1263,8 +1264,21 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         RecyclerView.ViewHolder vh =
                 grid.findViewHolderForAdapterPosition(target);
         if (vh != null && vh.itemView.requestFocus()) {
-            if (pendingGridPos == target) pendingGridPos = -1;
             focusedOnce = true;
+            // v1.146 verified landing (same as Browse): clear pending
+            // only after post-layout proof focus is on target+visible.
+            final View landed = vh.itemView;
+            landed.post(() -> {
+                if (gen != focusGen || pendingGridPos != target) return;
+                android.graphics.Rect r = new android.graphics.Rect();
+                boolean visible = landed.getGlobalVisibleRect(r)
+                        && r.width() > 0 && r.height() > 0;
+                if (landed.isFocused() && visible) {
+                    if (pendingGridPos == target) pendingGridPos = -1;
+                } else if (attempt < 10) {
+                    focusGridPos(target, attempt + 1);
+                }
+            });
             return;
         }
         if (vh == null && attempt == 0) grid.scrollToPosition(target);
