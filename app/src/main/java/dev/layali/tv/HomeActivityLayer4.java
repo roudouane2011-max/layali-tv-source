@@ -361,7 +361,8 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
         discoveryBox.addView(matchRowBox, new LinearLayout.LayoutParams(MATCH, WRAP));
 
         // ---- trending row (owner 2026-12-26): replaces the news row.
-        // Home is Hero -> Continue -> Matches -> Trending movies/series
+        // TV Home is Hero -> Matches -> Trending -> Continue (v1.145);
+        // phone keeps Continue -> Matches -> Trending.
         // from the owner's own sources; tap opens details. No external
         // uncontrolled content on Home any more.
         trendBox = new LinearLayout(this);
@@ -388,6 +389,22 @@ abstract class HomeActivityLayer4 extends HomeActivityLayer3 implements Catalog.
         trendSv.addView(trendRow);
         trendBox.addView(trendSv, new LinearLayout.LayoutParams(MATCH, WRAP));
         discoveryBox.addView(trendBox, new LinearLayout.LayoutParams(MATCH, WRAP));
+
+        if (tv) {
+            // TV visual order matches the Down ladder (v1.145):
+            // match, trend, continue. Built in the old order above
+            // (shared with phone); re-seated here, phone untouched.
+            int at = discoveryBox.indexOfChild(cwBox);
+            discoveryBox.removeView(cwBox);
+            discoveryBox.removeView(matchRowBox);
+            discoveryBox.removeView(trendBox);
+            discoveryBox.addView(matchRowBox, at,
+                    new LinearLayout.LayoutParams(MATCH, WRAP));
+            discoveryBox.addView(trendBox, at + 1,
+                    new LinearLayout.LayoutParams(MATCH, WRAP));
+            discoveryBox.addView(cwBox, at + 2,
+                    new LinearLayout.LayoutParams(MATCH, WRAP));
+        }
 
         // ---- content rails removed from Home (owner 2026-12-20);
         // railsBox stays empty/gone, sections keep their own pages.

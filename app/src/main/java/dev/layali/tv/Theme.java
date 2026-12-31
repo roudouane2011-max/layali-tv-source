@@ -325,6 +325,67 @@ public final class Theme {
         if (a != null) a.cancel();
     }
 
+    /**
+     * Internal gold border for flat (no-zoom) focus, owner v1.145 Live:
+     * the stroke sits INSIDE the view bounds (2dp inset foreground), so
+     * no parent clip can cut it and neighbours never shift.
+     */
+    public static android.graphics.drawable.Drawable flatFocusBorder(
+            Context c, float radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(DesignTokens.COLOR_0012071F);
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setStroke(dp(c, 2), GOLD);
+        int inset = dp(c, 2);
+        return new android.graphics.drawable.InsetDrawable(
+                g, inset, inset, inset, inset);
+    }
+
+    /** Reset every transform a zoom focus could have left behind. */
+    public static void resetFlatTransform(View v) {
+        v.animate().cancel();
+        v.setScaleX(1f); v.setScaleY(1f);
+        v.setTranslationX(0f); v.setTranslationY(0f);
+        v.setTranslationZ(0f); v.setElevation(0f);
+    }
+
+    /**
+     * Flat focus (Live v1.145): colour + internal gold border inset
+     * ONLY — no scale, no translation, no elevation, ever. Selected
+     * (gold) text stays gold; focused text turns white bold; blur
+     * restores the colour captured on focus gain.
+     */
+    public static void focusFxFlat(final View v, final float radiusDp) {
+        v.setFocusable(true);
+        v.setClickable(true);
+        final int[] origText = {0};
+        v.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View view, boolean has) {
+                resetFlatTransform(view);
+                view.setForeground(has
+                        ? flatFocusBorder(view.getContext(), radiusDp) : null);
+                if (view instanceof TextView) {
+                    TextView tv = (TextView) view;
+                    if (has) {
+                        origText[0] = tv.getCurrentTextColor();
+                        animateTextColor(tv, origText[0] == GOLD
+                                ? GOLD : DesignTokens.ON_LIVE);
+                        tv.setTypeface(bold(tv.getContext()));
+                    } else if (tv.getCurrentTextColor() == GOLD) {
+                        // Selected while focused: gold is persistent
+                        // (same guard as focusFx).
+                        origText[0] = GOLD;
+                        cancelTextAnim(tv);
+                        tv.setTextColor(GOLD);
+                        tv.setTypeface(bold(tv.getContext()));
+                    } else if (origText[0] != 0) {
+                        animateTextColor(tv, origText[0]);
+                    }
+                }
+            }
+        });
+    }
+
     public static void focusFx(final View v, final GradientDrawable bg) {
         v.setFocusable(true);
         v.setClickable(true);

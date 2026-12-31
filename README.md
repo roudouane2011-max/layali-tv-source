@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.144%20(145)-7800CE)
+![Version](https://img.shields.io/badge/version-1.145%20(146)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.144 (145)**, minSdk 24, Java 17, Media3/ExoPlayer,
+> In development: **v1.145 (146)** (code only, not built/installed yet); last installed build v1.144 (145), minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -80,8 +80,9 @@
 
 ### واجهة التلفاز
 
-- **رئيسية سينمائية**: Hero يغطّي الشاشة كاملة، ثم «أكمل المشاهدة» أولًا،
-  ثم مباريات مهمة وصف «ترند الآن» أفلام/مسلسلات من مصادر المستخدم نفسه
+- **رئيسية سينمائية**: شريط علوي نصي، Hero يغطّي الشاشة كاملة ويدور
+  حتى مع التركيز عليه، ثم مباريات مهمة وصف «ترند الآن» ثم «أكمل
+  المشاهدة» (أفلام/مسلسلات من مصادر المستخدم نفسه)
   (الضغط يفتح التفاصيل) — بلا أخبار خارجية. كل الصفوف الحاضرة
   مكدّسة تحت Hero والنزول يمرّ بها مع لمحة من الصف التالي.
 - **أفلام/مسلسلات عائمة**: البوسترات تطفو فوق مشهد Hero بتدرّج قراءة
@@ -116,7 +117,8 @@ Hero مدمج ثم أكمل المشاهدة ثم مباريات ثم ترند. 
   آخر فقط.
 - **استرداد ذكي من التجمد**: كشف تجمد الصورة ثم سلّم تخفيض جودة ← إعادة
   اتصال ← نسخة مصدر أخرى ← رسالة خطأ عربية واحدة صادقة.
-- **HEVC/4K بحدود العتاد الحقيقية**: تفضيل HEVC ثم AVC وسماح حتى
+- **HEVC/4K بحدود العتاد الحقيقية**: تفضيل HEVC ثم AVC (وAVC أولًا
+  بعد فشل مفكّك HEVC) وسماح حتى
   3840x2160@60 أينما يدعمه مفكّك الجهاز؛ جهاز بلا مفكّك عتادي لا يكتسبه
   بالبرنامج، وعندها استرداد مرحلي (مفكّك بديل ومنه البرمجي، سقف 1080p).
 - تقدّم «أكمل المشاهدة» لا يُمحى بكتابة صفرية عند التوقف أو الخطأ.
@@ -293,6 +295,14 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
 
+### 2026-12-31 — v1.145 (146): شريط علوي نصي وفحص صحة القنوات المرئية
+
+| التعديل | الملف | الحالة |
+|---|---|---|
+| إلغاء الشريط الجانبي الزجاجي للتلفاز: شريط علوي نصي كامل العرض بلا أيقونات أقسام (بحث + R باقيان)، Hero يدور على التلفاز حتى مع التركيز، سلّم Home: مباريات ← ترند ← أكمل | `AppNav.java`، `NavPolicy.java`، `HeroCarousel.java`، `HomeRowPolicy.java` | كود فقط — لم يُبنَ ولم يُثبَّت بعد |
+| Live بلا زوم (بطاقات/رقائق/R: لون + حدّ ذهبي داخلي) وفحص صحة القنوات المرئية (خيطان، مضيف واحد، Range صغير، ميت فقط بعد فشلين حاسمين/3 مهلات، 403/429/456 لا تُميت، حارس كارثة >50%) | `LiveActivity.java`، `Theme.java`، `LiveProbePolicy.java` + `ChannelHealthProbe.java` (جديدان) | كود فقط — لم يُبنَ ولم يُثبَّت بعد |
+| فشل كودك HEVC يفضّل AVC: بعد مرحلة مفكّك 2، وترتيب بدائل AVC ← مجهول ← HEVC | `PlayerActivityLayer3.java`، `FallbackPolicy.java`، `StreamErrors.java` | كود فقط — لم يُبنَ ولم يُثبَّت بعد |
+
 ### 2026-12-30 — v1.144 (145): نسخة طبق نموذج Stitch VIP
 
 | التعديل | الملف | الحالة |
@@ -343,7 +353,7 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 ## هيكل المشروع
 
 ```
-version.properties                مصدر الهوية الوحيد (code 145 / 1.144)
+version.properties                مصدر الهوية الوحيد (code 146 / 1.145)
 app/build.gradle                  نكهتا direct + play، R8 مفعّل، layaliGate
 app/src/main/java/dev/layali/tv/  النواة المشتركة + الواجهتان + الحارس،
   phone/PhonePolicy.java            وطبقات *Policy النقية (TelemetryConsent,
@@ -378,6 +388,10 @@ remote_gate.ps1                   بوابة الريموت على أجهزة ا
 > مسار المالك الاحتياطي.
 
 ## حالة المشروع بصراحة
+
+**v1.145 (146)** — كود فقط حتى الآن (لم يُبنَ ولم يُثبَّت): شريط علوي
+نصي للتلفاز بدل الشريط الجانبي، Hero دوّار مع التركيز، Live بلا زوم
+مع فحص صحة القنوات المرئية، وتفضيل AVC بعد فشل HEVC.
 
 **v1.144 (145)** — نسخة طبق نموذج Stitch بأمر المالك: شريط جانبي
 زجاجي، توهّج بنفسجي، بطاقات زجاجية. بوابة 14/14 وCI أخضر.

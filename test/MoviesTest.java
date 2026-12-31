@@ -47,8 +47,8 @@ public class MoviesTest {
         check("browse posters float over hero", browse.contains("floatScrim")
                 && browse.contains("posters float over Hero")
                 && !browse.contains("setBackgroundColor(Theme.BG)"));
-        check("version 1.144/145", read("version.properties").contains("versionName=1.144")
-                && read("version.properties").contains("versionCode=145"));
+        check("version 1.145/146", read("version.properties").contains("versionName=1.145")
+                && read("version.properties").contains("versionCode=146"));
         System.out.println("MoviesTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

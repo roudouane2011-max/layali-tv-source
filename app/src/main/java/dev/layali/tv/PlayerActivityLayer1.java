@@ -193,6 +193,11 @@ abstract class PlayerActivityLayer1 extends LayaliActivity {
 
     boolean decoderCap1080;
 
+    // Codec failover (owner v1.145): after decoder stage 2 (or a
+    // codec failure that fails over), AVC/H264 is preferred over
+    // HEVC in track selection. Reset per item, kept across copies.
+    boolean preferAvc;
+
     String mimeHintOverride;
 
     String lastStreamKind = "";

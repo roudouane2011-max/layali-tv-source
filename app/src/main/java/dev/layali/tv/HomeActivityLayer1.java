@@ -386,8 +386,8 @@ abstract class HomeActivityLayer1 extends LayaliActivity implements Catalog.List
      *  time, Down/Up replaces it, max 6, empty hidden, no indicator. */
     int activeRow = 0;
 
-    /** Fixed ladder Hero -> Continue -> Matches -> Trending (owner
-     *  2026-12-26). Presence is content-based: a row exists iff it
+    /** Fixed ladder Hero -> Matches -> Trending -> Continue (owner
+     *  2026-12-31, v1.145). Presence is content-based: a row exists iff it
      *  has cards, whatever its current visibility/tag — builder
      *  timing can no longer make Down land on a different row or
      *  on nothing. */

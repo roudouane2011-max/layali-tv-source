@@ -71,3 +71,4 @@ ComplianceFlagTest
 
 LiveCardPolicyTest
 LiveGridPolicyTest
+LiveProbePolicyTest

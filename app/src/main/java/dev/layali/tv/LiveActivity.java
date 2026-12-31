@@ -157,6 +157,16 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         super.onResume();
         resetSurface("live-resume");
         AppNav.refreshAccountHub(accountHub);
+        // Probe + playback-health snapshots are refreshed on resume
+        // (v1.145): verdicts proven while away hide dead channels via
+        // the existing hideUnavailable filter, focused card exempt.
+        ChannelHealthProbe.refreshSnapshot(this);
+        CatalogHealth.refreshHealthSnapshot();
+        if (!shown.isEmpty()) {
+            lastChipsAll = null;
+            buildChips();
+            applyFilter();
+        }
         // The page used to have no clock: now/next and the progress bar were
         // rebuilt only when focus moved, so a viewer reading them 40 minutes
         // later saw stale data that looked live (P1-8).
@@ -173,6 +183,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
 
     @Override protected void onPause() {
         super.onPause();
+        ChannelHealthProbe.cancelAll(); // probe never outlives the page
         // The EPG ticker and the typed-number entry stop with the screen: a
         // postDelayed that survives a pause both wakes a hidden page and can
         // complete a zap the viewer walked away from (P1-8).
@@ -218,7 +229,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(tv ? dp(48) : dp(18), tv ? 0 : dp(14), tv ? dp(48) : dp(18), 0);
-        col.setClipChildren(true);
+        Theme.noClip(col); // flat focus border is inset; nothing may clip it
         root.addView(col, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         LinearLayout bar = new LinearLayout(this);
@@ -228,8 +239,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         // Fixed height + padding so icons stay inside the bar and never ride up above search.
         bar.setMinimumHeight(dp(tv ? 72 : 56));
         bar.setPadding(dp(tv ? 14 : 10), dp(tv ? 10 : 8), dp(tv ? 14 : 10), dp(tv ? 10 : 8));
-        bar.setClipChildren(true);
-        bar.setClipToPadding(true);
+        Theme.noClip(bar);
         TextView title = Theme.text(this, getString(tv ? R.string.nav_live
                 : R.string.phone_nav_live), tv ? 30 : 22, Theme.TEXT, true);
                 search = Theme.field(this, getString(R.string.search_hint), Theme.INPUT_TEXT);
@@ -250,6 +260,9 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         // this block added the field with a portrait-dependent width and then
         // removed it one line later; slp2 below is the only real layout.
         accountHub = AppNav.accountHub(this);
+        // Live R focus is flat (v1.145): colour + internal gold border
+        // inset, no scale/translation/elevation (replaces focusFx zoom).
+        Theme.focusFxFlat(accountHub, 16);
         bar.addView(accountHub, new LinearLayout.LayoutParams(WRAP, WRAP));
         LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(tv ? dp(300) : 0, WRAP, tv ? 0f : 1f);
         slp2.setMarginStart(dp(10));
@@ -270,6 +283,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         });
 
         chipRow = new LinearLayout(this);
+        Theme.noClip(chipRow);
         // Owner-approved Live layout (2026-12-19, adapted black/gold):
         // TV = categories sidebar with counts + large preview + full
         // grid. Phone keeps the horizontal chip strip.
@@ -754,10 +768,51 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         return ok;
     }
 
+    /** Key of the currently focused grid card, null elsewhere. The
+     *  focused card is never removed by a probe/health re-filter. */
+    private String focusedCardKey() {
+        int pos = focusedGridPos();
+        return pos >= 0 && pos < shown.size() ? shown.get(pos).key() : null;
+    }
+
+    /** Dead for hideUnavailable: measured playback health OR the
+     *  visible-channel probe verdict, focused card exempt. */
+    private static boolean deadForHide(Channel c, String exemptKey) {
+        if (CatalogHealth.healthStateFor(c.url) < 2
+                && !ChannelHealthProbe.isDead(c.url)) return false;
+        return exemptKey == null || !exemptKey.equals(c.key());
+    }
+
+    /** Start a probe batch over the visible channels around focus
+     *  (bounded slice: hashing the whole shown list on the UI thread
+     *  after every filter would jank on a large catalogue). */
+    private void startProbe() {
+        // No probe slots spent when the viewer shows unavailable
+        // channels anyway (hideUnavailable off).
+        if (shown.isEmpty() || isFinishing()
+                || !StoreSettings.hideUnavailable()) return;
+        int center = focusedGridPos();
+        if (center < 0) center = rememberedPos();
+        int from = Math.max(0, Math.min(center - 30,
+                Math.max(0, shown.size() - 120)));
+        int to = Math.min(shown.size(), from + 120);
+        ChannelHealthProbe.start(this,
+                new ArrayList<>(shown.subList(from, to)),
+                CatalogSources.activeSourceLabel(), () -> {
+                    if (isFinishing()) return;
+                    // Newly dead: re-filter grid + counters through
+                    // hideUnavailable, focus preserved by channel key.
+                    lastChipsAll = null;
+                    buildChips();
+                    applyFilter();
+                });
+    }
+
     private void buildChips() {
         final List<Channel> all = Catalog.get().all();
         if (all == lastChipsAll && !chips.isEmpty()) return;
         lastChipsAll = all;
+        final String exemptKey = focusedCardKey();
         final int gen = ++chipsGen;
         chipsBg.execute(() -> {
             Map<String, Integer> counts = new java.util.LinkedHashMap<>(); // first-appearance order, not hash order
@@ -772,7 +827,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 // grid that says "90 قناة" (P1-3).
                 if (!LiveCardPolicy.matchesForCount(c, hideBadForCount,
                         CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn),
-                        CatalogHealth.healthStateFor(c.url) >= 2)) continue;
+                        deadForHide(c, exemptKey))) continue;
                 Integer n = counts.get(c.group);
                 counts.put(c.group, n == null ? 1 : n + 1);
             }
@@ -855,6 +910,8 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         // spaces (free width in a 230dp rail) and END ellipsize cut the COUNT
         // first — the number is the only reason it is there (P2-3).
         ci.tv = Theme.pill(this, count >= 0 ? label + "  " + count : label, false);
+        // Live chips are flat (v1.145): no zoom, gold border inset.
+        Theme.focusFxFlat(ci.tv, 22);
         ci.tv.setTextSize(tv ? 15 : 13);
         ci.tv.setSingleLine(true);
         ci.tv.setEllipsize(TextUtils.TruncateAt.MIDDLE);
@@ -894,6 +951,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         final boolean fav = favOnly;
         final String group = curGroup;
         final List<Channel> all = Catalog.get().all();
+        final String exemptKey = focusedCardKey();
         final int gen = ++filterGen;
         bg.execute(() -> {
             java.util.Set<String> disc =
@@ -917,7 +975,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 if (c.kind() == Channel.KIND_LIVE) origins.add(c.sourceName);
                 if (!LiveCardPolicy.matches(c, q, group, fav, hideBad,
                         CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn),
-                        favKeys, CatalogHealth.healthStateFor(c.url) >= 2)) continue;
+                        favKeys, deadForHide(c, exemptKey))) continue;
                 out.add(c);
             }
             // Recent + favourites first (owner), stable for the rest.
@@ -943,6 +1001,11 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             });
             h.post(() -> {
                 if (gen != filterGen || isFinishing()) return;
+                // Preserve focus by CHANNEL KEY across the re-filter
+                // (probe removals shift positions; position alone
+                // would land on a different channel).
+                final String focusKey = focusedCardKey();
+                final int focusPosBefore = focusedGridPos();
                 disconnectedLabels = disc;
                 liveSourceCount = sources;
                 shown = out;
@@ -951,7 +1014,16 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                         Math.max(0, rememberedPos()));
                 if (window <= 0) window = PerfPolicy.initialWindow(out.size());
                 notifyGridPreservingFocus();
+                if (focusKey != null) {
+                    for (int i = 0; i < out.size(); i++) {
+                        if (focusKey.equals(out.get(i).key())) {
+                            if (i != focusPosBefore) focusGridPos(i);
+                            break;
+                        }
+                    }
+                }
                 countText.setText(getString(R.string.count_channels, out.size()));
+                startProbe();
                 if (!out.isEmpty()) {
                     stateView.hide();
                     int focusPos = focusedGridPos();
@@ -1030,7 +1102,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         return PlayerFormats.timeFmt(ms);
     }
 
-    /** 3D focus indicator: scale + rise + shadow, no yellow square/ring. */
+    /** Flat focus surface: gold tint + gold edge inside the card. */
     private android.graphics.drawable.Drawable focusUnderline() {
         android.graphics.drawable.GradientDrawable g =
                 new android.graphics.drawable.GradientDrawable();
@@ -1055,25 +1127,18 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         card.setFocusable(true);
         card.setClickable(true);
         card.setOnFocusChangeListener((v, has) -> {
-            v.setForeground(null); // no yellow square/frame, ever
-            // Gold marks ONLY the focused title/number/quality
-            // (owner 2026-12-18: focus was invisible, gold was everywhere).
+            // Live no-zoom (owner v1.145): colour focus + internal gold
+            // border inset ONLY. No scale, no translation, no
+            // elevation — geometry never moves, nothing can clip.
+            Theme.resetFlatTransform(v);
             boolean selected = !liveIsTv && isPreviewedCard(v);
             name.setTextColor(has || selected ? Theme.GOLD : Theme.TEXT);
             num.setTextColor(has || selected ? Theme.GOLD : Theme.MUTED);
             qual.setTextColor(has || selected ? Theme.GOLD : Theme.MUTED);
-            // Focus underline (not a frame): readable at TV distance.
             v.setBackground(has ? focusUnderline() : null);
-            // No bringToFront: it reorders the grid's children.
-            // Elevation + translationZ (below) carry the 3D lift.
-            v.setElevation(has ? dp(28) : 0f);
-            v.animate().cancel();
-            v.animate().scaleX(has ? 1.16f : 1f).scaleY(has ? 1.16f : 1f)
-                    .translationY(has ? -dp(12) : 0f)
-                    .translationZ(has ? dp(32) : 0f)
-                    .setDuration(Theme.FOCUS_MS)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
-                    .start();
+            v.setForeground(has
+                    ? Theme.flatFocusBorder(v.getContext(), Theme.RADIUS_M)
+                    : null);
             if (has && onFocus != null) onFocus.run();
         });
     }
@@ -1461,7 +1526,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setClipChildren(false);
             Theme.noClip(card);
-            // Clearance inside card bounds for the 3D focus lift.
+            // Clearance inside card bounds for the flat focus border.
             card.setPadding(dp(9), dp(6), dp(9), 0);
             card.setBackground(null);
 
@@ -1534,8 +1599,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 grid.post(() -> {
                     int old = window;
                     window = PerfPolicy.nextWindow(window, shown.size());
-                    if (adapter != null && window > old)
+                    if (adapter != null && window > old) {
                         adapter.notifyItemRangeInserted(old, window - old);
+                        startProbe(); // newly visible channels probe too
+                    }
                 });
             }
             // Recycled holder: reapply focus visuals (no focus event fires).
@@ -1546,8 +1613,17 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             holder.name.setTextColor(f || selected ? Theme.GOLD : Theme.TEXT);
             holder.num.setTextColor(f || selected ? Theme.GOLD : Theme.MUTED);
             holder.qual.setTextColor(f || selected ? Theme.GOLD : Theme.MUTED);
-            if (!f) { holder.itemView.setScaleX(1f); holder.itemView.setScaleY(1f);
-                holder.itemView.setTranslationY(0f); holder.itemView.setTranslationZ(0f); }
+            // Recycle reset (v1.145): a recycled holder must never keep
+            // the previous card's transform/elevation/background/
+            // foreground — no focus event fires on rebind to clear it,
+            // and a running zoom animation would re-apply scale after
+            // a plain setScaleX(1f). Flat state is reapplied exactly.
+            Theme.resetFlatTransform(holder.itemView);
+            holder.itemView.setBackground(f ? focusUnderline() : null);
+            holder.itemView.setForeground(f
+                    ? Theme.flatFocusBorder(holder.itemView.getContext(),
+                            Theme.RADIUS_M)
+                    : null);
             final Channel c = shown.get(pos);
             // Name: hoisted patterns in LiveCardPolicy. The old code called
             // String.replaceAll three times per bind, compiling a Pattern each
@@ -1630,6 +1706,15 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 if (p != RecyclerView.NO_POSITION) notifyItemChanged(p);
                 return true;
             });
+        }
+
+        @Override public void onViewRecycled(VH holder) {
+            // Same flat reset as onBind: recycled = unfocused, unscaled,
+            // no elevation/background/foreground left from the last card.
+            Theme.resetFlatTransform(holder.itemView);
+            holder.itemView.setBackground(null);
+            holder.itemView.setForeground(null);
+            super.onViewRecycled(holder);
         }
     }
 }

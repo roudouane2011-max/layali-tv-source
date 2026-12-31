@@ -21,7 +21,9 @@ import java.util.List;
  * Cinematic hero carousel for Home.
  * Auto-advances every eight seconds, exposes dots (all screens); no arrow
  * buttons (owner order) — remote Left/Right and auto-rotate switch items.
- * and stops as soon as the viewer touches it, focuses it, or leaves the screen.
+ * Owner v1.145: on TV it keeps rotating suggestions + match even while
+ * focus sits on the hero (equivalent action focus is restored after a
+ * slide change); the phone still holds while focused/touched.
  */
 public final class HeroCarousel extends FrameLayout {
     public interface ActionListener {
@@ -115,7 +117,7 @@ public final class HeroCarousel extends FrameLayout {
         show(fixture != null ? 0 : Math.min(index, slideCount() - 1), false);
     }
 
-    private static final long AUTO_MS = HeroPolicy.AUTO_MS; // ~8s, holds while focused
+    private static final long AUTO_MS = HeroPolicy.AUTO_MS; // ~8s; TV rotates even focused
     private final boolean tv;
     private final CinematicHeroView hero;
     private final LinearLayout dots;
@@ -204,8 +206,9 @@ public final class HeroCarousel extends FrameLayout {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!attached || paused || rotationPaused || slideCount() < 2) return;
-            // A focused hero means the viewer is reading it: hold the current card.
-            if (hasFocus()) {
+            // Phone only: a focused hero means the viewer is reading
+            // it, hold the card. TV (owner v1.145) rotates anyway.
+            if (!tv && hasFocus()) {
                 h.postDelayed(this, AUTO_MS);
                 return;
             }
@@ -415,8 +418,7 @@ public final class HeroCarousel extends FrameLayout {
 
     private void manual(int delta) {
         if (slideCount() < 2) return;
-        // Switching by remote/touch never kills auto-rotate for good:
-        // the tick holds while the hero is focused and resumes after.
+        // Switching by remote/touch never kills auto-rotate for good.
         show(HeroPolicy.wrap(index, delta, slideCount()), true);
     }
 
@@ -491,11 +493,18 @@ public final class HeroCarousel extends FrameLayout {
     private void show(int target, boolean manual) {
         if (slideCount() == 0) return;
         if (focusOverride != null) { index=Math.max(0,Math.min(target,slideCount()-1)); return; }
+        // TV rotation under focus (v1.145): remember WHICH hero action /
+        // match chip held focus; binding the next slide can hide or
+        // rebuild it (watch GONE with no match channel, chips rebuilt),
+        // which drops focus to nothing. Restored below, equivalent first.
+        final int heldAction = tv ? hero.focusedAction() : -1;
+        final int heldChip = tv ? hero.focusedChip() : -1;
         index = Math.max(0, Math.min(target, slideCount() - 1));
         h.removeCallbacks(countdownTick);
         if (isMatchIndex(index)) {
             renderMatch();
             updateDots();
+            restoreHeldFocus(heldAction, heldChip);
             if (attached) h.postDelayed(countdownTick, 1000L);
             schedule(manual);
             return;
@@ -539,8 +548,25 @@ public final class HeroCarousel extends FrameLayout {
             });
         }
         updateDots();
+        restoreHeldFocus(heldAction, heldChip);
         // No whole-hero blink: the backdrop layer crossfades in place.
         schedule(manual);
+    }
+
+    /** After a slide change, if hero focus was dropped, restore the
+     *  equivalent action/chip (clamped to what the new slide offers).
+     *  Focus still inside the hero, or never there, is left alone —
+     *  rotation must never steal focus from the bar/rows. */
+    private void restoreHeldFocus(int heldAction, int heldChip) {
+        if (!tv || (heldAction < 0 && heldChip < 0) || hasFocus()) return;
+        // Chips exist only on the match slide: requesting focus on a
+        // chip under a GONE row could focus an invisible view.
+        if (heldChip >= 0 && isMatchIndex(index) && hero.chipCount() > 0
+                && hero.focusChip(Math.min(heldChip, hero.chipCount() - 1)))
+            return;
+        int[] order = {heldAction, 0, 1, 2};
+        for (int a : order)
+            if (a >= 0 && hero.focusAction(a)) return;
     }
 
     private void updateDots() {

@@ -128,7 +128,12 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         // tracks), allow up to 3840x2160@60 unless decoder recovery
         // capped this item at 1080p. Hardware limit stays honest:
         // no track is forced beyond decoder capability.
-        pb.setPreferredVideoMimeTypes("video/hevc", "video/avc", "video/x-vnd.on2.vp9", "video/av01");
+        // Owner v1.145: after decoder stage 2, AVC comes BEFORE HEVC
+        // (preferAvc) — the HEVC path already failed on this device.
+        if (preferAvc)
+            pb.setPreferredVideoMimeTypes("video/avc", "video/hevc", "video/x-vnd.on2.vp9", "video/av01");
+        else
+            pb.setPreferredVideoMimeTypes("video/hevc", "video/avc", "video/x-vnd.on2.vp9", "video/av01");
         if (decoderCap1080) pb.setMaxVideoSize(1920, 1080);
         else pb.setMaxVideoSize(3840, 2160);
         pb.setMaxVideoFrameRate(60);
@@ -372,6 +377,7 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         decoderReleaseRetried = false;
         decoderLowerRetried = false;
         decoderCap1080 = false;
+        preferAvc = false;
         mimeHintOverride = null;
         if (!UA_DEFAULT.equals(currentUa)) {
             currentUa = UA_DEFAULT;
@@ -906,6 +912,12 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
 
 
     boolean switchToAlternative(boolean differentSourceOnly) {
+        return switchToAlternative(differentSourceOnly, false);
+    }
+
+
+    boolean switchToAlternative(boolean differentSourceOnly,
+                                boolean avoidHevc) {
         if (list == null || pos < 0 || pos >= list.size()) return false;
         if (!flap.allow(SystemClock.elapsedRealtime())) return false;
         // Rank copies of the same unified channel by MEASURED StreamScore:
@@ -918,7 +930,19 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                     CatalogHealth.healthStateFor(alt.url)));
         }
         List<Channel> ordered = FallbackPolicy.order(cands, currentPlayKey(), triedUrls,
-                differentSourceOnly, cur.sourceName);
+                differentSourceOnly, cur.sourceName, avoidHevc);
+        if (avoidHevc && !ordered.isEmpty()) {
+            // The reused player keeps its track selector: flip the
+            // video preference to AVC-first for the new copy too.
+            preferAvc = true;
+            if (trackSelector != null) {
+                DefaultTrackSelector.Parameters.Builder b =
+                        trackSelector.buildUponParameters();
+                b.setPreferredVideoMimeTypes("video/avc", "video/hevc",
+                        "video/x-vnd.on2.vp9", "video/av01");
+                trackSelector.setParameters(b.build());
+            }
+        }
         for (Channel alt : ordered) {
             forcedUrl = alt.url;
             forcedChannel = alt;
@@ -1243,8 +1267,10 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
             if (stage == 2) {
                 // Real limit may be resolution/profile: cap 1080p
                 // (lower HLS variant / supported size) and rebuild.
+                // Owner v1.145: AVC before HEVC from here on.
                 decoderLowerRetried = true;
                 decoderCap1080 = true;
+                preferAvc = true;
                 status.setText(R.string.err_transient);
                 status.setVisibility(View.VISIBLE);
                 spinner.setVisibility(View.VISIBLE);
@@ -1258,7 +1284,10 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
             // 403 UA variant above already had its chance). Failover
             // to another copy or honest error.
             Guard.count("player.error.permanent");
-            if (switchToAlternative()) return;
+            // Codec failure: fail over AVC-first (HEVC copies last);
+            // DRM/container/manifest/audio/text keep the plain order.
+            if (switchToAlternative(false,
+                    StreamErrors.isCodecFailure(detail))) return;
             showStreamError(streamErrorMessage(kind, detail), detail);
             return;
         }

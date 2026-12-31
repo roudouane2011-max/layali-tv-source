@@ -114,6 +114,9 @@ public class Catalog {
 
     public static void setPlaybackActive(boolean active) {
         playbackActive = active;
+        // Visible-channel probe stops during playback (v1.145): it
+        // must never compete for connection slots with the stream.
+        if (active) ChannelHealthProbe.cancelAll();
         if (!active) Guard.log(Level.INFO, "catalog", "background load resumed");
     }
 

@@ -78,6 +78,24 @@ public final class StreamErrors {
         return "unknown";
     }
 
+    /**
+     * True video codec/decoder failure (owner v1.145): the failover
+     * order avoids HEVC copies and the track selector prefers AVC.
+     * DRM, container and manifest parsing, and audio/text renderer
+     * failures are NOT codec verdicts — an H264 copy cannot heal
+     * them, and they keep their own recovery paths.
+     */
+    public static boolean isCodecFailure(String errorCodeName) {
+        String n = errorCodeName == null ? ""
+                : errorCodeName.toUpperCase(java.util.Locale.ROOT);
+        if (n.contains("DRM") || n.contains("PARSING_CONTAINER")
+                || n.contains("PARSING_MANIFEST")
+                || n.contains("AUDIO_TRACK") || n.contains("TEXT_TRACK"))
+            return false;
+        return n.contains("DECODER") || n.contains("DECODING")
+                || n.contains("CODEC");
+    }
+
     /** Audio-renderer failure (init/write): the picture can continue
      *  with the audio track disabled instead of killing the stream. */
     public static boolean isAudioTrackError(String errorCodeName) {

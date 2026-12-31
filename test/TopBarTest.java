@@ -28,6 +28,16 @@ public class TopBarTest {
                 && acct.contains("SettingsActivity.class"));
         check("no side rail", !nav.contains("buildRail") && !nav.contains("railScroll")
                 && nav.contains("buildTopBar"));
+        check("tv text sections no section icons (v1.145)",
+                nav.contains("addSection(a, st, bar, R.string.nav_home, TAB_HOME)")
+                && !nav.contains("TAB_HOME, R.drawable.ic_nav_home")
+                && !nav.contains("SIDEBAR_GLASS")
+                && !nav.contains("SIDEBAR_WIDTH_DP"));
+        check("top bar full width + scrim top + content padding",
+                nav.contains("MATCH, dp(a, TopBarPolicy.TOPBAR_HEIGHT_DP), Gravity.TOP")
+                && nav.contains("GradientDrawable.Orientation.TOP_BOTTOM")
+                && nav.contains("if (!fullBleedTop)")
+                && nav.contains("content.getPaddingTop() + dp(a, TopBarPolicy.TOPBAR_HEIGHT_DP)"));
         check("search + R in bar, ring preserved", nav.contains("ic_nav_search")
                 && nav.contains("sourceHealthColor()")
                 && nav.contains("ringBg.setStroke(dp(c, 2), sourceHealthColor())"));
@@ -122,7 +132,9 @@ public class TopBarTest {
                 && desc.length()<=62);
         check("meta group year dedupe", HeroPolicy.cleanGroup("Horor 2026","2026").equals("Horror"));
         check("hero action chain", carousel.contains("heroKeyAction"));
-        check("rotation pauses on focus", carousel.contains("if (hasFocus())"));
+        check("tv rotation even focused, phone holds (v1.145)",
+                carousel.contains("if (!tv && hasFocus())")
+                && carousel.contains("restoreHeldFocus(heldAction, heldChip)"));
         check("preload next only", carousel.contains("prefetchBackdrop")
                 && carousel.contains("(cur + 1) % items.size()"));
         check("mini hero no focus stops", mini.contains("FOCUS_BLOCK_DESCENDANTS")
@@ -148,8 +160,8 @@ public class TopBarTest {
         check("hero no circular arrows, dots+remote kept", !carousel.contains("pagerArrow")
                 && !carousel.contains("arrowBg") && carousel.contains("buildDots")
                 && carousel.contains("dispatchKeyEvent"));
-        check("version 1.144/145", read("version.properties").contains("versionName=1.144")
-                && read("version.properties").contains("versionCode=145"));
+        check("version 1.145/146", read("version.properties").contains("versionName=1.145")
+                && read("version.properties").contains("versionCode=146"));
         System.out.println("TopBarTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }

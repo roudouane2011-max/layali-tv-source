@@ -132,7 +132,19 @@ public class HomeLiveLayoutTest {
         check("art contain fitCenter", art.contains("logoContain")
                 && art.contains("ImageView.ScaleType.FIT_CENTER"));
 
-        // v1.118 home composition: Hero -> Continue -> Matches -> Trending
+        // v1.145 home composition TV: Hero -> Matches -> Trending -> Continue
+        check("home tv visual order match,trend,cw",
+            home.contains("discoveryBox.addView(matchRowBox, at,")
+            && home.contains("discoveryBox.addView(trendBox, at + 1,")
+            && home.contains("discoveryBox.addView(cwBox, at + 2,"));
+        check("live flat focus no zoom (v1.145)",
+            live.contains("Theme.focusFxFlat(ci.tv, 22)")
+            && live.contains("Theme.flatFocusBorder")
+            && !live.contains("scaleX(has ?")
+            && !live.contains("setElevation(has ?"));
+        check("live recycle reset flat",
+            live.contains("onViewRecycled")
+            && live.contains("Theme.resetFlatTransform(holder.itemView)"));
         check("home trend row", home.contains("buildTrendRow")
             && home.contains("home_trend")
             && !home.contains("buildNewsRow")

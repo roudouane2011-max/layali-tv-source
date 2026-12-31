@@ -65,7 +65,10 @@ public final class CatalogAlternatives extends Catalog {
                 if (rows.size() > 1) {
                     Map<String, long[]> health = healthSnapshot;
                     rows.sort((a, b) -> Double.compare(CatalogHealth.repScore(health, b), CatalogHealth.repScore(health, a)));
-                    return Collections.unmodifiableList(rows.size() > 4 ? rows.subList(0, 4) : rows);
+                    // Cap 4, but never truncate away the only non-HEVC
+                    // copy (owner v1.145 codec failover needs it).
+                    return Collections.unmodifiableList(
+                            FallbackPolicy.protectNonHevc(rows, 4));
                 }
             } catch (Throwable ignored) {
                 // DB unavailable: unique as far as we know

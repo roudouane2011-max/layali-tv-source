@@ -33,12 +33,14 @@ import java.util.WeakHashMap;
  *    (owner approved 2026-12-23: home, live, movies, series, account;
  *    account fifth behind the R circle with its source-status ring,
  *    Settings inside Account — see phone.PhonePolicy);
- *  - TV: Stitch VIP replica (owner order 2026-12-30, exact model):
- *    right glass SIDEBAR over the full-bleed Hero — crescent + Layali,
- *    icon+label sections, search, R account with source-status ring.
- *    Purple glow on focus, gold VIP for current section. Up/Down move
- *    in the sidebar, Left enters content, Right edge stays. Sections
- *    switch on OK only, never on focus pass.
+ *  - TV: floating transparent TOP BAR over the full-bleed scene
+ *    (owner order 2026-12-31, v1.145: glass sidebar reverted) —
+ *    crescent identity, TEXT sections (no section icons), search icon,
+ *    R account icon with its source-status ring. No side rail, no
+ *    glass panel. Gold marks the current section only (thin
+ *    underline); the focused item is white. Left/Right move in the
+ *    bar, Down enters content, Up stays. Sections switch on OK only,
+ *    never on focus pass.
  */
 public final class AppNav {
     public static final String TAB_HOME = "home";
@@ -66,6 +68,7 @@ public final class AppNav {
     private static final class NavState {
         final List<Item> items = new ArrayList<>();
         boolean tv;
+        boolean liveNoZoom; // Live screen: R focus is colour/border only
         String activeTab;
         String searchMode;
         // Weak refs ONLY: STATES is keyed by the root view in a
@@ -125,6 +128,7 @@ public final class AppNav {
                             boolean fullBleedTop, String searchMode) {
         NavState st = new NavState();
         st.tv = UiAdaptive.isTV(a);
+        st.liveNoZoom = TAB_LIVE.equals(active);
         st.contextRef = weak((Context) a);
         st.searchMode = searchMode;
         View root;
@@ -133,33 +137,33 @@ public final class AppNav {
             Theme.noClip(frame); // focused hub/bar items never clipped
             Theme.applyBackground(frame);
             content.setBackground(null); // shell owns the ONE background
-            // Stitch: Hero/content full-bleed behind translucent sidebar;
-            // reserve sidebar width on the right so rows never hide under it.
-            content.setPadding(content.getPaddingLeft(), content.getPaddingTop(),
-                    content.getPaddingRight() + dp(a, DesignTokens.SIDEBAR_WIDTH_DP),
-                    content.getPaddingBottom());
+            if (!fullBleedTop) {
+                content.setPadding(content.getPaddingLeft(),
+                        content.getPaddingTop() + dp(a, TopBarPolicy.TOPBAR_HEIGHT_DP),
+                        content.getPaddingRight(), content.getPaddingBottom());
+            }
             frame.addView(content, new FrameLayout.LayoutParams(MATCH, MATCH));
-            // Purple gradient scrim behind the floating bar only (agents'
-            // formula): scrolled content passing under the transparent bar
-            // is dimmed so section labels stay readable; no solid panel.
+            // Purple gradient scrim behind the floating top bar only:
+            // scrolled content passing under the transparent bar is
+            // dimmed so section labels stay readable; no solid panel.
             View scrim = new View(a);
             GradientDrawable scrimBg = new GradientDrawable(
-                    GradientDrawable.Orientation.RIGHT_LEFT,
+                    GradientDrawable.Orientation.TOP_BOTTOM,
                     new int[]{DesignTokens.COLOR_B32A154C, DesignTokens.COLOR_592A154C, DesignTokens.COLOR_002A154C});
             scrim.setBackground(scrimBg);
             scrim.setFocusable(false);
             scrim.setClickable(false);
-            // Scroll-driven alpha (v1.59): at rest the scene/page shows
-            // through untouched; the scrim only fades in as content
-            // scrolls under the bar. No always-on double-dark band.
+            // Scroll-driven alpha: at rest the scene/page shows through
+            // untouched; the scrim only fades in as content scrolls
+            // under the bar. No always-on double-dark band.
             scrim.setAlpha(0f);
             st.scrimRef = weak(scrim);
             attachScrimScroll(a, st, content);
-            frame.addView(scrim, new FrameLayout.LayoutParams(
-                    dp(a, DesignTokens.SIDEBAR_WIDTH_DP + 40), MATCH, Gravity.RIGHT));
+            frame.addView(scrim, new FrameLayout.LayoutParams(MATCH,
+                    dp(a, TopBarPolicy.TOPBAR_HEIGHT_DP + 28), Gravity.TOP));
             View bar = buildTopBar(a, st);
             FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
-                    dp(a, DesignTokens.SIDEBAR_WIDTH_DP), MATCH, Gravity.RIGHT);
+                    MATCH, dp(a, TopBarPolicy.TOPBAR_HEIGHT_DP), Gravity.TOP);
             frame.addView(bar, blp);
             st.hostRef = weak(content);
             root = frame;
@@ -484,41 +488,46 @@ public final class AppNav {
 
     private static LinearLayout buildTopBar(final Activity a, final NavState st) {
         LinearLayout bar = new LinearLayout(a);
-        bar.setOrientation(LinearLayout.VERTICAL);
-        bar.setGravity(Gravity.CENTER_HORIZONTAL);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        // Reading direction mirrors the whole bar: Arabic sections start
+        // from the right with search/R opposite; English the mirror.
         bar.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
-        GradientDrawable glass = Theme.rounded(a, DesignTokens.SIDEBAR_GLASS, 0);
-        glass.setStroke(dp(a, 1), DesignTokens.GLOW_SOFT);
-        bar.setBackground(glass); // Stitch right glass sidebar
-        bar.setPadding(dp(a, 8), dp(a, 28), dp(a, 8), dp(a, 24));
+        bar.setBackground(null); // floating over the scene: no panel/frame/glass
+        bar.setPadding(dp(a, 48), 0, dp(a, 48), 0);
         Theme.noClip(bar);
+
+        // Crescent identity (click = Home; not a D-pad stop).
         ImageView crescent = new ImageView(a);
         crescent.setImageResource(R.drawable.layali_crescent);
+        crescent.setBackground(null);
         crescent.setContentDescription("Layali");
         crescent.setFocusable(false);
         crescent.setClickable(true);
         crescent.setOnClickListener(v -> go(a, TAB_HOME));
-        bar.addView(crescent, new LinearLayout.LayoutParams(dp(a, 44), dp(a, 44)));
-        TextView brand = Theme.text(a, "Layali", 15, Theme.TEXT, true);
-        brand.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams brlp = new LinearLayout.LayoutParams(WRAP, WRAP);
-        brlp.bottomMargin = dp(a, 22);
-        bar.addView(brand, brlp);
-        addSection(a, st, bar, R.string.nav_home, TAB_HOME, R.drawable.ic_nav_home);
-        addSection(a, st, bar, R.string.nav_live, TAB_LIVE, R.drawable.ic_nav_live);
-        addSection(a, st, bar, R.string.nav_movies, TAB_MOVIES, R.drawable.ic_nav_movies);
-        addSection(a, st, bar, R.string.nav_series, TAB_SERIES, R.drawable.ic_nav_series);
-        addSection(a, st, bar, R.string.nav_fav, TAB_FAV, R.drawable.ic_nav_fav);
-        addSection(a, st, bar, R.string.nav_guide, TAB_GUIDE, R.drawable.ic_nav_guide);
-        bar.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1f));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(a, 34), dp(a, 34));
+        clp.setMarginEnd(dp(a, 10));
+        bar.addView(crescent, clp);
+
+        // Text sections only (owner v1.145): no section icons.
+        addSection(a, st, bar, R.string.nav_home, TAB_HOME);
+        addSection(a, st, bar, R.string.nav_live, TAB_LIVE);
+        addSection(a, st, bar, R.string.nav_movies, TAB_MOVIES);
+        addSection(a, st, bar, R.string.nav_series, TAB_SERIES);
+        addSection(a, st, bar, R.string.nav_fav, TAB_FAV);
+        addSection(a, st, bar, R.string.nav_guide, TAB_GUIDE);
+
+        bar.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        // Search icon (scoped when the section declares a mode).
         final Item search = new Item();
         search.tab = "search";
         FrameLayout searchHolder = new FrameLayout(a);
         Theme.noClip(searchHolder);
         search.holder = searchHolder;
-        search.icon = Theme.icon(a, R.drawable.ic_nav_search, 22, Theme.MUTED);
+        search.icon = Theme.icon(a, R.drawable.ic_nav_search, 20, Theme.MUTED);
         searchHolder.addView(search.icon, new FrameLayout.LayoutParams(
-                dp(a, 24), dp(a, 24), Gravity.CENTER));
+                dp(a, 22), dp(a, 22), Gravity.CENTER));
         searchHolder.setContentDescription(a.getString(R.string.search_hint));
         barFocusFx(st, search);
         searchHolder.setOnClickListener(v -> {
@@ -527,71 +536,78 @@ public final class AppNav {
             i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
             a.startActivity(i);
         });
-        bar.addView(searchHolder, new LinearLayout.LayoutParams(MATCH, dp(a, 52)));
+        bar.addView(searchHolder, new LinearLayout.LayoutParams(dp(a, 44), MATCH));
         st.items.add(search);
+
+        // R account icon with the source-status ring (meaning preserved
+        // exactly). Settings lives inside this page. In Live the R
+        // focus is flat (owner v1.145: no zoom in Live) — colour plus
+        // an internal gold border inset, no scale/translation/elevation.
         final Item account = new Item();
         account.tab = "account";
         View hub = accountHub(a, true);
         st.accountHubRef = weak(hub);
         account.holder = hub;
         hub.setOnFocusChangeListener((v, f) -> {
-            v.setBackground(f ? Theme.glassFocus(a, 16) : null);
-            v.animate().scaleX(f ? 1.08f : 1f).scaleY(f ? 1.08f : 1f)
-                    .setDuration(Theme.FOCUS_MS).start();
+            if (st.liveNoZoom) {
+                v.animate().cancel();
+                v.setScaleX(1f); v.setScaleY(1f);
+                v.setTranslationX(0f); v.setTranslationY(0f);
+                v.setTranslationZ(0f); v.setElevation(0f);
+                v.setBackground(f ? Theme.flatFocusBorder(a, 16) : null);
+            } else {
+                v.setBackground(null);
+                v.animate().scaleX(f ? 1.08f : 1f).scaleY(f ? 1.08f : 1f)
+                        .setDuration(Theme.FOCUS_MS).start();
+            }
         });
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(WRAP, WRAP);
-        hlp.topMargin = dp(a, 10);
-        hlp.gravity = Gravity.CENTER_HORIZONTAL;
+        hlp.setMarginStart(dp(a, 6));
         bar.addView(hub, hlp);
         st.items.add(account);
         return bar;
     }
 
     private static void addSection(final Activity a, final NavState st,
-                                   LinearLayout bar, int labelRes, final String tab,
-                                   int iconRes) {
+                                   LinearLayout bar, int labelRes, final String tab) {
         final Item it = new Item();
         it.tab = tab;
-        LinearLayout holder = new LinearLayout(a);
-        holder.setOrientation(LinearLayout.VERTICAL);
-        holder.setGravity(Gravity.CENTER);
-        holder.setPadding(dp(a, 4), dp(a, 9), dp(a, 4), dp(a, 9));
+        FrameLayout holder = new FrameLayout(a);
         Theme.noClip(holder);
         it.holder = holder;
-        it.icon = Theme.icon(a, iconRes, 24, Theme.MUTED);
-        holder.addView(it.icon, new LinearLayout.LayoutParams(dp(a, 24), dp(a, 24)));
-        it.label = Theme.text(a, a.getString(labelRes), 12, Theme.MUTED, false);
+        it.label = Theme.text(a, a.getString(labelRes), TopBarPolicy.LABEL_SP,
+                Theme.MUTED, false);
         it.label.setGravity(Gravity.CENTER);
         it.label.setSingleLine(true);
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(WRAP, WRAP);
-        llp.topMargin = dp(a, 4);
+        it.label.setIncludeFontPadding(false);
+        it.label.setShadowLayer(dp(a, 6), 0, dp(a, 1), DesignTokens.COLOR_9912071F);
+        FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(
+                WRAP, WRAP, Gravity.CENTER);
+        llp.setMargins(dp(a, 13), 0, dp(a, 13), dp(a, 3));
         holder.addView(it.label, llp);
+        // Thin gold underline: current section only.
         it.underline = new View(a);
         it.underline.setBackgroundColor(Theme.GOLD);
-        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(dp(a, 26), Math.max(2, dp(a, 2)));
-        ulp.topMargin = dp(a, 4);
-        ulp.gravity = Gravity.CENTER_HORIZONTAL;
+        FrameLayout.LayoutParams ulp = new FrameLayout.LayoutParams(
+                dp(a, 26), Math.max(2, dp(a, 2)), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        ulp.bottomMargin = dp(a, 3);
         holder.addView(it.underline, ulp);
         holder.setContentDescription(a.getString(labelRes));
         barFocusFx(st, it);
         holder.setOnClickListener(v -> {
             if (tab.equals(st.activeTab)) enterContent(st);
-            else go(a, tab);
+            else go(a, tab); // switch on OK only, never on focus pass
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
-        lp.bottomMargin = dp(a, 4);
-        bar.addView(holder, lp);
+        bar.addView(holder, new LinearLayout.LayoutParams(WRAP, MATCH));
         st.items.add(it);
     }
 
-    /** Focused sidebar item: Stitch purple glow glass + scaled. */
+    /** Focused bar item: white + scaled. No fill, frame or glow. */
     private static void barFocusFx(final NavState st, final Item it) {
         it.holder.setFocusable(true);
         it.holder.setClickable(true);
         it.holder.setOnFocusChangeListener((v, f) -> {
-            v.setBackground(f ? Theme.glassFocus(v.getContext(), 16) : null);
-            v.setElevation(f ? dp(v.getContext(), 16) : 0f);
-            v.animate().scaleX(f ? 1.06f : 1f).scaleY(f ? 1.06f : 1f)
+            v.animate().scaleX(f ? 1.08f : 1f).scaleY(f ? 1.08f : 1f)
                     .setDuration(Theme.FOCUS_MS).start();
             if (it.icon != null) {
                 boolean on = it.tab != null && it.tab.equals(st.activeTab);
@@ -1110,7 +1126,7 @@ public final class AppNav {
                     && home.tryReturnToHero()) return true;
             if (inContent && key == TopBarPolicy.Key.BACK
                     && home.tryBackScrollTop()) return true;
-            if (barItem != null && key == TopBarPolicy.Key.LEFT
+            if (barItem != null && key == TopBarPolicy.Key.DOWN
                     && home.tryEnterHero()) return true;
         }
         // Movies/Series full-screen Hero (owner 2026-12-17): Up from
@@ -1187,9 +1203,9 @@ public final class AppNav {
             switch (result.action) {
                 case MOVE_WITHIN: {
                     int idx = st.items.indexOf(barItem);
-                    int to = idx + (key == TopBarPolicy.Key.DOWN ? 1 : -1);
-                    if (to >= 0 && to < st.items.size())
-                        st.items.get(to).holder.requestFocus();
+                    int to = NavPolicy.rowTarget(idx, st.items.size(),
+                            rtl, key == TopBarPolicy.Key.LEFT);
+                    if (to >= 0) st.items.get(to).holder.requestFocus();
                     return true; // focus pass never switches section
                 }
                 case ENTER:

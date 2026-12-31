@@ -115,3 +115,5 @@ MemoryTrimPolicy
 GridColumnsPolicy
 LiveCardPolicy
 LiveGridPolicy
+
+LiveProbePolicy

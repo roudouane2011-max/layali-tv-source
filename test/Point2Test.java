@@ -129,6 +129,23 @@ public class Point2Test {
         check("container unknown is not codec message", StreamErrors.isContainerUnknown("ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED")&&StreamErrors.messageKey(StreamErrors.Kind.PERMANENT_CODEC,"ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED").equals("err_container"));
         check("decoder stays codec message", StreamErrors.messageKey(StreamErrors.Kind.PERMANENT_CODEC,"ERROR_CODE_DECODER_INIT_FAILED").equals("err_codec"));
         check("manifest message", StreamErrors.messageKey(StreamErrors.Kind.PERMANENT_CODEC,"ERROR_CODE_PARSING_MANIFEST_MALFORMED").equals("err_manifest"));
+        // ---- codec failure verdict (v1.145 avoidHevc trigger)
+        check("decoder init is codec failure",
+            StreamErrors.isCodecFailure("ERROR_CODE_DECODER_INIT_FAILED"));
+        check("decoding format is codec failure",
+            StreamErrors.isCodecFailure("ERROR_CODE_DECODING_FORMAT_UNSUPPORTED"));
+        check("drm not codec failure",
+            !StreamErrors.isCodecFailure("ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED"));
+        check("container not codec failure",
+            !StreamErrors.isCodecFailure("ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED"));
+        check("manifest not codec failure",
+            !StreamErrors.isCodecFailure("ERROR_CODE_PARSING_MANIFEST_MALFORMED"));
+        check("audio not codec failure",
+            !StreamErrors.isCodecFailure("ERROR_CODE_AUDIO_TRACK_INIT_FAILED"));
+        check("text not codec failure",
+            !StreamErrors.isCodecFailure("ERROR_CODE_TEXT_TRACK_INIT_FAILED"));
+        check("network not codec failure",
+            !StreamErrors.isCodecFailure("ERROR_CODE_IO_NETWORK_CONNECTION_FAILED"));
         System.out.println("Point2Test " + pass + "/" + (pass + fail));
         if (fail > 0) System.exit(1);
     }

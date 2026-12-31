@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Fixed Home row ladder (owner 2026-12-26): Down from the Hero always
- * lands on the first present row in the order Continue Watching ->
- * Upcoming matches -> Trending, then steps in that same order; Up
+ * Fixed Home row ladder (owner 2026-12-31, v1.145): Down from the Hero
+ * always lands on the first present row in the order Upcoming matches
+ * -> Trending -> Continue Watching, then steps in that same order; Up
  * walks back and leaves to the Hero from the first row. Presence is
  * content-based (a row with cards), never visibility/tag timing, so
  * builders finishing in any order cannot change the ladder.
@@ -23,9 +23,9 @@ public final class HomeRowPolicy {
                                        boolean hasMatches,
                                        boolean hasTrend) {
         List<Integer> out = new ArrayList<>(3);
-        if (hasContinue) out.add(ROW_CONTINUE);
         if (hasMatches) out.add(ROW_MATCHES);
         if (hasTrend) out.add(ROW_TREND);
+        if (hasContinue) out.add(ROW_CONTINUE);
         return out;
     }
 

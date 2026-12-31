@@ -33,8 +33,8 @@ public class SettingsTest {
         check("diag merged telemetry", diag.contains("set_telemetry")&&diag.contains("set_telemetry_send_now")&&diag.contains("telemetryLastLine"));
         check("player uses subsize", player.contains("SettingsPolicy.subtitleDp"));
         check("rail clean", nav.contains("TAB_HOME")&&nav.contains("ic_nav_settings")&&nav.contains("AccountActivity.class"));
-        check("version 1.144/145", read("version.properties").contains("versionName=1.144")
-                && read("version.properties").contains("versionCode=145"));
+        check("version 1.145/146", read("version.properties").contains("versionName=1.145")
+                && read("version.properties").contains("versionCode=146"));
         check("cat quran first variants", CategoryOrderPolicy.rank("Quran")==0&&CategoryOrderPolicy.rank("القرآن الكريم")==0&&CategoryOrderPolicy.rank("قران")==0&&CategoryOrderPolicy.rank("QURAN TV")==0);
         check("cat nature after quran", CategoryOrderPolicy.rank("Nature")==5&&CategoryOrderPolicy.rank("الطبيعة والمناظر")==5&&CategoryOrderPolicy.rank("Landscapes")==5);
         check("cat bein sports variants", CategoryOrderPolicy.rank("beIN SPORTS")==10&&CategoryOrderPolicy.rank("Bein Sport HD")==10&&CategoryOrderPolicy.rank("بين سبورت")==10&&CategoryOrderPolicy.rank("BEIN Sports Arabic")==10);
@@ -46,7 +46,7 @@ public class SettingsTest {
         check("cat order + none hidden", out.size()==7&&out.get(0).equals("القرآن الكريم")&&out.get(1).equals("بين سبورت")&&out.get(2).equals("beIN Entertainment")&&(out.get(3).equals("Arabic")||out.get(3).equals("Algeria"))&&out.contains("France")&&out.contains("Kids"));
         check("ring clearance inside card", live.contains("card.setPadding(dp(9), dp(6), dp(9), 0)")&&browse.contains("card.setPadding(dp(9), dp(9), dp(9), 0)")&&live.contains("plate.setClipToPadding(false)"));
         check("3d lift replaces ring", theme.contains("3D lift")&&theme.contains("translationZ"));
-        check("no settings icon in tv sidebar", !nav.contains("addSection(a, st, bar, R.string.btn_settings"));
+        check("no settings icon in tv top bar", !nav.contains("addSection(a, st, bar, R.string.btn_settings"));
         check("diagnostics pinned first, one entry", set.indexOf("R.string.set_diag,")>0&&set.indexOf("R.string.set_diag,")<set.indexOf("R.string.m_quality,")&&set.split("R.string.set_diag,",-1).length==2);
         check("grid model 27 + preserved", set.contains("m_quality")&&set.contains("m_catorder")&&set.contains("m_reset")&&set.contains("set_buffer")&&set.contains("set_display_ui"));
         check("no standalone add-source in settings", !set.contains("m_addsource")&&!set.contains("SourceActivity.class"));

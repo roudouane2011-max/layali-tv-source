@@ -176,9 +176,10 @@ public class PhoneUiTest {
         check("touch target item min height", nav.contains("setMinimumHeight(dp(c, 56))"));
 
         // ---- TV guards: top bar sections + remote ladder intact
-        check("tv top bar sections intact",
-                nav.contains("addSection(a, st, bar, R.string.nav_home, TAB_HOME, R.drawable.ic_nav_home)")
-                && nav.contains("addSection(a, st, bar, R.string.nav_guide, TAB_GUIDE, R.drawable.ic_nav_guide)"));
+        check("tv top bar text sections intact (v1.145, no icons)",
+                nav.contains("addSection(a, st, bar, R.string.nav_home, TAB_HOME)")
+                && nav.contains("addSection(a, st, bar, R.string.nav_guide, TAB_GUIDE)")
+                && !nav.contains("TAB_HOME, R.drawable.ic_nav_home"));
         check("tv no settings section",
                 !nav.contains("addSection(a, st, bar, R.string.btn_settings"));
         check("remote ladder intact",
@@ -186,9 +187,9 @@ public class PhoneUiTest {
                 && nav.contains("installTopBarFocus(a, st)"));
 
         // ---- identity
-        check("version 1.144/145",
-                read("version.properties").contains("versionName=1.144")
-                && read("version.properties").contains("versionCode=145"));
+        check("version 1.145/146",
+                read("version.properties").contains("versionName=1.145")
+                && read("version.properties").contains("versionCode=146"));
 
         System.out.println("PhoneUiTest: " + pass + " passed, " + fail + " failed");
         if (fail > 0) System.exit(1);

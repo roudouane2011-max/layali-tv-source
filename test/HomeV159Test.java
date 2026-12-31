@@ -144,7 +144,9 @@ public class HomeV159Test {
         check("no golden ring home rows (owner: 3D, no yellow edges)", !home.contains("GoldenRingView"));
         check("scrim scroll-driven", nav.contains("setAlpha(0f)")
                 && nav.contains("attachScrimScroll"));
-        check("sidebar width token", nav.contains("SIDEBAR_WIDTH_DP"));
+        check("top bar height token, no sidebar (v1.145)",
+                nav.contains("TopBarPolicy.TOPBAR_HEIGHT_DP")
+                && !nav.contains("SIDEBAR_WIDTH_DP"));
         check("dots holder 30", carousel.contains("dp(getContext(), 30)"));
         check("overview 110 + 3 lines", carousel.contains("truncateWords(meta.overview, 110)")
                 && hero.contains("desc.setMaxLines(tv ? 3 : 2)"));

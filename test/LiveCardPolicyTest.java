@@ -1,5 +1,8 @@
 package dev.layali.tv;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -168,6 +171,36 @@ public final class LiveCardPolicyTest {
                 "h.tv".equals(LiveCardPolicy.safeOrigin("https://user:secret@h.tv/x/y")));
         check("null is empty", "".equals(LiveCardPolicy.safeOrigin(null)));
         check("no password leaks", !LiveCardPolicy.safeOrigin("http://a.tv/get.php?password=p1").contains("p1"));
+
+        // ---- v1.145 flat focus wiring: cards/chips/R, recycle reset
+        String live = "", nav = "", theme = "";
+        try {
+            String pkg = "app/src/main/java/dev/layali/tv/";
+            live = new String(Files.readAllBytes(
+                    Paths.get(pkg + "LiveActivity.java")), StandardCharsets.UTF_8);
+            nav = new String(Files.readAllBytes(
+                    Paths.get(pkg + "AppNav.java")), StandardCharsets.UTF_8);
+            theme = new String(Files.readAllBytes(
+                    Paths.get(pkg + "Theme.java")), StandardCharsets.UTF_8);
+        } catch (Exception ignored) {}
+        check("live card flat, no zoom transforms",
+                live.contains("Theme.resetFlatTransform(v)")
+                        && live.contains("Theme.flatFocusBorder")
+                        && !live.contains("scaleX(has ?")
+                        && !live.contains("translationY(has ?")
+                        && !live.contains("setElevation(has ?"));
+        check("live chips + R flat",
+                live.contains("Theme.focusFxFlat(ci.tv, 22)")
+                        && live.contains("Theme.focusFxFlat(accountHub, 16)")
+                        && nav.contains("st.liveNoZoom")
+                        && nav.contains("Theme.flatFocusBorder(a, 16)"));
+        check("flat border is inset inside bounds",
+                theme.contains("InsetDrawable")
+                        && theme.contains("focusFxFlat"));
+        check("recycle reset clears bg/foreground/transform",
+                live.contains("onViewRecycled")
+                        && live.contains("holder.itemView.setBackground(null)")
+                        && live.contains("holder.itemView.setForeground(null)"));
 
         System.out.println("LiveCardPolicyTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);

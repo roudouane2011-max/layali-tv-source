@@ -15,15 +15,15 @@ public final class NavPolicyTest {
         return NavPolicy.transition(z, k, rtl, flags);
     }
     public static void main(String[] args) {
-        // TOP ladder
-        eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.DOWN, true, 0).action,
-           NavPolicy.Action.MOVE_WITHIN, "sidebar down moves");
-        eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.UP, true, 0).action,
-           NavPolicy.Action.MOVE_WITHIN, "sidebar up moves");
+        // TOP ladder (v1.145 text top bar, sidebar reverted)
         eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.LEFT, true, 0).action,
-           NavPolicy.Action.ENTER, "sidebar left enters");
+           NavPolicy.Action.MOVE_WITHIN, "topbar left moves");
         eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.RIGHT, true, 0).action,
-           NavPolicy.Action.STAY, "sidebar right stays");
+           NavPolicy.Action.MOVE_WITHIN, "topbar right moves");
+        eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.DOWN, true, 0).action,
+           NavPolicy.Action.ENTER, "topbar down enters");
+        eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.UP, true, 0).action,
+           NavPolicy.Action.STAY, "topbar up stays");
         eq(t(NavPolicy.Zone.TOP, NavPolicy.Key.LEFT, true, 0).consume,
            true, "top left consumed (no section switch)");
         // GRID edges never wrap / never jump to top bar sideways
