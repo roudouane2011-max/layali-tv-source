@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> In development: **v1.145 (146)** (code only, not built/installed yet); last installed build v1.144 (145), minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.145 (146)** signed and installed on the owner's TV (data preserved); minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -299,9 +299,9 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 
 | التعديل | الملف | الحالة |
 |---|---|---|
-| إلغاء الشريط الجانبي الزجاجي للتلفاز: شريط علوي نصي كامل العرض بلا أيقونات أقسام (بحث + R باقيان)، Hero يدور على التلفاز حتى مع التركيز، سلّم Home: مباريات ← ترند ← أكمل | `AppNav.java`، `NavPolicy.java`، `HeroCarousel.java`، `HomeRowPolicy.java` | كود فقط — لم يُبنَ ولم يُثبَّت بعد |
-| Live بلا زوم (بطاقات/رقائق/R: لون + حدّ ذهبي داخلي) وفحص صحة القنوات المرئية (خيطان، مضيف واحد، Range صغير، ميت فقط بعد فشلين حاسمين/3 مهلات، 403/429/456 لا تُميت، حارس كارثة >50%) | `LiveActivity.java`، `Theme.java`، `LiveProbePolicy.java` + `ChannelHealthProbe.java` (جديدان) | كود فقط — لم يُبنَ ولم يُثبَّت بعد |
-| فشل كودك HEVC يفضّل AVC: بعد مرحلة مفكّك 2، وترتيب بدائل AVC ← مجهول ← HEVC | `PlayerActivityLayer3.java`، `FallbackPolicy.java`، `StreamErrors.java` | كود فقط — لم يُبنَ ولم يُثبَّت بعد |
+| إلغاء الشريط الجانبي الزجاجي للتلفاز: شريط علوي نصي كامل العرض بلا أيقونات أقسام (بحث + R باقيان)، Hero يدور على التلفاز حتى مع التركيز، سلّم Home: مباريات ← ترند ← أكمل | `AppNav.java`، `NavPolicy.java`، `HeroCarousel.java`، `HomeRowPolicy.java` | بوابة 71/71 وCI أخضر؛ بناء موقّع مثبّت على تلفاز المالك والبيانات محفوظة؛ لقطات/حكم ريموت ومانيفست 146 ورفع المغلق بانتظار |
+| Live بلا زوم (بطاقات/رقائق/R: لون + حدّ ذهبي داخلي) وفحص صحة القنوات المرئية (خيطان، مضيف واحد، Range صغير، ميت فقط بعد فشلين حاسمين/3 مهلات، 403/429/456 لا تُميت، حارس كارثة >50%) | `LiveActivity.java`، `Theme.java`، `LiveProbePolicy.java` + `ChannelHealthProbe.java` (جديدان) | بوابة 71/71 وCI أخضر؛ بناء موقّع مثبّت على تلفاز المالك والبيانات محفوظة؛ لقطات/حكم ريموت ومانيفست 146 ورفع المغلق بانتظار |
+| فشل كودك HEVC يفضّل AVC: بعد مرحلة مفكّك 2، وترتيب بدائل AVC ← مجهول ← HEVC | `PlayerActivityLayer3.java`، `FallbackPolicy.java`، `StreamErrors.java` | بوابة 71/71 وCI أخضر؛ بناء موقّع مثبّت على تلفاز المالك والبيانات محفوظة؛ لقطات/حكم ريموت ومانيفست 146 ورفع المغلق بانتظار |
 
 ### 2026-12-30 — v1.144 (145): نسخة طبق نموذج Stitch VIP
 
@@ -389,7 +389,7 @@ remote_gate.ps1                   بوابة الريموت على أجهزة ا
 
 ## حالة المشروع بصراحة
 
-**v1.145 (146)** — كود فقط حتى الآن (لم يُبنَ ولم يُثبَّت): شريط علوي
+**v1.145 (146)** — بناء موقّع مثبّت على تلفاز المالك والبيانات محفوظة، بوابة 71/71 وCI أخضر: شريط علوي
 نصي للتلفاز بدل الشريط الجانبي، Hero دوّار مع التركيز، Live بلا زوم
 مع فحص صحة القنوات المرئية، وتفضيل AVC بعد فشل HEVC.
 
