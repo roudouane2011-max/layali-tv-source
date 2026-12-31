@@ -159,7 +159,7 @@
     <string name="src_refresh_one">تحديث هذا المصدر</string>
     <string name="src_enable">تشغيل</string>
     <string name="src_disable">إيقاف</string>
-    <string name="src_reorder_hint">اضغط مطولًا لإعادة الترتيب · OK يفتح الأفعال</string>
+    <string name="src_reorder_hint">OK أو ضغطة طويلة يفتح الأفعال · ⋮ تفتح الأفعال أيضًا</string>
     <string name="sources_title">مصادري</string>
     <string name="sources_add">إضافة مصدر جديد</string>
     <string name="sources_use">استخدام</string>
@@ -693,4 +693,16 @@
     <string name="sb_no_browser">لا متصفح على هذا الجهاز للدخول — اربط برمز الاقتران</string>
     <string name="pair_linked_sync_failed">تم الربط لكن فشلت المزامنة — اضغط المزامنة لإعادة المحاولة</string>
     <string name="pair_exchange_failed">تم التأكيد لكن فشل الربط — جارٍ إعادة المحاولة…</string>
+    <string name="src_type_label">نوع السيرفر</string>
+    <string name="src_bulk_delete">حذف متعدد</string>
+    <string name="src_bulk_none">لا مصادر ميتة أو فاشلة أو منتهية.</string>
+    <string name="src_bulk_title">حذف مصادر</string>
+    <string name="src_bulk_confirm">حذف %1$d مصدرًا مختارًا؟</string>
+    <string name="src_bulk_done">حُذف %1$d مصدرًا</string>
+    <string name="src_reason_dead">ميت</string>
+    <string name="src_reason_failed">فشل %1$d مرات</string>
+    <string name="src_reason_expired">منتهي الصلاحية</string>
+    <string name="src_fail_alert_title">مصادر تفشل تكرارًا</string>
+    <string name="src_fail_alert_msg">هذه المصادر فشل اتصالها 3 مرات أو أكثر:\n%1$s\nتحذفها؟</string>
+    <string name="src_later">لاحقًا</string>
 </resources>

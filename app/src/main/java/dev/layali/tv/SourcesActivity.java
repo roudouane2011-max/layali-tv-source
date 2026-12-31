@@ -44,6 +44,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
 
     private RecyclerView sourceList;
     private boolean sourcesFocusedOnce;
+    private boolean failAlertShown;
     private SourceAdapter sourceAdapter;
     private ItemTouchHelper touchHelper;
     private TextView emptyText, summaryText;
@@ -67,14 +68,14 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
     private int keyDragPos = -1;
     private int lastListPos = 0; // remote return point list<->form/search
     private SourceAdapter.VH pendingGrabHolder;
-    private final Runnable keyGrabTask = new Runnable() {
+    private final Runnable longPressTask = new Runnable() {
         @Override public void run() {
             if (pendingGrabHolder != null && pendingGrabHolder.itemView.hasFocus()) {
                 int p = pendingGrabHolder.getBindingAdapterPosition();
-                if (p >= 0) {
-                    keyDragPos = p;
-                    setLifted(pendingGrabHolder.itemView, true);
-                    pendingGrabHolder.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                if (p >= 0 && p < visibleSources.size()) {
+                    pendingGrabHolder.itemView.performHapticFeedback(
+                            HapticFeedbackConstants.LONG_PRESS);
+                    showActions(allSources.indexOf(visibleSources.get(p)));
                 }
             }
             pendingGrabHolder = null;
@@ -254,6 +255,9 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         healthBtn.setOnClickListener(v ->
                 startActivity(new Intent(SourcesActivity.this, HealthActivity.class)));
         if (tv) topRow.addView(healthBtn); else actionsRow.addView(healthBtn);
+        TextView bulkBtn = Theme.pill(this, getString(R.string.src_bulk_delete), false);
+        bulkBtn.setOnClickListener(v -> showBulkDelete());
+        if (tv) topRow.addView(bulkBtn); else actionsRow.addView(bulkBtn);
         if (!tv) {
             accountHub = AppNav.accountHub(this);
             topRow.addView(accountHub);
@@ -435,6 +439,117 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             emptyText.setText(allSources.isEmpty() ? R.string.sources_empty : R.string.state_no_results);
             emptyText.setVisibility(visibleSources.isEmpty() ? View.VISIBLE : View.GONE);
         }
+        maybeFailAlert();
+    }
+
+    /** Owner 2026-12-31: a source failing 3+ times in a row raises
+     *  one alert per visit asking before any deletion (never silent). */
+    private void maybeFailAlert() {
+        if (failAlertShown || isFinishing()) return;
+        final java.util.List<Integer> bad = new ArrayList<>();
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < allSources.size(); i++) {
+            Source src = allSources.get(i);
+            StoreHealth.SourceStatus ss =
+                    StoreHealth.sourceStatus(CatalogHealth.sourceKey(src));
+            if (src.enabled && ss != null
+                    && SourceCleanupPolicy.needsAlert(ss.fails)) {
+                bad.add(i);
+                if (names.length() > 0) names.append("\n");
+                names.append("\u2022 ")
+                        .append(CatalogSources.safeSourceLabel(src))
+                        .append(" (").append(ss.fails).append(")");
+            }
+        }
+        if (bad.isEmpty()) return;
+        failAlertShown = true;
+        final String list = names.toString();
+        h.post(() -> {
+            if (isFinishing()) return;
+            new android.app.AlertDialog.Builder(SourcesActivity.this)
+                    .setTitle(R.string.src_fail_alert_title)
+                    .setMessage(getString(R.string.src_fail_alert_msg, list))
+                    .setPositiveButton(R.string.sources_delete,
+                            (d, w) -> deleteSources(bad))
+                    .setNegativeButton(R.string.src_later, null)
+                    .show();
+        });
+    }
+
+    /** Bulk delete: dead / failed-3+ / expired sources, pre-checked,
+     *  one confirmation with the count, undo bar afterwards. */
+    private void showBulkDelete() {
+        final java.util.List<Integer> idxs = new ArrayList<>();
+        java.util.List<String> labels = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < allSources.size(); i++) {
+            Source src = allSources.get(i);
+            StoreHealth.SourceStatus ss =
+                    StoreHealth.sourceStatus(CatalogHealth.sourceKey(src));
+            int kind = ss == null ? SourceCleanupPolicy.NONE
+                    : SourceCleanupPolicy.classify(src.enabled, ss.state,
+                            ss.fails, ss.expMs, now);
+            if (kind == SourceCleanupPolicy.NONE) continue;
+            idxs.add(i);
+            String reason = kind == SourceCleanupPolicy.EXPIRED
+                    ? getString(R.string.src_reason_expired)
+                    : kind == SourceCleanupPolicy.FAILED
+                    ? getString(R.string.src_reason_failed, ss.fails)
+                    : getString(R.string.src_reason_dead);
+            labels.add(CatalogSources.safeSourceLabel(src) + " \u00B7 " + reason);
+        }
+        if (idxs.isEmpty()) {
+            Toast.makeText(this, R.string.src_bulk_none, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final boolean[] checked = new boolean[idxs.size()];
+        java.util.Arrays.fill(checked, true);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.src_bulk_title)
+                .setMultiChoiceItems(labels.toArray(new String[0]), checked,
+                        (d, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton(R.string.sources_delete, (d, w) -> {
+                    java.util.List<Integer> chosen = new ArrayList<>();
+                    for (int i = 0; i < idxs.size(); i++)
+                        if (checked[i]) chosen.add(idxs.get(i));
+                    if (chosen.isEmpty()) return;
+                    new android.app.AlertDialog.Builder(SourcesActivity.this)
+                            .setMessage(getString(R.string.src_bulk_confirm,
+                                    chosen.size()))
+                            .setPositiveButton(R.string.sources_delete,
+                                    (d2, w2) -> deleteSources(chosen))
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void deleteSources(java.util.List<Integer> idxs) {
+        if (idxs == null || idxs.isEmpty()) return;
+        undoSnapshot = new ArrayList<>(allSources);
+        undoActive = StoreSources.activeSourceIndex();
+        java.util.List<Source> keep = new ArrayList<>();
+        int newActive = 0;
+        for (int i = 0; i < allSources.size(); i++) {
+            if (idxs.contains(i)) continue;
+            if (i == undoActive) newActive = keep.size();
+            keep.add(allSources.get(i));
+        }
+        StoreSources.saveSources(keep, newActive);
+        if (undoBar != null) {
+            undoBar.setVisibility(View.VISIBLE);
+            postDelayed(new Runnable() {
+                @Override public void run() {
+                    undoSnapshot = null;
+                    if (undoBar != null) undoBar.setVisibility(View.GONE);
+                }
+            }, 6000);
+        }
+        Toast.makeText(this, getString(R.string.src_bulk_done, idxs.size()),
+                Toast.LENGTH_LONG).show();
+        CatalogSources.refresh(getApplicationContext(), "");
+        refresh();
     }
 
     /** Move within the visible (possibly filtered) list; full-list slots keep the rest stable. */
@@ -516,6 +631,16 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         if (sourceList != null && isDescendantOf(f, sourceList)) {
             int pos = listPosOf(f);
             if (pos >= 0) lastListPos = pos;
+            RecyclerView.ViewHolder vh = pos >= 0
+                    ? sourceList.findViewHolderForAdapterPosition(pos) : null;
+            if (vh instanceof SourceAdapter.VH) {
+                SourceAdapter.VH sh = (SourceAdapter.VH) vh;
+                if (towardForm && f == sh.itemView)
+                    return sh.dots.requestFocus();
+                if (towardForm && f == sh.dots) return focusForm();
+                if (towardList && f == sh.dots)
+                    return sh.itemView.requestFocus();
+            }
             if (towardForm) return focusForm();
             if (towardList) return true; // start edge: stay
             if (up && pos == 0 && searchField != null)
@@ -596,7 +721,8 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         return true;
     }
 
-    /** TV remote reorder: hold OK ~0.6s to grab, arrows move, OK drops. */
+    /** Owner 2026-12-31: hold OK opens the action sheet (delete/edit);
+     *  reordering lives inside it as Move up/down. */
     private boolean onCardKey(View v, KeyEvent e, SourceAdapter.VH vh) {
         int code = e.getKeyCode();
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
@@ -606,11 +732,11 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             }
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
                 pendingGrabHolder = vh;
-                postDelayed(keyGrabTask, 600);
+                postDelayed(longPressTask, 600);
                 return true;
             }
             if (e.getAction() == KeyEvent.ACTION_UP) {
-                h.removeCallbacks(keyGrabTask);
+                h.removeCallbacks(longPressTask);
                 pendingGrabHolder = null;
                 return false; // short press: let the click (open editor) proceed
             }
@@ -644,7 +770,7 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
         DragCallback() {
             super(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
         }
-        @Override public boolean isLongPressDragEnabled() { return true; }
+        @Override public boolean isLongPressDragEnabled() { return false; }
         @Override public boolean isItemViewSwipeEnabled() { return false; }
         @Override public boolean onMove(RecyclerView rv, RecyclerView.ViewHolder vh, RecyclerView.ViewHolder target) {            int from = vh.getBindingAdapterPosition();
             int to = target.getBindingAdapterPosition();
@@ -722,7 +848,12 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             row.addView(mid, mlp);
 
             TextView dots = Theme.text(SourcesActivity.this, "\u22EE", 20, Theme.MUTED, true);
-            dots.setPadding(dp(10), dp(6), dp(10), dp(6));
+            dots.setPadding(dp(14), dp(8), dp(14), dp(8));
+            // Owner 2026-12-31: the three dots must be reachable and
+            // openable by remote, not touch-only decoration.
+            dots.setFocusable(true);
+            dots.setClickable(true);
+            dots.setContentDescription(getString(R.string.sources_actions));
             row.addView(dots);
 
             final VH vh = new VH(row, icon, nm, sub, dots);
@@ -740,6 +871,21 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                 }
             });
             row.setOnKeyListener((v, keyCode, e) -> onCardKey(v, e, vh));
+            dots.setOnClickListener(v -> {
+                int p = vh.getBindingAdapterPosition();
+                if (p >= 0 && p < visibleSources.size())
+                    showActions(allSources.indexOf(visibleSources.get(p)));
+            });
+            dots.setOnFocusChangeListener((v, has) ->
+                    vh.dots.setTextColor(has ? Theme.GOLD : Theme.MUTED));
+            row.setOnLongClickListener(v -> {
+                int p = vh.getBindingAdapterPosition();
+                if (p >= 0 && p < visibleSources.size()) {
+                    showActions(allSources.indexOf(visibleSources.get(p)));
+                    return true;
+                }
+                return false;
+            });
             RecyclerView.LayoutParams rlp = new RecyclerView.LayoutParams(MATCH, WRAP);
             row.setLayoutParams(rlp);
             return vh;
@@ -777,6 +923,8 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                 getString(R.string.src_test),
                 getString(R.string.src_refresh_one),
                 getString(s.enabled ? R.string.src_disable : R.string.src_enable),
+                getString(R.string.src_move_up),
+                getString(R.string.src_move_down),
                 getString(R.string.sources_delete)};
         new android.app.AlertDialog.Builder(this)
                 .setTitle(CategoryLabels.freeName(this, CatalogSources.safeSourceLabel(s)))
@@ -790,10 +938,24 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
                         case 2: testSource(idx); break;
                         case 3: refreshSource(idx); break;
                         case 4: toggleSource(idx); break;
-                        case 5: confirmDelete(idx); break;
+                        case 5: moveSource(idx, -1); break;
+                        case 6: moveSource(idx, 1); break;
+                        case 7: confirmDelete(idx); break;
                     }
                 })
                 .show();
+    }
+
+    private void moveSource(int idx, int delta) {
+        int to = idx + delta;
+        if (idx < 0 || to < 0 || idx >= allSources.size()
+                || to >= allSources.size()) return;
+        int active = StoreSources.activeSourceIndex();
+        Collections.swap(allSources, idx, to);
+        if (active == idx) active = to;
+        else if (active == to) active = idx;
+        StoreSources.saveSources(new ArrayList<>(allSources), active);
+        refresh();
     }
 
     private void testSource(final int idx) {

@@ -159,7 +159,7 @@
     <string name="src_refresh_one">Refresh this source</string>
     <string name="src_enable">Enable</string>
     <string name="src_disable">Disable</string>
-    <string name="src_reorder_hint">Hold OK to reorder · OK opens actions</string>
+    <string name="src_reorder_hint">OK or long-press opens actions · ⋮ also opens actions</string>
     <string name="sources_title">My Sources</string>
     <string name="sources_add">Add new source</string>
     <string name="sources_use">Use</string>
@@ -692,4 +692,16 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="sb_no_browser">No browser on this device to sign in — pair by code instead</string>
     <string name="pair_linked_sync_failed">Linked, but sync failed — press Sync to retry</string>
     <string name="pair_exchange_failed">Confirmed, but linking failed — retrying…</string>
+    <string name="src_type_label">Server type</string>
+    <string name="src_bulk_delete">Bulk delete</string>
+    <string name="src_bulk_none">No dead, failed or expired sources.</string>
+    <string name="src_bulk_title">Delete sources</string>
+    <string name="src_bulk_confirm">Delete %1$d selected sources?</string>
+    <string name="src_bulk_done">%1$d sources deleted</string>
+    <string name="src_reason_dead">dead</string>
+    <string name="src_reason_failed">failed %1$d times</string>
+    <string name="src_reason_expired">expired</string>
+    <string name="src_fail_alert_title">Sources failing repeatedly</string>
+    <string name="src_fail_alert_msg">These sources failed to connect 3+ times:\n%1$s\nDelete them?</string>
+    <string name="src_later">Later</string>
 </resources>

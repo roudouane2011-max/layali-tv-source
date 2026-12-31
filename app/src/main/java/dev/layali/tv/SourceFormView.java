@@ -28,7 +28,7 @@ public class SourceFormView extends android.widget.ScrollView {
     private boolean editingEnabled = true;
     private int editIndex = -2; // -2 = edit active (legacy), -1 = new source, >=0 = list index
     private EditText name, url, host, user, pass, epg;
-    private TextView tabM3u, tabXt, tabStremio, tabStalker, err, resultText, httpWarn;
+    private TextView typeDropdown, err, resultText, httpWarn;
     private TextView tglLive, tglMovies, tglSeries, tglAdult;
     private boolean fLive = true, fMovies = true, fSeries = true, fAdult = false;
     private View m3uBox, xtBox, presetsRow;
@@ -95,23 +95,15 @@ public class SourceFormView extends android.widget.ScrollView {
         TextView note = Theme.text(getContext(), getContext().getString(R.string.privacy_note), 12, Theme.MUTED, false);
         card.addView(note, row(4));
 
-        LinearLayout tabs = new LinearLayout(getContext());
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabM3u = Theme.pill(getContext(), getContext().getString(R.string.source_m3u), false);
-        tabXt = Theme.pill(getContext(), getContext().getString(R.string.source_xtream), false);
-        tabStremio = Theme.pill(getContext(), getContext().getString(R.string.source_stremio), false);
-        tabStalker = Theme.pill(getContext(), getContext().getString(R.string.source_stalker), false);
-        tabs.addView(tabM3u);
-        addTab(tabs, tabXt, Source.XTREAM);
-        addTab(tabs, tabStremio, Source.STREMIO);
-        addTab(tabs, tabStalker, Source.STALKER);
-        android.widget.HorizontalScrollView tabsSv = new android.widget.HorizontalScrollView(getContext());
-        tabsSv.setHorizontalScrollBarEnabled(false);
-        Theme.clipToBounds(tabsSv);
-        tabsSv.addView(tabs);
-        card.addView(tabsSv, row(16));
-        tabM3u.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { mode = Source.M3U; applyMode(); }
+        // Owner 2026-12-31: server type is a dropdown the remote can
+        // land on and open (the tab pills were not reliably reachable).
+        typeDropdown = Theme.pill(getContext(), "", true);
+        typeDropdown.setFocusable(true);
+        typeDropdown.setClickable(true);
+        typeDropdown.setContentDescription(getContext().getString(R.string.src_type_label));
+        card.addView(typeDropdown, row(16));
+        typeDropdown.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showTypeDropdown(); }
         });
 
         name = Theme.field(getContext(), getContext().getString(R.string.field_name), Theme.INPUT_TEXT);
@@ -259,13 +251,32 @@ public class SourceFormView extends android.widget.ScrollView {
         });
     }
 
-    private void addTab(LinearLayout tabs, TextView t, final int type) {
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(WRAP, WRAP);
-        tp.setMarginStart(dp(10));
-        tabs.addView(t, tp);
-        t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { mode = type; applyMode(); }
-        });
+    private String typeLabel(int type) {
+        switch (type) {
+            case Source.XTREAM: return getContext().getString(R.string.source_xtream);
+            case Source.STREMIO: return getContext().getString(R.string.source_stremio);
+            case Source.STALKER: return getContext().getString(R.string.source_stalker);
+            default: return getContext().getString(R.string.source_m3u);
+        }
+    }
+
+    private void showTypeDropdown() {
+        final int[] types = {Source.M3U, Source.XTREAM, Source.STREMIO, Source.STALKER};
+        String[] labels = new String[types.length];
+        int checked = 0;
+        for (int i = 0; i < types.length; i++) {
+            labels[i] = typeLabel(types[i]);
+            if (types[i] == mode) checked = i;
+        }
+        new android.app.AlertDialog.Builder(getContext())
+                .setTitle(R.string.src_type_label)
+                .setSingleChoiceItems(labels, checked, (d, which) -> {
+                    mode = types[which];
+                    applyMode();
+                    d.dismiss();
+                    typeDropdown.requestFocus();
+                })
+                .show();
     }
 
     private void applyMode() {
@@ -279,10 +290,9 @@ public class SourceFormView extends android.widget.ScrollView {
                     ? View.VISIBLE : View.GONE);
         }
         xtBox.setVisibility(xtBoxVis ? View.VISIBLE : View.GONE);
-        Theme.setPillActive(tabM3u, mode == Source.M3U);
-        Theme.setPillActive(tabXt, mode == Source.XTREAM);
-        if (tabStremio != null) Theme.setPillActive(tabStremio, mode == Source.STREMIO);
-        if (tabStalker != null) Theme.setPillActive(tabStalker, mode == Source.STALKER);
+        if (typeDropdown != null) typeDropdown.setText(
+                getContext().getString(R.string.src_type_label) + ": "
+                        + typeLabel(mode) + " \u25BE");
         if (mode == Source.STREMIO) url.setHint(R.string.source_stremio_hint);
         else if (mode == Source.M3U) url.setHint(R.string.field_url);
         if (mode == Source.STALKER) {

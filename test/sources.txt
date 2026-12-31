@@ -117,3 +117,4 @@ LiveCardPolicy
 LiveGridPolicy
 
 LiveProbePolicy
+SourceCleanupPolicy
