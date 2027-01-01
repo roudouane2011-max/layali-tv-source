@@ -18,7 +18,6 @@ public partial class MainWindow : Window
     private MediaPlayer? _mediaPlayer;
     private Media? _currentMedia;
     private CancellationTokenSource? _operationCts;
-    private bool _loading;
 
     public MainWindow()
     {
@@ -51,7 +50,6 @@ public partial class MainWindow : Window
         var dialog = new SourceDialog { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
         _sources.Add(dialog.Result); SaveSources(); SourcesList.SelectedItem = dialog.Result;
-        await LoadSourceAsync(dialog.Result);
     }
 
     private async void ImportFile_Click(object sender, RoutedEventArgs e)
@@ -60,20 +58,18 @@ public partial class MainWindow : Window
         if (picker.ShowDialog(this) != true) return;
         var source = new PlaylistSource { Name = Path.GetFileNameWithoutExtension(picker.FileName), Type = "M3U", Url = picker.FileName, IsLocalFile = true };
         _sources.Add(source); SaveSources(); SourcesList.SelectedItem = source;
-        await LoadSourceAsync(source);
     }
 
     private async void SourcesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || SourcesList.SelectedItem is not PlaylistSource source) return;
+        if (SourcesList.SelectedItem is not PlaylistSource source) return;
         _state.LastSourceId = source.Id; DesktopStore.Save(_state);
         await LoadSourceAsync(source);
     }
 
     private async Task LoadSourceAsync(PlaylistSource source)
     {
-        if (_loading) return;
-        _loading = true; _operationCts?.Cancel(); _operationCts?.Dispose(); _operationCts = new CancellationTokenSource();
+        _operationCts?.Cancel(); _operationCts?.Dispose(); _operationCts = new CancellationTokenSource();
         var token = _operationCts.Token;
         FooterStatusText.Text = $"Loading {source.SafeLabel}…"; PlaybackStatusText.Text = "Loading playlist…";
         try
@@ -92,7 +88,7 @@ public partial class MainWindow : Window
             PlaybackStatusText.Text = "Playlist load failed"; FooterStatusText.Text = ex.Message;
             MessageBox.Show(this, ex.Message, "Playlist error", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-        finally { _loading = false; }
+        finally { }
     }
 
     private async void RefreshSelected_Click(object sender, RoutedEventArgs e)
