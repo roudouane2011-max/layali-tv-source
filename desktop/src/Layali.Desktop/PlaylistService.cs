@@ -44,7 +44,8 @@ public static class PlaylistService
             scanned++;
             if (line.StartsWith("#EXTINF", StringComparison.OrdinalIgnoreCase))
             {
-                name = line[(line.LastIndexOf(',') + 1)..].Trim();
+                var titleComma = line.IndexOf(',');
+                name = titleComma >= 0 ? line[(titleComma + 1)..].Trim() : "";
                 group = Attribute(line, "group-title");
                 logo = Attribute(line, "tvg-logo");
                 tvgId = Attribute(line, "tvg-id");
