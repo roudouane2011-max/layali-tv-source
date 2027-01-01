@@ -59,6 +59,9 @@ public sealed class SupabaseSyncService
         var remoteRows = JsonNode.Parse(await rowsResponse.Content.ReadAsStringAsync(ct)) as JsonArray ?? [];
         var profileId = _state.SyncProfileId;
         var remoteSourceStamp = 0L;
+        var remoteWipedAt = 0L;
+        var unsupportedRemote = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
+        var remoteTombstones = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
         var merged = localSources.Where(s => !s.IsLocalFile).ToDictionary(SourceKey, Clone, StringComparer.Ordinal);
         foreach (var row in remoteRows)
         {
@@ -72,9 +75,29 @@ public sealed class SupabaseSyncService
             var sourceRoot = JsonNode.Parse(plain);
             var sourceRows = sourceRoot?["sources"] as JsonArray;
             if (sourceRows is null) continue;
+            remoteWipedAt = Math.Max(remoteWipedAt, sourceRoot?["wipedAt"]?.GetValue<long>() ?? 0);
+            if (sourceRoot?["tombstones"] is JsonArray tombRows)
+            {
+                foreach (var tomb in tombRows)
+                {
+                    if (tomb is null) continue;
+                    var tombKey = (tomb["sid"]?.GetValue<string>() ?? "") + "|" + (tomb["core"]?.GetValue<string>() ?? "");
+                    var tombAt = tomb["at"]?.GetValue<long>() ?? tomb["deletedAt"]?.GetValue<long>() ?? 0;
+                    if (tombAt <= 0) continue;
+                    if (!remoteTombstones.TryGetValue(tombKey, out var oldTomb) || tombAt > (oldTomb["at"]?.GetValue<long>() ?? 0))
+                        remoteTombstones[tombKey] = tomb.DeepClone();
+                }
+            }
             foreach (var node in sourceRows)
             {
                 if (node is null) continue;
+                var remoteType = node["type"]?.GetValue<int>() ?? 0;
+                if (remoteType != 0 && remoteType != 1)
+                {
+                    var rawKey = node["sid"]?.GetValue<string>() ?? node.ToJsonString();
+                    unsupportedRemote[rawKey] = node.DeepClone();
+                    continue;
+                }
                 var remote = new PlaylistSource
                 {
                     Id = node["sid"]?.GetValue<string>() ?? Guid.NewGuid().ToString("N"),
@@ -82,7 +105,7 @@ public sealed class SupabaseSyncService
                     Type = (node["type"]?.GetValue<int>() ?? 0) == 1 ? "Xtream" : "M3U",
                     Url = node["url"]?.GetValue<string>() ?? "", Host = node["host"]?.GetValue<string>() ?? "",
                     Username = node["user"]?.GetValue<string>() ?? "", Password = node["pass"]?.GetValue<string>() ?? "",
-                    Enabled = node["enabled"]?.GetValue<bool>() ?? true, IsLocalFile = false, UpdatedAt = node["updatedAt"]?.GetValue<long>() ?? stamp
+                    Enabled = node["enabled"]?.GetValue<bool>() ?? true, IsLocalFile = false, UpdatedAt = node["su"]?.GetValue<long>() ?? stamp
                 };
                 if (string.IsNullOrWhiteSpace(remote.PlaylistUrl)) continue;
                 var key = SourceKey(remote);
@@ -93,19 +116,29 @@ public sealed class SupabaseSyncService
         profileId ??= Guid.NewGuid().ToString();
         _state.SyncProfileId = profileId;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var sourceRootOut = new
+        var liveSources = merged.Values.Where(s => s.UpdatedAt > remoteWipedAt && !remoteTombstones.Values.Any(t =>
+            ((t["sid"]?.GetValue<string>() ?? "") == s.Id || (t["core"]?.GetValue<string>() ?? "") == CoreFingerprint(s)) &&
+            (t["at"]?.GetValue<long>() ?? 0) >= s.UpdatedAt)).ToList();
+        var sourceArray = new JsonArray();
+        foreach (var s in liveSources)
         {
-            active = 0, updatedAt = Math.Max(now, remoteSourceStamp + 1),
-            sources = merged.Values.Select(s => new
+            sourceArray.Add(JsonSerializer.SerializeToNode(new
             {
                 type = s.Type == "Xtream" ? 1 : 0, name = s.Name, url = s.Url, host = s.Host,
                 user = s.Username, pass = s.Password, epg = "", enabled = s.Enabled,
                 showLive = true, showMovies = true, showSeries = true, allowAdult = false,
-                sid = s.Id, updatedAt = Math.Max(s.UpdatedAt, now)
-            }).ToArray(),
-            tombstones = Array.Empty<object>(), wipedAt = 0
+                sid = s.Id, su = s.UpdatedAt > 0 ? s.UpdatedAt : now
+            }));
+        }
+        foreach (var raw in unsupportedRemote.Values) sourceArray.Add(raw.DeepClone());
+        var tombArray = new JsonArray();
+        foreach (var tomb in remoteTombstones.Values) tombArray.Add(tomb.DeepClone());
+        var sourceRootOut = new JsonObject
+        {
+            ["active"] = 0, ["updatedAt"] = Math.Max(now, remoteSourceStamp + 1),
+            ["sources"] = sourceArray, ["tombstones"] = tombArray, ["wipedAt"] = remoteWipedAt
         };
-        var encryptedSources = Encrypt(_state.SupabaseUserId!, JsonSerializer.Serialize(sourceRootOut));
+        var encryptedSources = Encrypt(_state.SupabaseUserId!, sourceRootOut.ToJsonString());
         var payloadOut = new
         {
             name = "Windows", color = 0, kids = false, fav_stamps = new { }, fav_tombs = new { },
@@ -143,6 +176,12 @@ public sealed class SupabaseSyncService
     }
 
     private static string SourceKey(PlaylistSource s) => !string.IsNullOrWhiteSpace(s.Id) ? s.Id : $"{s.Type}|{s.Url}|{s.Host}|{s.Username}";
+    private static string CoreFingerprint(PlaylistSource s)
+    {
+        var type = s.Type == "Xtream" ? 1 : 0;
+        var input = $"{type}|{s.Url.Trim()}|{s.Host.Trim()}|{s.Username.Trim()}";
+        return "lg" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(input)))[..32];
+    }
     private static PlaylistSource Clone(PlaylistSource s) => new() { Id = s.Id, Name = s.Name, Type = s.Type, Url = s.Url, Host = s.Host, Username = s.Username, Password = s.Password, Enabled = s.Enabled, IsLocalFile = s.IsLocalFile, UpdatedAt = s.UpdatedAt };
     private static byte[] DeriveKey(string account) => Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes("layali-sync:" + account), Encoding.UTF8.GetBytes("layali-sync-v1:" + account), 120_000, HashAlgorithmName.SHA256, 32);
     private static string Encrypt(string account, string plain) => EncryptWithKey(DeriveKey(account), plain, "l1:");
