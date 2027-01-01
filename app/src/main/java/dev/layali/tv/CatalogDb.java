@@ -755,6 +755,38 @@ public final class CatalogDb extends SQLiteOpenHelper {
         return out;
     }
 
+    /** v1.153: all rows sharing a tvg-id (epg_id), any source. */
+    public java.util.List<Channel> loadByEpgId(String epgId) {
+        java.util.List<Channel> out = new ArrayList<>();
+        if (epgId == null || epgId.isEmpty()) return out;
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = db.query("channels",
+                new String[]{"name", "url", "group_name", "logo", "epg_id", "source_name", "ua", "referrer", "cookie"},
+                "epg_id=?", new String[]{epgId}, null, null, "id ASC");
+        try {
+            while (c.moveToNext() && out.size() < 64) out.add(rowToChannel(c));
+        } finally { c.close(); }
+        return out;
+    }
+
+    /** v1.153: bounded name-token candidates for loose identity match;
+     *  caller verifies every row (year/episode/kind guards). */
+    public java.util.List<Channel> loadByNameToken(String token) {
+        java.util.List<Channel> out = new ArrayList<>();
+        if (token == null || token.length() < 3) return out;
+        SQLiteDatabase db = getReadableDatabase();
+        String pat = "%" + token.replace("%", "").replace("_", "") + "%";
+        Cursor c = db.rawQuery(
+                "SELECT name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
+                        + " FROM channels WHERE lower(name) LIKE ?"
+                        + " ORDER BY id ASC LIMIT 300",
+                new String[]{pat});
+        try {
+            while (c.moveToNext()) out.add(rowToChannel(c));
+        } finally { c.close(); }
+        return out;
+    }
+
     /** Bounded interning for high-repetition fields (group/source/headers):
      *  57k resident records must not each own a copy of the same strings. */
     private static final java.util.concurrent.ConcurrentHashMap<String, String> INTERN =

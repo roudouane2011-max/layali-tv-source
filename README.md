@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.152%20(153)-7800CE)
+![Version](https://img.shields.io/badge/version-1.153%20(154)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.152 (153)** in progress (subtitle proxy on the owner's server — keys in server env, never in the APK — Arabic-first, source order adjustable in Settings; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.153 (154)** in progress (all connected sources invoked by work identity, Stremio by IMDb identity, dedicated beIN Sports 4K/HD/SD + beIN Entertainment shelves in Live; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -294,6 +294,11 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
+
+### 2027-01-01 — v1.153 (154): استدعاء كل المصادر + قسم beIN
+- Playback alternatives invoke every enabled source: exact key + tvg-id rows + bounded name-token candidates verified by `IdentityPolicy` (kind/year/episode guards), so copies renamed by language/country/year/tag order are no longer hidden.
+- Stremio addons (no catalogue) are listed in the playback-server menu for movies/series and resolved by IMDb identity via the owner's proxy.
+- Live: dedicated beIN element — beIN Sports 4K, then HD, then SD, then beIN Entertainment below them (virtual shelves over all sources).
 
 ### 2027-01-01 — v1.152 (153): بروكسي ترجمة على خادم المالك
 - New `layali-subs-proxy` on the owner's server (`api.elgoleadevl.com/layali/subs`): SubDL key (when set) lives only in the server env; keyless OpenSubtitles-v3 upstream resolved title→TMDB→IMDb server-side; Arabic-first merge; files stream through the proxy so no key reaches the device.

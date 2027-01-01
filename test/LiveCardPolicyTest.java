@@ -202,6 +202,31 @@ public final class LiveCardPolicyTest {
                         && live.contains("holder.itemView.setBackground(null)")
                         && live.contains("holder.itemView.setForeground(null)"));
 
+        // v1.153 beIN shelves + identity across sources
+        check("bein 4k shelf", LiveCardPolicy.BEIN_4K.equals(
+                LiveCardPolicy.beinShelf(new Channel(
+                        "beIN Sports 1 4K", "http://x/1.ts", "Sports", ""))));
+        check("bein hd shelf", LiveCardPolicy.BEIN_HD.equals(
+                LiveCardPolicy.beinShelf(new Channel(
+                        "BEIN SPORTS 2 HD", "http://x/2.ts", "beIN", ""))));
+        check("bein sd shelf", LiveCardPolicy.BEIN_SD.equals(
+                LiveCardPolicy.beinShelf(new Channel(
+                        "beIN Sports 3", "http://x/3.ts", "Sports", ""))));
+        check("bein entertainment shelf", LiveCardPolicy.BEIN_ENT.equals(
+                LiveCardPolicy.beinShelf(new Channel(
+                        "beIN Movies 1 HD", "http://x/4.ts", "Movies", ""))));
+        check("non-bein no shelf", LiveCardPolicy.beinShelf(new Channel(
+                "Sky Sports HD", "http://x/5.ts", "Sports", "")) == null);
+        check("identity renamed copy matches", IdentityPolicy.sameWork(
+                new Channel("Mutiny 2026 Arabic", "http://x/m.mkv", "Movies", ""),
+                new Channel("Mutiny (2026) VOSTFR", "http://y/m.mkv", "Films", "")));
+        check("identity year guard", !IdentityPolicy.sameWork(
+                new Channel("Mutiny 2026", "http://x/m.mkv", "Movies", ""),
+                new Channel("Mutiny 1999", "http://y/m.mkv", "Movies", "")));
+        check("identity episode guard", !IdentityPolicy.sameWork(
+                new Channel("Show S01E02", "http://x/s.mkv", "Series", ""),
+                new Channel("Show S01E03", "http://y/s.mkv", "Series", "")));
+
         System.out.println("LiveCardPolicyTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

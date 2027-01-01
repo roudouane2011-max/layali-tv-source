@@ -69,6 +69,26 @@ public final class CatalogAlternatives extends Catalog {
                         r.sourceName, enabledLabels, unreadable));
                 for (Channel r : rows)
                     if (r != null && r.url != null) merged.put(r.url, r);
+                // v1.153 owner: connected sources were never invoked
+                // because the single name key missed copies renamed by
+                // language/country/year/tag order. Invoke every source:
+                // tvg-id rows + bounded name-token candidates verified
+                // by IdentityPolicy (kind/year/episode guards).
+                java.util.List<Channel> extra = new ArrayList<>();
+                if (c.epgId != null && !c.epgId.isEmpty()
+                        && !c.epgId.matches("\\d+"))
+                    extra.addAll(d.loadByEpgId(c.epgId));
+                String probe = IdentityPolicy.probeToken(c.name);
+                if (probe.length() >= 3)
+                    extra.addAll(d.loadByNameToken(probe));
+                for (Channel r : extra) {
+                    if (r == null || r.url == null
+                            || merged.containsKey(r.url)) continue;
+                    if (!CatalogDb.labelPublishable(r.sourceName,
+                            enabledLabels, unreadable)) continue;
+                    if (IdentityPolicy.sameWork(c, r))
+                        merged.put(r.url, r);
+                }
                 if (merged.size() > 1) {
                     List<Channel> allRows = new ArrayList<>(merged.values());
                     Map<String, long[]> health = healthSnapshot;

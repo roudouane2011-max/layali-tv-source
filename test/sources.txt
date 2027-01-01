@@ -115,6 +115,7 @@ MemoryTrimPolicy
 
 GridColumnsPolicy
 LiveCardPolicy
+IdentityPolicy
 LiveGridPolicy
 
 LiveProbePolicy

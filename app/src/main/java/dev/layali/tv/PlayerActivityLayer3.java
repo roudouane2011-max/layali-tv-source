@@ -879,6 +879,61 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                 }
             });
         }
+        // v1.153 owner: Stremio addons have no catalogue rows, so they
+        // were never invoked for a title opened from M3U/Xtream. List
+        // every enabled Stremio source here; picking one resolves the
+        // work identity (IMDb via owner proxy) then plays through it.
+        if (cur.kind() != Channel.KIND_LIVE) {
+            try {
+                for (final Source s : StoreSources.loadSources()) {
+                    if (!s.enabled || s.type != Source.STREMIO) continue;
+                    final String label = CatalogSources.sourceLabel(s);
+                    String lbl = CatalogSources.displayLabel(label);
+                    if (lbl.isEmpty()) lbl = "Stremio";
+                    addTrackRow(lbl + " \u00B7 Stremio", false,
+                            new View.OnClickListener() {
+                        @Override public void onClick(View v) {
+                            closeOpenPanel();
+                            manualSwitchResumeMs = seekable()
+                                    && player != null
+                                    ? player.getCurrentPosition() : -1;
+                            new Thread(() -> {
+                                String imdb = SubsProxyClient.imdbFor(
+                                        cur.name, cur.group);
+                                h.post(() -> {
+                                    if (imdb.isEmpty()) {
+                                        android.widget.Toast.makeText(
+                                                PlayerActivityLayer3.this,
+                                                R.string.stremio_no_stream,
+                                                android.widget.Toast
+                                                        .LENGTH_LONG).show();
+                                        return;
+                                    }
+                                    String type = cur.kind()
+                                            == Channel.KIND_SERIES
+                                            ? "series" : "movie";
+                                    String marker = "stremio://" + type
+                                            + "/" + imdb
+                                            + SubsProxyClient.episodeSuffix(
+                                                    cur.name, cur.group);
+                                    manualServerUrl = marker;
+                                    manualServerKey = cur.key();
+                                    StoreTracks.saveTrackChoice(
+                                            cur.key(), 77, label);
+                                    forcedUrl = marker;
+                                    forcedChannel = new Channel(cur.name,
+                                            marker, cur.group, cur.logo,
+                                            "", "", "", "", label);
+                                    startPlayback();
+                                });
+                            }).start();
+                        }
+                    });
+                }
+            } catch (Throwable ignored) {
+                Guard.ignored("player", ignored);
+            }
+        }
         if (trackPanel != null) trackPanel.setVisibility(View.VISIBLE);
         cancelDelayed(hideControlsTask);
         postDelayed(hideControlsTask, 15000);
@@ -920,6 +975,15 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         }
         boolean manual = manualServerUrl != null
                 && c.key().equals(manualServerKey);
+        // v1.153: manual Stremio-by-identity marker is not a catalogue
+        // candidate; force it directly with its origin label.
+        if (manual && manualServerUrl.startsWith("stremio://")) {
+            String lbl = StoreTracks.trackChoice(c.key(), 77);
+            forcedUrl = manualServerUrl;
+            forcedChannel = new Channel(c.name, manualServerUrl,
+                    c.group, c.logo, "", "", "", "", lbl);
+            return;
+        }
         if (!manual && CatalogHealth.healthStateFor(c.url) < 1) return;
         try {
             List<FallbackPolicy.Candidate> cands = new ArrayList<>();

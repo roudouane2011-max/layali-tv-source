@@ -816,6 +816,7 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         final int gen = ++chipsGen;
         chipsBg.execute(() -> {
             Map<String, Integer> counts = new java.util.LinkedHashMap<>(); // first-appearance order, not hash order
+            Map<String, Integer> beinCounts = new java.util.HashMap<>();
             java.util.Set<String> adultAllowed =
                     CatalogAlternatives.adultAllowedLabels();
             boolean adultOn = CatalogAlternatives.adultFilterEnabled();
@@ -830,6 +831,11 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                         deadForHide(c, exemptKey))) continue;
                 Integer n = counts.get(c.group);
                 counts.put(c.group, n == null ? 1 : n + 1);
+                String shelf = LiveCardPolicy.beinShelf(c);
+                if (shelf != null) {
+                    Integer bn = beinCounts.get(shelf);
+                    beinCounts.put(shelf, bn == null ? 1 : bn + 1);
+                }
             }
             final List<String> ordered = orderedCategories(
                     new ArrayList<>(counts.keySet()), counts);
@@ -859,6 +865,15 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 for (int n : counts.values()) total += n;
                 addChip(getString(R.string.chip_all), null, false, total);
                 addChip(getString(R.string.chip_fav), null, true, -1);
+                // v1.153 owner order: dedicated beIN element, shelves
+                // 4K then HD then SD, Entertainment below them.
+                for (int i = 0; i < LiveCardPolicy.BEIN_GROUPS.length; i++) {
+                    int bn = beinCounts.containsKey(
+                            LiveCardPolicy.BEIN_GROUPS[i])
+                            ? beinCounts.get(LiveCardPolicy.BEIN_GROUPS[i]) : 0;
+                    if (bn > 0) addChip(LiveCardPolicy.BEIN_LABELS[i],
+                            LiveCardPolicy.BEIN_GROUPS[i], false, bn);
+                }
                 for (String g : ordered)
                     addChip(CategoryLabels.display(this, g), g, false,
                             counts.containsKey(g) ? counts.get(g) : 0);

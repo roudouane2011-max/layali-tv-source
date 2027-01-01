@@ -47,6 +47,49 @@ public final class LiveCardPolicy {
     /** Placeholder when a channel has no category. */
     public static final String NO_CATEGORY = "\u2014";
 
+    // v1.153 owner order: a dedicated beIN element in Live, quality
+    // shelves in order 4K, HD, SD, then beIN Entertainment below them.
+    // Virtual groups: never stored, matched from name+group tokens so
+    // every connected source contributes its beIN copies.
+    public static final String BEIN_4K = "\u0000bein-sports-4k";
+    public static final String BEIN_HD = "\u0000bein-sports-hd";
+    public static final String BEIN_SD = "\u0000bein-sports-sd";
+    public static final String BEIN_ENT = "\u0000bein-entertainment";
+    public static final String[] BEIN_GROUPS =
+            {BEIN_4K, BEIN_HD, BEIN_SD, BEIN_ENT};
+    public static final String[] BEIN_LABELS = {
+            "beIN Sports 4K", "beIN Sports HD", "beIN Sports SD",
+            "beIN Entertainment"};
+
+    public static boolean isBeinGroup(String group) {
+        return BEIN_4K.equals(group) || BEIN_HD.equals(group)
+                || BEIN_SD.equals(group) || BEIN_ENT.equals(group);
+    }
+
+    private static boolean hasToken(String hay, String tok) {
+        return (" " + hay + " ").contains(" " + tok + " ");
+    }
+
+    /** Which beIN shelf a live channel belongs to, null when not beIN. */
+    public static String beinShelf(Channel c) {
+        if (c == null) return null;
+        String hay = ((c.name == null ? "" : c.name) + " "
+                + (c.group == null ? "" : c.group))
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", " ").trim();
+        if (!hasToken(hay, "bein")) return null;
+        if (!hasToken(hay, "sports") && !hasToken(hay, "sport"))
+            return BEIN_ENT;
+        if (hasToken(hay, "4k") || hasToken(hay, "uhd")
+                || hasToken(hay, "2160p") || hasToken(hay, "2160"))
+            return BEIN_4K;
+        if (hasToken(hay, "hd") || hasToken(hay, "fhd")
+                || hasToken(hay, "1080p") || hasToken(hay, "1080")
+                || hasToken(hay, "720p") || hasToken(hay, "720"))
+            return BEIN_HD;
+        return BEIN_SD;
+    }
+
     private LiveCardPolicy() {}
 
     /**
@@ -91,7 +134,9 @@ public final class LiveCardPolicy {
         if (adultBlocked) return false;
         if (hideBad && dead) return false;
         if (favOnly && (favKeys == null || !favKeys.contains(c.key()))) return false;
-        if (group != null && !group.equals(c.group)) return false;
+        if (group != null && isBeinGroup(group)) {
+            if (!group.equals(beinShelf(c))) return false;
+        } else if (group != null && !group.equals(c.group)) return false;
         if (normalizedQuery != null && !normalizedQuery.isEmpty()
                 && !c.nname().contains(normalizedQuery)) return false;
         return true;

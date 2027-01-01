@@ -61,6 +61,41 @@ public final class SubsProxyClient {
         catch (Exception e) { return ""; }
     }
 
+    /**
+     * v1.153: IMDb identity for a title via the owner's proxy (the
+     * search response carries it). Lets Stremio addons be invoked by
+     * work identity even when the title was opened from M3U/Xtream.
+     * Returns "" when unresolved. Background thread only.
+     */
+    public static String imdbFor(String channelName, String group) {
+        try {
+            OpenSubsClient.Parsed p = OpenSubsClient.parse(channelName, group);
+            if (p.title.isEmpty()) return "";
+            String u = BASE + "/search?title=" + enc(p.title)
+                    + "&langs=ar"
+                    + (p.year > 0 ? "&year=" + p.year : "")
+                    + (p.season > 0
+                            ? "&season=" + p.season + "&episode=" + p.episode
+                            : "");
+            Resp r = httpGet(u, 2_000_000);
+            if (r.code != 200) return "";
+            String imdb = new JSONObject(r.body).optString("imdb", "");
+            return imdb.matches("tt\\d+") ? imdb : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Parsed season/episode suffix for a Stremio series id, "" for movies. */
+    public static String episodeSuffix(String channelName, String group) {
+        try {
+            OpenSubsClient.Parsed p = OpenSubsClient.parse(channelName, group);
+            return p.season > 0 ? ":" + p.season + ":" + p.episode : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** All proxy candidates for the preferred languages, downloaded
      *  to the shared subs cache, Arabic (viewer order) first. */
     public static List<SubtitleFetcher.Sub> fetchFor(Context ctx,
