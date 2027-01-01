@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.150%20(151)-7800CE)
+![Version](https://img.shields.io/badge/version-1.151%20(152)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.150 (151)** in progress (Resource Governor: per-account connection lease + 456 circuit breaker, catalog single-flight for duplicate accounts, image negative cache, honest no-Arabic subtitle state; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.151 (152)** in progress (playback-server list merged from full DB, ask-before-switch cannot be bypassed, no ExoPlayer retries on 456, honest connected state; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -294,6 +294,13 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
+
+### 2027-01-01 — v1.151 (152): خطة تصليح سيرفرات التشغيل
+- Playback-server list merges resident copies with full DB rows (cap 24, DB cap 64), each row named with its measured state.
+- A second error while the switch-ask dialog is open can no longer bypass the owner's answer; error box and server panel never stack.
+- ExoPlayer internal retries stop on 401/403/429/456/458/509.
+- A source failing 3+ times is never shown as connected.
+- No Google upload until all errors end (owner order).
 
 ### 2027-01-01 — v1.150 (151): مدير موارد برو
 - Connection lease per ACCOUNT (host + hashed username, no credential stored): on HTTP 456 a copy from the same account is never tried, circuit breaker 60 s then 5 min with visible countdown, ask-before-switch kept.

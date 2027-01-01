@@ -822,6 +822,7 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         hideGuide();
         hidePlayerSettings();
         hideChannels();
+        if (errorBox != null) errorBox.setVisibility(View.GONE);
         final Channel cur = list.get(pos);
         trackList.removeAllViews();
         TextView hdr = Theme.text(this,
@@ -856,8 +857,13 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         }
         for (final Channel copy : byUrl.values()) {
             String lbl = CatalogSources.displayLabel(copy.sourceName);
-            if (lbl.isEmpty()) lbl = copy.group;
-            if (lbl.isEmpty()) continue;
+            if (lbl.isEmpty() || lbl.endsWith(":")) lbl = copy.group;
+            if (lbl == null || lbl.isEmpty()) lbl = copy.name;
+            int hs = CatalogHealth.healthStateFor(copy.url);
+            lbl = lbl + " \u00B7 " + getString(hs >= 2
+                    ? R.string.status_disconnected
+                    : hs == 1 ? R.string.st_in_use
+                    : R.string.status_connected);
             boolean selected = manual && copy.url.equals(manualServerUrl);
             addTrackRow(lbl, selected, new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -964,7 +970,10 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         // Owner decision 2027-01-01: ask before switching servers on
         // failure. Only when a real alternative exists; once per ask,
         // the confirmed switch itself never re-asks.
-        if (ask && !switchAskPending) {
+        // v1.151: a second error while the ask dialog is open must
+        // never bypass the owner's answer and switch silently.
+        if (ask && switchAskPending) return true;
+        if (ask) {
             try {
                 Channel cur0 = list.get(pos);
                 boolean hasAlt = false;
@@ -981,6 +990,7 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                 if (hasAlt) {
                     switchAskPending = true;
                     spinner.setVisibility(View.GONE);
+                    if (errorBox != null) errorBox.setVisibility(View.GONE);
                     new android.app.AlertDialog.Builder(this)
                             .setTitle(R.string.player_server_switch_title)
                             .setMessage(R.string.player_server_switch_msg)

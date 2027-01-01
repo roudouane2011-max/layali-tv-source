@@ -194,7 +194,8 @@ public final class CatalogHealth extends Catalog {
                 if (!s.enabled) continue;
                 StoreHealth.SourceStatus ss = StoreHealth.sourceStatus(sourceKey(s));
                 int st = ss == null ? 0 : ss.state;
-                if (st == 1) out[0]++;
+                if (st == 1 && ss != null && ss.fails >= 3) out[2]++;
+                else if (st == 1) out[0]++;
                 else if (st == TrustPolicy.SRC_DEGRADED) out[1]++;
                 else if (st == 2) out[2]++;
                 else if (st == 3) out[3]++;

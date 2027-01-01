@@ -196,6 +196,10 @@ public class SourcesActivity extends LayaliActivity implements Catalog.Listener 
             res = R.string.status_expired; bg = DesignTokens.COLOR_FF7F1D1D; fg = Theme.MUTED_ALERT;
         } else if (ss.state == 2) {
             res = R.string.status_disconnected; bg = DesignTokens.COLOR_FF7F1D1D; fg = Theme.MUTED_ALERT;
+        } else if (ss.state == 1 && ss.fails >= 3) {
+            // v1.151 honest: playlist answered but playback keeps
+            // failing - never shown as connected.
+            res = R.string.status_disconnected; bg = DesignTokens.COLOR_FF7F1D1D; fg = Theme.MUTED_ALERT;
         } else if (ss.state == 1 && ss.error != null && ss.error.contains("in_use")) {
             res = R.string.st_in_use; bg = DesignTokens.COLOR_FFD8C7F2; fg = DesignTokens.COLOR_FFF59E0B;
         } else {

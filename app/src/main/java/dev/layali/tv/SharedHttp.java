@@ -47,6 +47,26 @@ public final class SharedHttp {
         DefaultExtractorsFactory ex = new DefaultExtractorsFactory()
                 .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
                         | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS);
-        return new DefaultMediaSourceFactory(http, ex);
+        DefaultMediaSourceFactory f = new DefaultMediaSourceFactory(http, ex);
+        // v1.151: ExoPlayer internal retries multiplied 456 errors
+        // (48 load errors / 12 failures). Limit/auth answers never retry.
+        f.setLoadErrorHandlingPolicy(
+                new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
+                    @Override public long getRetryDelayMsFor(
+                            androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo info) {
+                        Throwable t = info.exception;
+                        while (t != null) {
+                            if (t instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                                int code = ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) t).responseCode;
+                                if (code == 401 || code == 403 || code == 429
+                                        || code == 456 || code == 458 || code == 509)
+                                    return androidx.media3.common.C.TIME_UNSET;
+                            }
+                            t = t.getCause();
+                        }
+                        return super.getRetryDelayMsFor(info);
+                    }
+                });
+        return f;
     }
 }

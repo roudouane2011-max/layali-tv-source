@@ -748,7 +748,7 @@ public final class CatalogDb extends SQLiteOpenHelper {
                 new String[]{"name", "url", "group_name", "logo", "epg_id", "source_name", "ua", "referrer", "cookie"},
                 "unified_key=?", new String[]{key}, null, null, "id ASC");
         try {
-            while (c.moveToNext() && out.size() < 8) out.add(rowToChannel(c));
+            while (c.moveToNext() && out.size() < 64) // v1.151: full DB alternatives, not 8 out.add(rowToChannel(c));
         } finally {
             c.close();
         }

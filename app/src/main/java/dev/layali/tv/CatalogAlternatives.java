@@ -50,8 +50,13 @@ public final class CatalogAlternatives extends Catalog {
     static public List<Channel> alternativesFor(Channel c) {
         if (c == null) return Collections.emptyList();
         String k = unifiedKey(c);
+        // v1.151: resident map alone hid copies (owner: only 2 servers
+        // shown of 31 connected). Always merge the full DB rows.
+        java.util.LinkedHashMap<String, Channel> merged =
+                new java.util.LinkedHashMap<>();
         List<Channel> l = alternatives.get(k);
-        if (l != null) return l;
+        if (l != null) for (Channel r : l)
+            if (r != null && r.url != null) merged.put(r.url, r);
         CatalogDb d = db();
         if (d != null) {
             try {
@@ -62,19 +67,21 @@ public final class CatalogAlternatives extends Catalog {
                 boolean unreadable = Store.sourcesUnreadable();
                 rows.removeIf(r -> !CatalogDb.labelPublishable(
                         r.sourceName, enabledLabels, unreadable));
-                if (rows.size() > 1) {
+                for (Channel r : rows)
+                    if (r != null && r.url != null) merged.put(r.url, r);
+                if (merged.size() > 1) {
+                    List<Channel> allRows = new ArrayList<>(merged.values());
                     Map<String, long[]> health = healthSnapshot;
-                    rows.sort((a, b) -> Double.compare(CatalogHealth.repScore(health, b), CatalogHealth.repScore(health, a)));
-                    // Cap 4, but never truncate away the only non-HEVC
-                    // copy (owner v1.145 codec failover needs it).
+                    allRows.sort((a, b) -> Double.compare(CatalogHealth.repScore(health, b), CatalogHealth.repScore(health, a)));
                     return Collections.unmodifiableList(
-                            FallbackPolicy.protectNonHevc(rows, 4));
+                            FallbackPolicy.protectNonHevc(allRows, 24));
                 }
             } catch (Throwable ignored) {
                 // DB unavailable: unique as far as we know
             }
         }
-        return Collections.emptyList();
+        return merged.size() > 1 ? Collections.unmodifiableList(
+                new ArrayList<>(merged.values())) : Collections.emptyList();
     }
 
 
