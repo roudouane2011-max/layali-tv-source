@@ -8,7 +8,7 @@
  <Window.Resources>
   <LinearGradientBrush x:Key="GoldGradient" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#F0D99B" Offset="0"/><GradientStop Color="#B88E43" Offset="1"/></LinearGradientBrush>
   <LinearGradientBrush x:Key="HeroGradient" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#252017" Offset="0"/><GradientStop Color="#11141A" Offset="0.56"/><GradientStop Color="#0B0D11" Offset="1"/></LinearGradientBrush>
-  <Style x:Key="Eyebrow" TargetType="TextBlock"><Setter Property="Foreground" Value="#C8A65E"/><Setter Property="FontSize" Value="10"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="CharacterSpacing" Value="180"/></Style>
+  <Style x:Key="Eyebrow" TargetType="TextBlock"><Setter Property="Foreground" Value="#C8A65E"/><Setter Property="FontSize" Value="10"/><Setter Property="FontWeight" Value="Bold"/></Style>
  </Window.Resources>
 
  <Grid>
