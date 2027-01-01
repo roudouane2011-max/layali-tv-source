@@ -661,25 +661,27 @@ public final class XtreamCatalog {
                     refreshCache(fStreams, apiUrl(s, "get_vod_streams", ""), 64_000_000, true, false);
                     File fCatsBin = cacheFile(ctx, "xt_vod_categories_" + srcTag(s) + ".bin");
                     File fStreamsBin = cacheFile(ctx, "xt_vod_streams_" + srcTag(s) + ".bin");
+                    java.util.List<Category> cats;
                     List<String[]> catRows = binUsable(fCatsBin, fCats) ? readBin(fCatsBin) : null;
                     if (catRows != null && !catRows.isEmpty() && catRows.get(0).length >= 2) {
                         List<Category> cs = new ArrayList<>();
                         for (String[] r : catRows) { Category c = new Category(); c.id = r[0]; c.name = r[1]; cs.add(c); }
-                        java.util.List<Category> cats = cs;
+                        cats = cs;
                     } else {
-                        java.util.List<Category> cats = parseCache(fCats, apiUrl(s, "get_vod_categories", ""),
+                        cats = parseCache(fCats, apiUrl(s, "get_vod_categories", ""),
                                 5_000_000, XtreamCatalog::parseCategories);
                         List<String[]> rows = new ArrayList<>();
                         for (Category c : cats) rows.add(new String[]{c.id, c.name});
                         writeBin(fCatsBin, rows);
                     }
+                    java.util.List<VodItem> items;
                     List<String[]> vodRows = binUsable(fStreamsBin, fStreams) ? readBin(fStreamsBin) : null;
                     if (vodRows != null && !vodRows.isEmpty() && vodRows.get(0).length >= 6) {
                         List<VodItem> items0 = new ArrayList<>(vodRows.size());
                         for (String[] r : vodRows) { VodItem it = new VodItem(); it.id=r[0]; it.name=r[1]; it.icon=r[2]; it.ext=r[3]; it.categoryId=r[4]; it.rating=r[5]; items0.add(it); }
-                        java.util.List<VodItem> items = items0;
+                        items = items0;
                     } else {
-                        java.util.List<VodItem> items = parseCache(fStreams, apiUrl(s, "get_vod_streams", ""),
+                        items = parseCache(fStreams, apiUrl(s, "get_vod_streams", ""),
                                 64_000_000, XtreamCatalog::parseVod);
                         List<String[]> rows = new ArrayList<>(items.size());
                         for (VodItem it : items) rows.add(new String[]{it.id, it.name, it.icon, it.ext, it.categoryId, it.rating});
@@ -776,25 +778,27 @@ public final class XtreamCatalog {
                     refreshCache(fList, apiUrl(s, "get_series", ""), 64_000_000, true, false);
                     File fCatsBin = cacheFile(ctx, "xt_series_categories_" + srcTag(s) + ".bin");
                     File fListBin = cacheFile(ctx, "xt_series_" + srcTag(s) + ".bin");
+                    java.util.List<Category> cats;
                     List<String[]> catRows = binUsable(fCatsBin, fCats) ? readBin(fCatsBin) : null;
                     if (catRows != null && !catRows.isEmpty() && catRows.get(0).length >= 2) {
                         List<Category> cs = new ArrayList<>();
                         for (String[] r : catRows) { Category c = new Category(); c.id = r[0]; c.name = r[1]; cs.add(c); }
-                        java.util.List<Category> cats = cs;
+                        cats = cs;
                     } else {
-                        java.util.List<Category> cats = parseCache(fCats, apiUrl(s, "get_series_categories", ""),
+                        cats = parseCache(fCats, apiUrl(s, "get_series_categories", ""),
                                 5_000_000, XtreamCatalog::parseCategories);
                         List<String[]> rows = new ArrayList<>();
                         for (Category c : cats) rows.add(new String[]{c.id, c.name});
                         writeBin(fCatsBin, rows);
                     }
+                    java.util.List<SeriesItem> items;
                     List<String[]> serRows = binUsable(fListBin, fList) ? readBin(fListBin) : null;
                     if (serRows != null && !serRows.isEmpty() && serRows.get(0).length >= 7) {
                         List<SeriesItem> items0 = new ArrayList<>(serRows.size());
                         for (String[] r : serRows) { SeriesItem it = new SeriesItem(); it.id=r[0]; it.name=r[1]; it.cover=r[2]; it.categoryId=r[3]; it.rating=r[4]; it.releaseDate=r[5]; it.plot=r[6]; items0.add(it); }
-                        java.util.List<SeriesItem> items = items0;
+                        items = items0;
                     } else {
-                        java.util.List<SeriesItem> items = parseCache(fList, apiUrl(s, "get_series", ""),
+                        items = parseCache(fList, apiUrl(s, "get_series", ""),
                                 64_000_000, XtreamCatalog::parseSeries);
                         List<String[]> rows = new ArrayList<>(items.size());
                         for (SeriesItem it : items) rows.add(new String[]{it.id, it.name, it.cover, it.categoryId, it.rating, it.releaseDate, it.plot});
