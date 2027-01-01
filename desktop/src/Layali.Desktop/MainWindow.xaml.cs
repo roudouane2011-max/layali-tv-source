@@ -18,7 +18,7 @@ public partial class MainWindow : Window
             _libVlc = new LibVLC("--no-video-title-show");
             _mediaPlayer = new MediaPlayer(_libVlc);
             VideoSurface.MediaPlayer = _mediaPlayer;
-            EngineStatusText.Text = $"LibVLC initialized · {Core.Version}";
+            EngineStatusText.Text = $"LibVLC initialized · {_libVlc.Version}";
             PlaybackStatusText.Text = "Player engine initialized";
         }
         catch (Exception ex)
