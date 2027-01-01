@@ -24,6 +24,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import dev.layali.tv.guard.Guard;
+import dev.layali.tv.guard.Level;
 
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;

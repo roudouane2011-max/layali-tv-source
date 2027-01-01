@@ -47,7 +47,6 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.ExtractorsFactory;
 import androidx.media3.extractor.text.SubtitleExtractor;
 import androidx.media3.extractor.text.SubtitleParser;
-import androidx.media3.extractor.text.UnknownSubtitlesExtractor;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -478,11 +477,9 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
                     SubtitleParser.Factory.DEFAULT;
             ExtractorsFactory subExtractors = () ->
                     new androidx.media3.extractor.Extractor[]{
-                            parserFactory.supportsFormat(subFormat)
-                                    ? new SubtitleExtractor(
-                                            parserFactory.create(subFormat),
-                                            subFormat)
-                                    : new UnknownSubtitlesExtractor(subFormat)};
+                            new SubtitleExtractor(
+                                    parserFactory.create(subFormat),
+                                    subFormat)};
             ProgressiveMediaSource.Factory subFactory =
                     new ProgressiveMediaSource.Factory(clean, subExtractors);
             subFactory.setLoadErrorHandlingPolicy(
