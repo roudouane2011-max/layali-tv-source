@@ -88,7 +88,6 @@ public partial class MainWindow : Window
             PlaybackStatusText.Text = "Playlist load failed"; FooterStatusText.Text = ex.Message;
             MessageBox.Show(this, ex.Message, "Playlist error", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-        finally { }
     }
 
     private async void RefreshSelected_Click(object sender, RoutedEventArgs e)
