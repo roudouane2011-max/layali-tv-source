@@ -81,6 +81,16 @@ public class PlayerActivity extends PlayerActivityLayer4 {
         setContentView(build());
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        SbSync.setPlaybackActive(true);
+    }
+
+    @Override protected void onPause() {
+        SbSync.setPlaybackActive(false);
+        super.onPause();
+    }
+
 
     View build() {
         FrameLayout root = new FrameLayout(this);

@@ -215,6 +215,16 @@ public final class LiveCardPolicyTest {
         check("bein entertainment shelf", LiveCardPolicy.BEIN_ENT.equals(
                 LiveCardPolicy.beinShelf(new Channel(
                         "beIN Movies 1 HD", "http://x/4.ts", "Movies", ""))));
+        check("bein concatenated shelf", LiveCardPolicy.BEIN_HD.equals(
+                LiveCardPolicy.beinShelf(new Channel(
+                        "BEINSPORTS 1 HD", "http://x/6.ts", "", ""))));
+        check("bein arabic shelf", LiveCardPolicy.BEIN_SD.equals(
+                LiveCardPolicy.beinShelf(new Channel(
+                        "\u0628\u064a\u0646 \u0633\u0628\u0648\u0631\u062a 1",
+                        "http://x/7.ts", "", ""))));
+        check("bein no-category shelf", LiveCardPolicy.BEIN_4K.equals(
+                LiveCardPolicy.beinShelf(new Channel(
+                        "beIN Sports 4K", "http://x/8.ts", "", ""))));
         check("non-bein no shelf", LiveCardPolicy.beinShelf(new Channel(
                 "Sky Sports HD", "http://x/5.ts", "Sports", "")) == null);
         check("identity renamed copy matches", IdentityPolicy.sameWork(

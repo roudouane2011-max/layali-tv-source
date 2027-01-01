@@ -73,13 +73,21 @@ public final class LiveCardPolicy {
     /** Which beIN shelf a live channel belongs to, null when not beIN. */
     public static String beinShelf(Channel c) {
         if (c == null) return null;
-        String hay = ((c.name == null ? "" : c.name) + " "
-                + (c.group == null ? "" : c.group))
-                .toLowerCase(java.util.Locale.ROOT)
+        String raw = (c.name == null ? "" : c.name) + " "
+                + (c.group == null ? "" : c.group);
+        String hay = raw.toLowerCase(java.util.Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", " ").trim();
-        if (!hasToken(hay, "bein")) return null;
-        if (!hasToken(hay, "sports") && !hasToken(hay, "sport"))
-            return BEIN_ENT;
+        // v1.154 variants: BEINSPORTS concatenated, "be in", Arabic
+        // بين / بي ان (raw keeps Arabic letters the hay strip drops).
+        boolean bein = hasToken(hay, "bein") || hasToken(hay, "beinsports")
+                || hay.startsWith("be in ") || hay.contains(" be in ")
+                || raw.contains("\u0628\u064a\u0646")
+                || raw.contains("\u0628\u064a \u0627\u0646");
+        if (!bein) return null;
+        boolean sports = hasToken(hay, "sports") || hasToken(hay, "sport")
+                || hasToken(hay, "beinsports")
+                || raw.contains("\u0633\u0628\u0648\u0631\u062a");
+        if (!sports) return BEIN_ENT;
         if (hasToken(hay, "4k") || hasToken(hay, "uhd")
                 || hasToken(hay, "2160p") || hasToken(hay, "2160"))
             return BEIN_4K;

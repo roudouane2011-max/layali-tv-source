@@ -278,6 +278,15 @@ public final class SbSync {
 
     // ---- sync orchestration ----
 
+    // v1.154: scheduled/auto sync defers while playback is active
+    // (field: merged/applied rounds every seconds during a film,
+    // competing with the stream). Manual syncNow is exempt.
+    private static volatile boolean playbackActive = false;
+    public static void setPlaybackActive(boolean active) {
+        playbackActive = active;
+        if (!active && lastChangeMs > lastPushMs) schedule();
+    }
+
     public static void noteLocalChange() {
         lastChangeMs = System.currentTimeMillis();
         schedule();
@@ -334,6 +343,7 @@ public final class SbSync {
 
     private static void runScheduledSync() {
         if (!signedIn() || !SbConfig.configured()) return;
+        if (playbackActive) { scheduleDelayed(60_000L); return; }
         if (lastChangeMs <= lastPushMs) return; // already pushed: stop
         long now = System.currentTimeMillis();
         long wait = PerfPolicy.scheduledSyncDelayMs(lastChangeMs,
@@ -372,6 +382,7 @@ public final class SbSync {
 
     public static void syncInBackground() {
         if (!signedIn() || !SbConfig.configured()) return;
+        if (playbackActive) return; // resumes on player pause/exit
         // v1.109: automatic rounds respect the documented 5-minute
         // minimum gap unless a local change is waiting. Manual
         // syncNow (user action) is exempt.
@@ -841,10 +852,10 @@ public final class SbSync {
                 entries.add(e);
             }
             Map<String, Long> tombs = parseLongMap(root.optJSONObject("tombs"));
-            if (StoreHistory.mergeHistoryForUuid(profileUuid, entries, tombs)) {
-                // Local-only entries also need to be published after the union merge.
-                noteLocalChange();
-            }
+            // v1.154: no noteLocalChange here — this merge runs
+            // INSIDE a sync round; noting it re-armed a new round
+            // after every push (merged/applied loop in the field).
+            StoreHistory.mergeHistoryForUuid(profileUuid, entries, tombs);
         } catch (Exception e) {
             Guard.log(Level.WARN, "sb", "watch history payload rejected; local history preserved");
         }

@@ -23,6 +23,8 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -40,10 +42,15 @@ public final class XtreamCatalog {
 
     public static final class VodItem {
         public String id, name, icon, ext, categoryId, rating;
+        // v1.154 multi-source merge: origin of THIS copy.
+        public String sourceLabel = "", prefix = "", srcTag = "", categoryName = "";
+        public boolean allowAdult;
     }
 
     public static final class SeriesItem {
         public String id, name, cover, categoryId, rating, releaseDate, plot;
+        public String sourceLabel = "", srcTag = "", categoryName = "";
+        public boolean allowAdult;
     }
 
     public static final class Category {
@@ -57,6 +64,7 @@ public final class XtreamCatalog {
 
     public static final class SeriesInfo {
         public String name, cover, plot, genre, releaseDate, rating, trailer;
+        public String episodePrefix = "", sourceLabel = "";
         public final List<Episode> episodes = new ArrayList<>();
         public final List<Integer> seasons = new ArrayList<>();
     }
@@ -171,6 +179,99 @@ public final class XtreamCatalog {
     }
 
     public static boolean hasXtreamSource() { return resolveSource() != null; }
+
+    /** v1.154: EVERY enabled Xtream(-derived) source, active first,
+     *  deduplicated by panel account (host+user) so copies of one
+     *  subscription are not fetched/merged repeatedly. */
+    public static java.util.List<Source> allXtreamSources(boolean movies) {
+        java.util.List<Source> out = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.List<Source> ordered = new ArrayList<>();
+        Source active = StoreSources.loadSource();
+        if (active != null) ordered.add(active);
+        ordered.addAll(StoreSources.loadSources());
+        for (Source raw : ordered) {
+            if (raw == null || !raw.enabled) continue;
+            if (movies ? !raw.showMovies : !raw.showSeries) continue;
+            Source eff = raw.type == Source.XTREAM ? raw : raw.derivedXtream();
+            if (eff == null) continue;
+            if (!seen.add(srcTag(eff))) continue;
+            out.add(eff);
+        }
+        return out;
+    }
+
+    private static String sourcesTag(java.util.List<Source> srcs) {
+        StringBuilder sb = new StringBuilder();
+        for (Source s : srcs) sb.append(srcTag(s)).append(',');
+        return sb.toString();
+    }
+
+    /** Resolve a tagged id "srcTag:realId" to its source (null-safe). */
+    private static Source sourceForTaggedId(String taggedId) {
+        if (taggedId != null) {
+            int i = taggedId.indexOf(':');
+            if (i > 0) {
+                String tag = taggedId.substring(0, i);
+                for (Source s : allXtreamSources(true))
+                    if (tag.equals(srcTag(s))) return s;
+                for (Source s : allXtreamSources(false))
+                    if (tag.equals(srcTag(s))) return s;
+            }
+        }
+        return resolveSource();
+    }
+
+    private static String untag(String taggedId) {
+        if (taggedId == null) return "";
+        int i = taggedId.indexOf(':');
+        return i > 0 ? taggedId.substring(i + 1) : taggedId;
+    }
+
+    public static Channel channelFor(VodItem it) {
+        String url = it.prefix == null || it.prefix.isEmpty() ? ""
+                : it.prefix + it.id + "." + extOrMp4(it.ext);
+        String g = it.categoryName == null || it.categoryName.isEmpty()
+                ? "Movies" : it.categoryName;
+        return new Channel(it.name, url, g,
+                it.icon == null ? "" : it.icon, "", "", "",
+                (it.srcTag == null || it.srcTag.isEmpty() ? it.id
+                        : it.srcTag + ":" + it.id),
+                it.sourceLabel == null ? "" : it.sourceLabel,
+                it.rating == null ? "" : it.rating);
+    }
+
+    public static Channel channelFor(SeriesItem it) {
+        String g = it.categoryName == null || it.categoryName.isEmpty()
+                ? "Series" : it.categoryName;
+        return new Channel(it.name, "", g,
+                it.cover == null ? "" : it.cover, "", "", "",
+                (it.srcTag == null || it.srcTag.isEmpty() ? it.id
+                        : it.srcTag + ":" + it.id),
+                it.sourceLabel == null ? "" : it.sourceLabel,
+                it.rating == null ? "" : it.rating);
+    }
+
+    /** Copies of this work across ALL merged Xtream sources. */
+    public static java.util.List<Channel> alternativesFor(Channel c) {
+        java.util.List<Channel> out = new ArrayList<>();
+        if (c == null) return out;
+        if (c.kind() == Channel.KIND_MOVIE) {
+            for (VodItem it : vod) {
+                if (out.size() >= 24) break;
+                Channel alt = channelFor(it);
+                if (IdentityPolicy.sameWork(c, alt)) out.add(alt);
+            }
+        } else if (c.kind() == Channel.KIND_SERIES) {
+            for (SeriesItem it : series) {
+                if (out.size() >= 24) break;
+                Channel alt = channelFor(it);
+                if (IdentityPolicy.sameWork(c, alt)) out.add(alt);
+            }
+        }
+        return out;
+    }
+
 
     /** Free the big in-memory lists (disk cache files remain for fast reload). */
     public static void clearMemoryCaches() {
@@ -526,8 +627,8 @@ public final class XtreamCatalog {
     // ------------------------------------------------------------------ VOD
 
     public static void loadVod(final Context ctx, final Runnable done) {
-        final Source s = resolveSource();
-        final String tag = s == null ? null : srcTag(s);
+        final java.util.List<Source> srcs = allXtreamSources(true);
+        final String tag = srcs.isEmpty() ? null : sourcesTag(srcs);
         synchronized (vodCallbacks) {
             if (vodLoaded && tag != null && tag.equals(vodTag)
                     && System.currentTimeMillis() - vodLoadedAt < FRESH_MS) {
@@ -541,14 +642,19 @@ public final class XtreamCatalog {
         IO.execute(() -> {
             boolean ok = false;
             try {
-                if (s == null || !tag.equals(vodTag)) {
-                    // Panel changed (or vanished): never mix/serve the
-                    // previous panel's items under this one.
+                if (srcs.isEmpty() || !tag.equals(vodTag)) {
                     vod = Collections.emptyList();
                     vodCats = Collections.emptyList();
                     vodLoaded = false;
                 }
-                if (s != null) {
+                java.util.List<VodItem> merged = new ArrayList<>();
+                java.util.List<Category> mergedCats = new ArrayList<>();
+                java.util.Map<String, String> catIdByName = new HashMap<>();
+                int srcIndex = 0;
+                for (Source s : srcs) {
+                    if (merged.size() >= 150000) break;
+                    srcIndex++;
+                    try {
                     File fCats = cacheFile(ctx, "xt_vod_categories_" + srcTag(s) + ".json");
                     File fStreams = cacheFile(ctx, "xt_vod_streams_" + srcTag(s) + ".json");
                     refreshCache(fCats, apiUrl(s, "get_vod_categories", ""), 5_000_000, true, false);
@@ -559,32 +665,68 @@ public final class XtreamCatalog {
                     if (catRows != null && !catRows.isEmpty() && catRows.get(0).length >= 2) {
                         List<Category> cs = new ArrayList<>();
                         for (String[] r : catRows) { Category c = new Category(); c.id = r[0]; c.name = r[1]; cs.add(c); }
-                        vodCats = cs;
+                        java.util.List<Category> cats = cs;
                     } else {
-                        vodCats = parseCache(fCats, apiUrl(s, "get_vod_categories", ""),
+                        java.util.List<Category> cats = parseCache(fCats, apiUrl(s, "get_vod_categories", ""),
                                 5_000_000, XtreamCatalog::parseCategories);
                         List<String[]> rows = new ArrayList<>();
-                        for (Category c : vodCats) rows.add(new String[]{c.id, c.name});
+                        for (Category c : cats) rows.add(new String[]{c.id, c.name});
                         writeBin(fCatsBin, rows);
                     }
                     List<String[]> vodRows = binUsable(fStreamsBin, fStreams) ? readBin(fStreamsBin) : null;
                     if (vodRows != null && !vodRows.isEmpty() && vodRows.get(0).length >= 6) {
-                        List<VodItem> items = new ArrayList<>(vodRows.size());
-                        for (String[] r : vodRows) { VodItem it = new VodItem(); it.id=r[0]; it.name=r[1]; it.icon=r[2]; it.ext=r[3]; it.categoryId=r[4]; it.rating=r[5]; items.add(it); }
-                        vod = items;
+                        List<VodItem> items0 = new ArrayList<>(vodRows.size());
+                        for (String[] r : vodRows) { VodItem it = new VodItem(); it.id=r[0]; it.name=r[1]; it.icon=r[2]; it.ext=r[3]; it.categoryId=r[4]; it.rating=r[5]; items0.add(it); }
+                        java.util.List<VodItem> items = items0;
                     } else {
-                        vod = parseCache(fStreams, apiUrl(s, "get_vod_streams", ""),
+                        java.util.List<VodItem> items = parseCache(fStreams, apiUrl(s, "get_vod_streams", ""),
                                 64_000_000, XtreamCatalog::parseVod);
-                        List<String[]> rows = new ArrayList<>(vod.size());
-                        for (VodItem it : vod) rows.add(new String[]{it.id, it.name, it.icon, it.ext, it.categoryId, it.rating});
+                        List<String[]> rows = new ArrayList<>(items.size());
+                        for (VodItem it : items) rows.add(new String[]{it.id, it.name, it.icon, it.ext, it.categoryId, it.rating});
                         writeBin(fStreamsBin, rows);
                     }
-                    if (vod.isEmpty() && !vodCats.isEmpty()) {
+                    if (items.isEmpty() && !cats.isEmpty()) {
                         refreshCache(fStreams, apiUrl(s, "get_vod_streams", ""), 64_000_000, true, true);
-                        vod = parseVod(new FileInputStream(fStreams));
+                        items = parseVod(new FileInputStream(fStreams));
                     }
-                    Guard.log(Level.INFO, "xtream", "vod loaded: " + vod.size() + " movies, " + vodCats.size() + " categories");
-                    ok = true;
+                    java.util.Map<String, String> catName = new HashMap<>();
+                    for (Category c : cats) {
+                        catName.put(c.id, c.name);
+                        String key = c.name == null ? "" : c.name.trim().toLowerCase(Locale.ROOT);
+                        if (!catIdByName.containsKey(key)) {
+                            catIdByName.put(key, c.id);
+                            mergedCats.add(c);
+                        }
+                    }
+                    String label = CatalogSources.sourceLabel(s);
+                    String prefix = moviePrefix(s);
+                    int added = 0;
+                    for (VodItem it : items) {
+                        if (merged.size() >= 150000) break;
+                        it.sourceLabel = label;
+                        it.allowAdult = s.allowAdult;
+                        it.prefix = prefix;
+                        it.srcTag = srcTag(s);
+                        it.categoryName = catName.get(it.categoryId);
+                        String key = it.categoryName == null ? ""
+                                : it.categoryName.trim().toLowerCase(Locale.ROOT);
+                        if (catIdByName.containsKey(key))
+                            it.categoryId = catIdByName.get(key);
+                        merged.add(it); added++;
+                    }
+                    Guard.log(Level.INFO, "xtream", "vod source " + srcIndex
+                            + "/" + srcs.size() + ": " + added + " movies");
+                    if (added > 0) ok = true;
+                    } catch (Throwable perSource) {
+                        Guard.log(Level.WARN, "xtream", "vod source " + srcIndex
+                                + " failed: " + perSource.getClass().getSimpleName());
+                    }
+                }
+                vod = merged;
+                vodCats = mergedCats;
+                Guard.log(Level.INFO, "xtream", "vod loaded: " + vod.size()
+                        + " movies from " + srcs.size() + " sources, "
+                        + vodCats.size() + " categories");
                 }
             } catch (Throwable t) {
                 Guard.log(Level.WARN, "xtream", "vod load failed: " + t.getClass().getSimpleName());
@@ -601,8 +743,8 @@ public final class XtreamCatalog {
     }
 
     public static void loadSeries(final Context ctx, final Runnable done) {
-        final Source s = resolveSource();
-        final String tag = s == null ? null : srcTag(s);
+        final java.util.List<Source> srcs = allXtreamSources(false);
+        final String tag = srcs.isEmpty() ? null : sourcesTag(srcs);
         synchronized (seriesCallbacks) {
             if (seriesLoaded && tag != null && tag.equals(seriesTag)
                     && System.currentTimeMillis() - seriesLoadedAt < FRESH_MS) {
@@ -616,12 +758,19 @@ public final class XtreamCatalog {
         IO.execute(() -> {
             boolean ok = false;
             try {
-                if (s == null || !tag.equals(seriesTag)) {
+                if (srcs.isEmpty() || !tag.equals(seriesTag)) {
                     series = Collections.emptyList();
                     seriesCats = Collections.emptyList();
                     seriesLoaded = false;
                 }
-                if (s != null) {
+                java.util.List<SeriesItem> merged = new ArrayList<>();
+                java.util.List<Category> mergedCats = new ArrayList<>();
+                java.util.Map<String, String> catIdByName = new HashMap<>();
+                int srcIndex = 0;
+                for (Source s : srcs) {
+                    if (merged.size() >= 150000) break;
+                    srcIndex++;
+                    try {
                     File fCats = cacheFile(ctx, "xt_series_categories_" + srcTag(s) + ".json");
                     File fList = cacheFile(ctx, "xt_series_" + srcTag(s) + ".json");
                     refreshCache(fCats, apiUrl(s, "get_series_categories", ""), 5_000_000, true, false);
@@ -632,35 +781,69 @@ public final class XtreamCatalog {
                     if (catRows != null && !catRows.isEmpty() && catRows.get(0).length >= 2) {
                         List<Category> cs = new ArrayList<>();
                         for (String[] r : catRows) { Category c = new Category(); c.id = r[0]; c.name = r[1]; cs.add(c); }
-                        seriesCats = cs;
+                        java.util.List<Category> cats = cs;
                     } else {
-                        seriesCats = parseCache(fCats, apiUrl(s, "get_series_categories", ""),
+                        java.util.List<Category> cats = parseCache(fCats, apiUrl(s, "get_series_categories", ""),
                                 5_000_000, XtreamCatalog::parseCategories);
                         List<String[]> rows = new ArrayList<>();
-                        for (Category c : seriesCats) rows.add(new String[]{c.id, c.name});
+                        for (Category c : cats) rows.add(new String[]{c.id, c.name});
                         writeBin(fCatsBin, rows);
                     }
                     List<String[]> serRows = binUsable(fListBin, fList) ? readBin(fListBin) : null;
                     if (serRows != null && !serRows.isEmpty() && serRows.get(0).length >= 7) {
-                        List<SeriesItem> items = new ArrayList<>(serRows.size());
-                        for (String[] r : serRows) { SeriesItem it = new SeriesItem(); it.id=r[0]; it.name=r[1]; it.cover=r[2]; it.categoryId=r[3]; it.rating=r[4]; it.releaseDate=r[5]; it.plot=r[6]; items.add(it); }
-                        series = items;
+                        List<SeriesItem> items0 = new ArrayList<>(serRows.size());
+                        for (String[] r : serRows) { SeriesItem it = new SeriesItem(); it.id=r[0]; it.name=r[1]; it.cover=r[2]; it.categoryId=r[3]; it.rating=r[4]; it.releaseDate=r[5]; it.plot=r[6]; items0.add(it); }
+                        java.util.List<SeriesItem> items = items0;
                     } else {
-                        series = parseCache(fList, apiUrl(s, "get_series", ""),
+                        java.util.List<SeriesItem> items = parseCache(fList, apiUrl(s, "get_series", ""),
                                 64_000_000, XtreamCatalog::parseSeries);
-                        List<String[]> rows = new ArrayList<>(series.size());
-                        for (SeriesItem it : series) rows.add(new String[]{it.id, it.name, it.cover, it.categoryId, it.rating, it.releaseDate, it.plot});
+                        List<String[]> rows = new ArrayList<>(items.size());
+                        for (SeriesItem it : items) rows.add(new String[]{it.id, it.name, it.cover, it.categoryId, it.rating, it.releaseDate, it.plot});
                         writeBin(fListBin, rows);
                     }
-                    if (series.isEmpty() && !seriesCats.isEmpty()) {
+                    if (items.isEmpty() && !cats.isEmpty()) {
                         // Empty list cached from a transient/auth response
                         // while categories exist: bypass cache once.
                         refreshCache(fList, apiUrl(s, "get_series", ""), 64_000_000, true, true);
-                        series = parseSeries(new FileInputStream(fList));
-                        Guard.log(Level.INFO, "xtream", "series empty-cache retry: " + series.size());
+                        items = parseSeries(new FileInputStream(fList));
+                        Guard.log(Level.INFO, "xtream", "series empty-cache retry: " + items.size());
                     }
-                    Guard.log(Level.INFO, "xtream", "series loaded: " + series.size() + " shows, " + seriesCats.size() + " categories");
-                    ok = true;
+                    java.util.Map<String, String> catName = new HashMap<>();
+                    for (Category c : cats) {
+                        catName.put(c.id, c.name);
+                        String key = c.name == null ? "" : c.name.trim().toLowerCase(Locale.ROOT);
+                        if (!catIdByName.containsKey(key)) {
+                            catIdByName.put(key, c.id);
+                            mergedCats.add(c);
+                        }
+                    }
+                    String label = CatalogSources.sourceLabel(s);
+                    int added = 0;
+                    for (SeriesItem it : items) {
+                        if (merged.size() >= 150000) break;
+                        it.sourceLabel = label;
+                        it.allowAdult = s.allowAdult;
+                        it.srcTag = srcTag(s);
+                        it.categoryName = catName.get(it.categoryId);
+                        String key = it.categoryName == null ? ""
+                                : it.categoryName.trim().toLowerCase(Locale.ROOT);
+                        if (catIdByName.containsKey(key))
+                            it.categoryId = catIdByName.get(key);
+                        merged.add(it); added++;
+                    }
+                    Guard.log(Level.INFO, "xtream", "series source " + srcIndex
+                            + "/" + srcs.size() + ": " + added + " shows");
+                    if (added > 0) ok = true;
+                    } catch (Throwable perSource) {
+                        Guard.log(Level.WARN, "xtream", "series source " + srcIndex
+                                + " failed: " + perSource.getClass().getSimpleName());
+                    }
+                }
+                series = merged;
+                seriesCats = mergedCats;
+                Guard.log(Level.INFO, "xtream", "series loaded: " + series.size()
+                        + " shows from " + srcs.size() + " sources, "
+                        + seriesCats.size() + " categories");
                 }
             } catch (Throwable t) {
                 Guard.log(Level.WARN, "xtream", "series load failed: " + t.getClass().getSimpleName());
@@ -679,12 +862,13 @@ public final class XtreamCatalog {
     }
 
     public static SeriesInfo seriesInfo(String id) {
-        Source s = resolveSource();
+        Source s = sourceForTaggedId(id);
         return s == null ? null : cachedInfo(infoCache, srcTag(s), id);
     }
 
     public static void loadSeriesInfo(final Context ctx, final String seriesId, final Callback cb) {
-        final Source s = resolveSource();
+        final Source s = sourceForTaggedId(seriesId);
+        final String realId = untag(seriesId);
         final String tag = s == null ? null : srcTag(s);
         if (cachedInfo(infoCache, tag, seriesId) != null) {
             if (cb != null) MAIN.post(() -> cb.onDone(true));
@@ -695,7 +879,7 @@ public final class XtreamCatalog {
             try {
                 if (s != null && seriesId != null && !seriesId.isEmpty()) {
                     File f = cacheFile(ctx, "xt_series_" + srcTag(s) + "_" + Integer.toHexString(seriesId.hashCode()) + ".json");
-                    String url = apiUrl(s, "get_series_info", "&series_id=" + enc(seriesId));
+                    String url = apiUrl(s, "get_series_info", "&series_id=" + enc(realId));
                     refreshCache(f, url, 10_000_000, false, false);
                     SeriesInfo info;
                     try (java.io.InputStream in = new FileInputStream(f)) {
@@ -708,6 +892,8 @@ public final class XtreamCatalog {
                             info = parseSeriesInfo(in);
                         }
                     }
+                    info.episodePrefix = episodePrefix(s);
+                    info.sourceLabel = CatalogSources.sourceLabel(s);
                     putInfo(infoCache, tag, seriesId, info);
                     ok = true;
                 }
@@ -720,12 +906,13 @@ public final class XtreamCatalog {
     }
 
     public static VodInfo vodInfo(String id) {
-        Source s = resolveSource();
+        Source s = sourceForTaggedId(id);
         return s == null ? null : cachedInfo(vodInfoCache, srcTag(s), id);
     }
 
     public static void loadVodInfo(final Context ctx, final String vodId, final Callback cb) {
-        final Source s = resolveSource();
+        final Source s = sourceForTaggedId(vodId);
+        final String realId = untag(vodId);
         final String tag = s == null ? null : srcTag(s);
         if (cachedInfo(vodInfoCache, tag, vodId) != null) {
             if (cb != null) MAIN.post(() -> cb.onDone(true));
@@ -736,7 +923,7 @@ public final class XtreamCatalog {
             try {
                 if (s != null && vodId != null && !vodId.isEmpty()) {
                     File f = cacheFile(ctx, "xt_vodinfo_" + srcTag(s) + "_" + Integer.toHexString(vodId.hashCode()) + ".json");
-                    String url = apiUrl(s, "get_vod_info", "&vod_id=" + enc(vodId));
+                    String url = apiUrl(s, "get_vod_info", "&vod_id=" + enc(realId));
                     refreshCache(f, url, 10_000_000, false, false);
                     VodInfo info;
                     try (java.io.InputStream in = new FileInputStream(f)) {

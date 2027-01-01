@@ -374,6 +374,19 @@ public final class CatalogDb extends SQLiteOpenHelper {
 
     public int sourceMetaCount() {
         try {
+            // v1.154: meta rows were only written on incremental
+            // replace, so half the owner's sources (rows already in
+            // channels) had no meta and read as absent. Backfill
+            // from the channels table itself, then count.
+            try {
+                SQLiteDatabase w = getWritableDatabase();
+                ensureSchema(w);
+                w.execSQL("INSERT OR REPLACE INTO source_meta(source_name,rows,updated_at)"
+                        + " SELECT source_name, COUNT(*), ? FROM channels"
+                        + " WHERE source_name IS NOT NULL AND source_name<>''"
+                        + " GROUP BY source_name",
+                        new Object[]{System.currentTimeMillis()});
+            } catch (Throwable ignored) { /* diagnostic only */ }
             SQLiteDatabase db = getReadableDatabase();
             if (!hasTable(db, "source_meta")) return -1;
             Cursor c = db.rawQuery("SELECT COUNT(*) FROM source_meta", null);
@@ -744,11 +757,18 @@ public final class CatalogDb extends SQLiteOpenHelper {
     public java.util.List<Channel> loadByKey(String key) {
         java.util.List<Channel> out = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
-        Cursor c = db.query("channels",
-                new String[]{"name", "url", "group_name", "logo", "epg_id", "source_name", "ua", "referrer", "cookie"},
-                "unified_key=?", new String[]{key}, null, null, "id ASC");
+        // v1.154: ORDER BY id LIMIT 64 let the first sources fill
+        // the list (owner: 2 servers of 32). One row per
+        // (source,url) first, diversified across sources.
+        Cursor c = db.rawQuery(
+                "SELECT name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
+                        + " FROM channels WHERE unified_key=? AND id IN"
+                        + " (SELECT MIN(id) FROM channels WHERE unified_key=?"
+                        + " GROUP BY source_name,url)"
+                        + " ORDER BY source_name,id ASC LIMIT 128",
+                new String[]{key, key});
         try {
-            while (c.moveToNext() && out.size() < 64) out.add(rowToChannel(c)); // v1.151 full DB
+            while (c.moveToNext() && out.size() < 128) out.add(rowToChannel(c));
         } finally {
             c.close();
         }
@@ -760,11 +780,15 @@ public final class CatalogDb extends SQLiteOpenHelper {
         java.util.List<Channel> out = new ArrayList<>();
         if (epgId == null || epgId.isEmpty()) return out;
         SQLiteDatabase db = getReadableDatabase();
-        Cursor c = db.query("channels",
-                new String[]{"name", "url", "group_name", "logo", "epg_id", "source_name", "ua", "referrer", "cookie"},
-                "epg_id=?", new String[]{epgId}, null, null, "id ASC");
+        Cursor c = db.rawQuery(
+                "SELECT name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
+                        + " FROM channels WHERE epg_id=? AND id IN"
+                        + " (SELECT MIN(id) FROM channels WHERE epg_id=?"
+                        + " GROUP BY source_name,url)"
+                        + " ORDER BY source_name,id ASC LIMIT 128",
+                new String[]{epgId, epgId});
         try {
-            while (c.moveToNext() && out.size() < 64) out.add(rowToChannel(c));
+            while (c.moveToNext() && out.size() < 128) out.add(rowToChannel(c));
         } finally { c.close(); }
         return out;
     }
@@ -776,11 +800,20 @@ public final class CatalogDb extends SQLiteOpenHelper {
         if (token == null || token.length() < 3) return out;
         SQLiteDatabase db = getReadableDatabase();
         String pat = "%" + token.replace("%", "").replace("_", "") + "%";
+        // v1.154: LIMIT 300 ORDER BY id returned only the earliest
+        // sources' rows; diversify one row per (source,url) and
+        // prefer the normalized-name column when present.
+        String col = normReady(db) ? "name_norm" : "lower(name)";
+        String pat2 = normReady(db)
+                ? "%" + SearchPolicy.normalize(token).replace("%", "").replace("_", "") + "%"
+                : pat;
         Cursor c = db.rawQuery(
                 "SELECT name,url,group_name,logo,epg_id,source_name,ua,referrer,cookie"
-                        + " FROM channels WHERE lower(name) LIKE ?"
-                        + " ORDER BY id ASC LIMIT 300",
-                new String[]{pat});
+                        + " FROM channels WHERE " + col + " LIKE ? AND id IN"
+                        + " (SELECT MIN(id) FROM channels WHERE " + col + " LIKE ?"
+                        + " GROUP BY source_name,url)"
+                        + " ORDER BY source_name,id ASC LIMIT 1000",
+                new String[]{pat2, pat2});
         try {
             while (c.moveToNext()) out.add(rowToChannel(c));
         } finally { c.close(); }

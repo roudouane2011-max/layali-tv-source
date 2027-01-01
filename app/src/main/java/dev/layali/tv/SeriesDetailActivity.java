@@ -471,7 +471,8 @@ public class SeriesDetailActivity extends LayaliActivity {
                     chans.add(new Channel(nm, "stremio://series/" + ep.id,
                             seriesName == null ? "" : seriesName,
                             coverUrl == null ? "" : coverUrl,
-                            "", "", "", ep.id));
+                            "", "", "", ep.id,
+                    info.sourceLabel == null ? "" : info.sourceLabel));
                 }
             } catch (Exception e) {
                 err = e.getClass().getSimpleName();
@@ -676,8 +677,9 @@ public class SeriesDetailActivity extends LayaliActivity {
         if (info == null) return;
         final List<XtreamCatalog.Episode> filtered = new ArrayList<>();
         final List<Channel> channels = new ArrayList<>();
-        Source xs = XtreamCatalog.resolveSource();
-        String epPrefix = XtreamCatalog.episodePrefix(xs);
+        String epPrefix = info.episodePrefix != null
+                && !info.episodePrefix.isEmpty() ? info.episodePrefix
+                : XtreamCatalog.episodePrefix(XtreamCatalog.resolveSource());
         for (XtreamCatalog.Episode ep : info.episodes) {
             if (curSeason >= 0 && ep.season != curSeason) continue;
             filtered.add(ep);
@@ -686,7 +688,8 @@ public class SeriesDetailActivity extends LayaliActivity {
             channels.add(new Channel(episodeChannelName(ep), epUrl,
                     seriesName == null ? "" : seriesName,
                     info.cover == null ? "" : info.cover,
-                    "", "", "", ep.id));
+                    "", "", "", ep.id,
+                    info.sourceLabel == null ? "" : info.sourceLabel));
         }
         for (int i = 0; i < filtered.size(); i++) {
             XtreamCatalog.Episode ep = filtered.get(i);

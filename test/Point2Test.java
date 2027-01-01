@@ -146,6 +146,14 @@ public class Point2Test {
             !StreamErrors.isCodecFailure("ERROR_CODE_TEXT_TRACK_INIT_FAILED"));
         check("network not codec failure",
             !StreamErrors.isCodecFailure("ERROR_CODE_IO_NETWORK_CONNECTION_FAILED"));
+        // v1.154 field defect: SRT legacy-decoding error must be a
+        // text-track error, never a codec/server failure.
+        check("srt legacy is text error", StreamErrors.isTextTrackError(
+            "ERROR_CODE_DECODING_FAILED Legacy decoding is disabled, "
+            + "can't handle application/x-subrip samples "
+            + "(expected application/x-media3-cues)"));
+        check("srt legacy not codec failure", !StreamErrors.isCodecFailure(
+            "ERROR_CODE_DECODING_FAILED application/x-subrip"));
         System.out.println("Point2Test " + pass + "/" + (pass + fail));
         if (fail > 0) System.exit(1);
     }

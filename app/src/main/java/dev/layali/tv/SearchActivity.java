@@ -479,8 +479,7 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
         // 3) Xtream VOD + series, honouring the source's own selection.
         Source xs = XtreamCatalog.resolveSource();
         String xsLabel = xs == null ? "" : CatalogSources.sourceLabel(xs);
-        if (("movies".equals(scopeF) || scopeF.isEmpty())
-                && (xs == null || xs.showMovies)) {
+        if ("movies".equals(scopeF) || scopeF.isEmpty()) {
             HashMap<String, String> cats = new HashMap<>();
             for (XtreamCatalog.Category cat : XtreamCatalog.vodCategories())
                 cats.put(cat.id, cat.name);
@@ -491,11 +490,7 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
                 String g = cats.get(it.categoryId);
                 if (Channel.looksLive(it.name, g == null ? "" : g)) continue;
                 if (!SearchPolicy.matches(it.name, g, qn)) continue;
-                String url = prefix.isEmpty() ? ""
-                        : prefix + it.id + "." + XtreamCatalog.extOrMp4(it.ext);
-                Channel c = new Channel(it.name, url, g == null ? "" : g,
-                        it.icon == null ? "" : it.icon, "", "", "", it.id, xsLabel,
-                        it.rating == null ? "" : it.rating);
+                Channel c = XtreamCatalog.channelFor(it);
                 if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
                 res.add(c, Channel.KIND_MOVIE, scopeF, CAP);
             }
@@ -503,8 +498,7 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
             publishStage(token, res, xtSer, false);
             if (res.full(scopeF, CAP)) { res.truncated = true; return; }
         }
-        if (("series".equals(scopeF) || scopeF.isEmpty())
-                && (xs == null || xs.showSeries)) {
+        if ("series".equals(scopeF) || scopeF.isEmpty()) {
             HashMap<String, String> cats = new HashMap<>();
             for (XtreamCatalog.Category cat : XtreamCatalog.seriesCategories())
                 cats.put(cat.id, cat.name);
@@ -513,9 +507,7 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
                 if (res.full(scopeF, CAP)) { res.truncated = true; break; }
                 String g = cats.get(it.categoryId);
                 if (!SearchPolicy.matches(it.name, g, qn)) continue;
-                Channel c = new Channel(it.name, "", g == null ? "" : g,
-                        it.cover == null ? "" : it.cover, "", "", "", it.id, xsLabel,
-                        it.rating == null ? "" : it.rating);
+                Channel c = XtreamCatalog.channelFor(it);
                 if (CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn)) continue;
                 if (res.add(c, Channel.KIND_SERIES, scopeF, CAP)) xtSer.add(c);
             }

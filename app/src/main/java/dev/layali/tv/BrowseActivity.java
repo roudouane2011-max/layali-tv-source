@@ -785,16 +785,14 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 if ("movies".equals(mode) && !XtreamCatalog.vodItems().isEmpty()) {
                     ArrayList<Channel> page = new ArrayList<>();
                     for (XtreamCatalog.VodItem it : XtreamCatalog.vodItems()) {
-                        page.add(new Channel(it.name, "", "", it.icon == null ? "" : it.icon,
-                                "", "", "", it.id, "", it.rating == null ? "" : it.rating));
+                        page.add(XtreamCatalog.channelFor(it));
                         if (page.size() >= 72) break;
                     }
                     src = page;
                 } else if ("series".equals(mode) && !XtreamCatalog.seriesItems().isEmpty()) {
                     ArrayList<Channel> page = new ArrayList<>();
                     for (XtreamCatalog.SeriesItem it : XtreamCatalog.seriesItems()) {
-                        page.add(new Channel(it.name, "", "", it.cover == null ? "" : it.cover,
-                                "", "", "", it.id, "", it.rating == null ? "" : it.rating));
+                        page.add(XtreamCatalog.channelFor(it));
                         if (page.size() >= 72) break;
                     }
                     src = page;
@@ -1284,39 +1282,51 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
             return;
         }
         ArrayList<Channel> out = new ArrayList<>();
-        Source xs = XtreamCatalog.resolveSource();
-        // Respect the source's own content selection + the global adult filter here too.
-        if (xs != null) {
-            if ("movies".equals(mode) && !xs.showMovies) { xtBatch = null; return; }
-            if ("series".equals(mode) && !xs.showSeries) { xtBatch = null; return; }
-        }
+        // v1.154: merged from EVERY enabled Xtream source; each
+        // item carries its own prefix/source label/category.
         boolean hideAdult = StoreSettings.settingInt("hideadult", Distribution.adultFilterDefault()) == 1;
         if ("movies".equals(mode)) {
-            String prefix = XtreamCatalog.moviePrefix(xs);
-            HashMap<String, String> cats = new HashMap<>();
-            for (XtreamCatalog.Category c : XtreamCatalog.vodCategories()) cats.put(c.id, c.name);
             for (XtreamCatalog.VodItem it : XtreamCatalog.vodItems()) {
-                String g = cats.get(it.categoryId);
-                if (hideAdult && (xs == null || !xs.allowAdult)
-                        && ContentFilter.isAdult(new Channel(it.name, "", g == null ? "" : g, ""))) continue;
-                if (Channel.looksLive(it.name, g == null ? "" : g)) continue; // no live channels in Movies
-                String url = prefix.isEmpty() ? "" : prefix + it.id + "." + XtreamCatalog.extOrMp4(it.ext);
-                out.add(new Channel(it.name, url,
-                        g == null ? "" : g, it.icon == null ? "" : it.icon, "", "", "", it.id, "",
-                        it.rating == null ? "" : it.rating));
+                Channel c = XtreamCatalog.channelFor(it);
+                if (hideAdult && !it.allowAdult
+                        && ContentFilter.isAdult(c)) continue;
+                if (Channel.looksLive(it.name, c.group)) continue;
+                out.add(c);
             }
         } else {
-            HashMap<String, String> cats = new HashMap<>();
-            for (XtreamCatalog.Category c : XtreamCatalog.seriesCategories()) cats.put(c.id, c.name);
             for (XtreamCatalog.SeriesItem it : XtreamCatalog.seriesItems()) {
-                String g = cats.get(it.categoryId);
-                if (hideAdult && (xs == null || !xs.allowAdult)
-                        && ContentFilter.isAdult(new Channel(it.name, "", g == null ? "" : g, ""))) continue;
-                out.add(new Channel(it.name, "", g == null ? "" : g,
-                        it.cover == null ? "" : it.cover, "", "", "", it.id, "",
-                        it.rating == null ? "" : it.rating));
+                Channel c = XtreamCatalog.channelFor(it);
+                if (hideAdult && !it.allowAdult
+                        && ContentFilter.isAdult(c)) continue;
+                out.add(c);
             }
         }
+        // v1.154: M3U/playlist movie+series rows from the catalogue
+        // DB join the Xtream merge (previously excluded whenever an
+        // Xtream batch existed, so those sources were never invoked
+        // in browse). Enabled labels only; URL-deduped.
+        try {
+            int kind = "movies".equals(mode)
+                    ? Channel.KIND_MOVIE : Channel.KIND_SERIES;
+            java.util.Set<String> urls = new java.util.HashSet<>();
+            for (Channel c : out)
+                if (c.url != null && !c.url.isEmpty()) urls.add(c.url);
+            java.util.Set<String> labels =
+                    CatalogHealth.enabledSourceLabels();
+            int addedDb = 0;
+            for (Channel c : CatalogPublish.dbPageByKind(kind, 60000)) {
+                if (out.size() >= 180000) break;
+                if (c.url != null && !c.url.isEmpty()
+                        && !urls.add(c.url)) continue;
+                if (!CatalogDb.labelPublishable(c.sourceName, labels,
+                        CatalogHealth.sourcesUnreadable())) continue;
+                if (hideAdult && ContentFilter.isAdult(c)) continue;
+                out.add(c); addedDb++;
+            }
+            dev.layali.tv.guard.Guard.log(dev.layali.tv.guard.Level.INFO,
+                    "browse", mode + " merged total=" + out.size()
+                    + " dbRowsAdded=" + addedDb);
+        } catch (Throwable ignored) { /* DB optional */ }
         xtBatch = out.isEmpty() ? null : out; // failed/expired VOD fetch falls back to playlist items
         if (xtBatch != null) {
             if (movies) { xtCacheMovies = xtBatch; xtCacheKeyMovies = key; }

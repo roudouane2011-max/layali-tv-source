@@ -41,7 +41,13 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
-import androidx.media3.exoplayer.source.SingleSampleMediaSource;
+import androidx.media3.exoplayer.source.ProgressiveMediaSource;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
+import androidx.media3.extractor.ExtractorsFactory;
+import androidx.media3.extractor.text.SubtitleExtractor;
+import androidx.media3.extractor.text.SubtitleParser;
+import androidx.media3.extractor.text.UnknownSubtitlesExtractor;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -452,9 +458,42 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
                             .setSelectionFlags(i == 0
                                     ? C.SELECTION_FLAG_DEFAULT : 0)
                             .build();
-            parts.add(new SingleSampleMediaSource.Factory(clean)
-                    .setTreatLoadErrorsAsEndOfStream(true)
-                    .createMediaSource(cfg, C.TIME_UNSET));
+            // v1.154: SingleSampleMediaSource feeds raw SRT/VTT to
+            // TextRenderer, which Media3 >=1.4 rejects ("Legacy
+            // decoding is disabled ... expected x-media3-cues") and
+            // the whole film died in a loop (25 field errors).
+            // ProgressiveMediaSource + SubtitleExtractor parses the
+            // file during extraction into cues, the supported path.
+            // A dead subtitle URL must never kill playback: no
+            // retries, and onFail classifies text errors separately.
+            final Format subFormat = new Format.Builder()
+                    .setSampleMimeType(cfg.mimeType)
+                    .setLanguage(cfg.language)
+                    .setSelectionFlags(cfg.selectionFlags)
+                    .setRoleFlags(cfg.roleFlags)
+                    .setLabel(cfg.label)
+                    .setId(cfg.id)
+                    .build();
+            SubtitleParser.Factory parserFactory =
+                    SubtitleParser.Factory.DEFAULT;
+            ExtractorsFactory subExtractors = () ->
+                    new androidx.media3.extractor.Extractor[]{
+                            parserFactory.supportsFormat(subFormat)
+                                    ? new SubtitleExtractor(
+                                            parserFactory.create(subFormat),
+                                            subFormat)
+                                    : new UnknownSubtitlesExtractor(subFormat)};
+            ProgressiveMediaSource.Factory subFactory =
+                    new ProgressiveMediaSource.Factory(clean, subExtractors);
+            subFactory.setLoadErrorHandlingPolicy(
+                    new DefaultLoadErrorHandlingPolicy() {
+                        @Override public long getRetryDelayMsFor(
+                                LoadErrorHandlingPolicy.LoadErrorInfo info) {
+                            return C.TIME_UNSET; // subtitle: never retry
+                        }
+                    });
+            parts.add(subFactory.createMediaSource(
+                    MediaItem.fromUri(cfg.uri)));
         }
         return new MergingMediaSource(
                 parts.toArray(new MediaSource[0]));

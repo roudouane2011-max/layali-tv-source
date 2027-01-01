@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.153%20(154)-7800CE)
+![Version](https://img.shields.io/badge/version-1.154%20(155)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.153 (154)** in progress (all connected sources invoked by work identity, Stremio by IMDb identity, dedicated beIN Sports 4K/HD/SD + beIN Entertainment shelves in Live; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.154 (155)** in progress (field repair: external SRT subtitles parsed to Media3 cues instead of killing playback, all enabled Xtream sources merged in Movies/Series with per-copy source identity, M3U DB rows join browse, beIN shelves count category-less channels, sync calm during playback; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -294,6 +294,14 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
+
+### 2027-01-01 — v1.154 (155): إصلاح ميداني — ترجمة تقتل الفيلم + سيرفرات اثنين + رفوف beIN
+- External subtitles are parsed into Media3 cues (`ProgressiveMediaSource` + `SubtitleExtractor`) instead of raw SRT fed to the text renderer (field: 25 playback errors, film looped every few seconds); a subtitle fault is now a text-track layer only, never a server switch.
+- Movies/Series merge EVERY enabled Xtream(-derived) source (deduped by panel account, capped, per-source counts logged); each copy carries its source label/prefix/tagged id, info/episodes resolve to their own source; M3U catalogue-DB rows join browse; alternatives include Xtream copies and log offered/excluded counts with reasons.
+- Catalogue DB alternative queries diversify one row per (source,url); `source_meta` backfills from stored rows so all sources are counted.
+- beIN shelves count channels with no category, recognise BEINSPORTS/Arabic name variants, and log shelf counts, clicks and filter results.
+- Scheduled/auto sync defers during playback; an in-round history merge no longer re-arms the sync loop.
+- No Google upload until all errors end (owner order).
 
 ### 2027-01-01 — v1.153 (154): استدعاء كل المصادر + قسم beIN
 - Playback alternatives invoke every enabled source: exact key + tvg-id rows + bounded name-token candidates verified by `IdentityPolicy` (kind/year/episode guards), so copies renamed by language/country/year/tag order are no longer hidden.

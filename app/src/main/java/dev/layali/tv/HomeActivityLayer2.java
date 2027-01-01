@@ -707,14 +707,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
                     if (seeded >= TREND_XTREAM_SEED_MAX
                             || movies.size() >= TREND_PER_KIND) break;
                     seeded++;
-                    String url = prefix.isEmpty() ? ""
-                            : prefix + it.id + "." + XtreamCatalog.extOrMp4(it.ext);
-                    // Group token carries the kind: an empty group made
-                    // kind() LIVE and candidateOk dropped every Xtream
-                    // title, leaving trending empty (v1.125 proof).
-                    trendAddOne(new Channel(it.name, url, "Movies",
-                            it.icon == null ? "" : it.icon, "", "", "", it.id, "",
-                            it.rating == null ? "" : it.rating),
+                    trendAddOne(XtreamCatalog.channelFor(it),
                             movies, series, seen, adultAllowed, adultOn);
                 }
             }
@@ -724,9 +717,7 @@ abstract class HomeActivityLayer2 extends HomeActivityLayer1 implements Catalog.
                     if (seeded >= TREND_XTREAM_SEED_MAX
                             || series.size() >= TREND_PER_KIND) break;
                     seeded++;
-                    trendAddOne(new Channel(it.name, "", "Series",
-                            it.cover == null ? "" : it.cover, "", "", "", it.id, "",
-                            it.rating == null ? "" : it.rating),
+                    trendAddOne(XtreamCatalog.channelFor(it),
                             movies, series, seen, adultAllowed, adultOn);
                 }
             }

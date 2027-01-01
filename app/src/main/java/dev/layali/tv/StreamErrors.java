@@ -90,7 +90,7 @@ public final class StreamErrors {
                 : errorCodeName.toUpperCase(java.util.Locale.ROOT);
         if (n.contains("DRM") || n.contains("PARSING_CONTAINER")
                 || n.contains("PARSING_MANIFEST")
-                || n.contains("AUDIO_TRACK") || n.contains("TEXT_TRACK"))
+                || n.contains("AUDIO_TRACK") || isTextTrackError(n))
             return false;
         return n.contains("DECODER") || n.contains("DECODING")
                 || n.contains("CODEC");
@@ -104,11 +104,20 @@ public final class StreamErrors {
         return n.contains("AUDIO_TRACK");
     }
 
-    /** Subtitle/text-renderer failure: disable text, keep playing. */
+    /** Subtitle/text-renderer failure: disable text, keep playing.
+     *  v1.154: the field failure arrived as a generic decoding
+     *  error whose CAUSE said "Legacy decoding is disabled, can't
+     *  handle application/x-subrip" — code name alone missed it
+     *  and the app asked to switch server for a subtitle fault.
+     *  Callers pass code + cause chain; match subtitle markers. */
     public static boolean isTextTrackError(String errorCodeName) {
         String n = errorCodeName == null ? ""
                 : errorCodeName.toUpperCase(java.util.Locale.ROOT);
-        return n.contains("TEXT_TRACK");
+        return n.contains("TEXT_TRACK")
+                || n.contains("X-SUBRIP")
+                || n.contains("LEGACY DECODING")
+                || n.contains("MEDIA3-CUES")
+                || n.contains("SUBTITLE");
     }
 
     /** HTTP 403 is often a User-Agent rejection by the panel, not a

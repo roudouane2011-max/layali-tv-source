@@ -822,21 +822,28 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             boolean adultOn = CatalogAlternatives.adultFilterEnabled();
             final boolean hideBadForCount = StoreSettings.hideUnavailable();
             for (Channel c : all) {
-                if (!LiveCardPolicy.hasCategory(c)) continue;
-                // The old loop skipped hideUnavailable, which defaults ON, so the
-                // sidebar counted channels the grid then hid: "أخبار 120" next to a
-                // grid that says "90 قناة" (P1-3).
                 if (!LiveCardPolicy.matchesForCount(c, hideBadForCount,
                         CatalogAlternatives.isAdultBlocked(c, adultAllowed, adultOn),
                         deadForHide(c, exemptKey))) continue;
-                Integer n = counts.get(c.group);
-                counts.put(c.group, n == null ? 1 : n + 1);
+                // v1.154: beIN shelves count even when the channel has
+                // NO category (previously skipped above, so shelves
+                // could be empty while beIN channels existed).
                 String shelf = LiveCardPolicy.beinShelf(c);
                 if (shelf != null) {
                     Integer bn = beinCounts.get(shelf);
                     beinCounts.put(shelf, bn == null ? 1 : bn + 1);
                 }
+                if (!LiveCardPolicy.hasCategory(c)) continue;
+                Integer n = counts.get(c.group);
+                counts.put(c.group, n == null ? 1 : n + 1);
             }
+            Guard.log(Level.INFO, "live", "bein shelves 4k="
+                    + beinCounts.getOrDefault(LiveCardPolicy.BEIN_4K, 0)
+                    + " hd=" + beinCounts.getOrDefault(LiveCardPolicy.BEIN_HD, 0)
+                    + " sd=" + beinCounts.getOrDefault(LiveCardPolicy.BEIN_SD, 0)
+                    + " ent=" + beinCounts.getOrDefault(LiveCardPolicy.BEIN_ENT, 0)
+                    + " hideBad=" + hideBadForCount
+                    + " totalLive=" + all.size());
             final List<String> ordered = orderedCategories(
                     new ArrayList<>(counts.keySet()), counts);
             h.post(() -> {
@@ -941,6 +948,9 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
             cancelPendingFocus();
             favOnly = ci.fav;
             curGroup = ci.fav ? null : ci.group;
+            if (LiveCardPolicy.isBeinGroup(curGroup))
+                Guard.log(Level.INFO, "live", "bein shelf clicked: "
+                        + curGroup.replace("\u0000", ""));
             refreshChips();
             applyFilter();
         });
@@ -1006,6 +1016,10 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
                 // is this project's v1.97 catch policy).
                 Guard.ignored("live.recent_rank", t);
             }
+            if (LiveCardPolicy.isBeinGroup(group))
+                Guard.log(Level.INFO, "live", "bein shelf "
+                        + group.replace("\u0000", "")
+                        + " filter result=" + out.size());
             final int sources = Math.max(1, origins.size());
             java.util.Collections.sort(out, (a, b) -> {
                 int ra = recentRank.containsKey(a.key()) ? recentRank.get(a.key()) : Integer.MAX_VALUE;

@@ -37,8 +37,8 @@ public class SettingsTest {
                 && set.contains("v_proxy_first") && set.contains("v_keys_first")
                 && read(pkg+"SubsHub.java").contains("SubsProxyClient.mode()")
                 && read(pkg+"SubsProxyClient.java").contains("api.elgoleadevl.com/layali/subs"));
-        check("version 1.153/154", read("version.properties").contains("versionName=1.153")
-                && read("version.properties").contains("versionCode=154"));
+        check("version 1.154/155", read("version.properties").contains("versionName=1.154")
+                && read("version.properties").contains("versionCode=155"));
         check("cat quran first variants", CategoryOrderPolicy.rank("Quran")==0&&CategoryOrderPolicy.rank("القرآن الكريم")==0&&CategoryOrderPolicy.rank("قران")==0&&CategoryOrderPolicy.rank("QURAN TV")==0);
         check("cat nature after quran", CategoryOrderPolicy.rank("Nature")==5&&CategoryOrderPolicy.rank("الطبيعة والمناظر")==5&&CategoryOrderPolicy.rank("Landscapes")==5);
         check("cat bein sports variants", CategoryOrderPolicy.rank("beIN SPORTS")==10&&CategoryOrderPolicy.rank("Bein Sport HD")==10&&CategoryOrderPolicy.rank("بين سبورت")==10&&CategoryOrderPolicy.rank("BEIN Sports Arabic")==10);

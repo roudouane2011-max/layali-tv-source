@@ -65,7 +65,9 @@ public class DataGuardTest {
                 "labelPublishable(c.sourceName, enabledLabels, sourcesUnreadable)"));
         check("p2 free labels kept", catalog.contains("FreeCatalog.RADIO_LABEL")
                 && catalog.contains("StoreSettings.freeCatalogOn()"));
-        check("p2 alternatives gate", catalog.contains("rows.removeIf"));
+        check("p2 alternatives gate", catalog.contains(
+                "labelPublishable(\n                            r.sourceName, enabledLabels, unreadable)")
+                && catalog.contains("excludedLabel"));
         check("p2 helper in db", db.contains("static boolean labelPublishable"));
 
         // P0-3: shrink guard <30% of >100 snapshot, in Catalog and DB.

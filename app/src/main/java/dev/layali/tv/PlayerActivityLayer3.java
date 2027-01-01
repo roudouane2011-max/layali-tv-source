@@ -1338,6 +1338,19 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         String playKey = currentPlayKey();
         if (playKey != null && !playKey.isEmpty()) triedUrls.add(playKey);
         String detail = error == null ? "" : error.getErrorCodeName();
+        // v1.154: subtitle faults hide in the cause chain (legacy
+        // decoding / x-subrip) under a generic decoding code.
+        // Append cause class + subtitle-safe message markers only
+        // (never URLs: HTTP causes can embed credentials).
+        for (Throwable t = error == null ? null : error.getCause();
+                t != null; t = t.getCause()) {
+            detail += " " + t.getClass().getSimpleName();
+            String m = t.getMessage();
+            if (m != null && (m.contains("subrip") || m.contains("Legacy decoding")
+                    || m.contains("media3-cues") || m.contains("subtitle")
+                    || m.contains("Subtitle")))
+                detail += " " + m;
+        }
         Throwable c = error == null ? null : error.getCause();
         while (c != null && !(c instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)) c = c.getCause();
         int httpCode = -1;
@@ -1384,10 +1397,16 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
             return;
         }
         if (StreamErrors.isTextTrackError(detail) && !textTrackDisabled) {
+            // Subtitle layer only: never a server switch, never a
+            // health verdict against the source. Drop external
+            // subs so the rebuild cannot re-attach the broken file.
             textTrackDisabled = true;
+            attachedSubs = null;
+            pendingSubs = null;
+            subFetchState = SubtitleFetcher.SUB_FAILED;
             Guard.count("player.error.textTrackDisabled");
             Guard.log(Level.WARN, "player",
-                    "text track error: disabling subtitles, playback continues");
+                    "text track error: external subtitles dropped, playback continues");
             rebuildPlayer();
             return;
         }

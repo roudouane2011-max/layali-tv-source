@@ -57,6 +57,13 @@ public final class CatalogAlternatives extends Catalog {
         List<Channel> l = alternatives.get(k);
         if (l != null) for (Channel r : l)
             if (r != null && r.url != null) merged.put(r.url, r);
+        // v1.154: Xtream VOD/series copies live in XtreamCatalog
+        // (all merged sources), not in the playlist DB.
+        for (Channel alt : XtreamCatalog.alternativesFor(c))
+            if (alt.url != null && !alt.url.isEmpty())
+                merged.put(alt.url, alt);
+            else if (alt.epgId != null && !alt.epgId.isEmpty())
+                merged.put("xt:" + alt.epgId, alt);
         CatalogDb d = db();
         if (d != null) {
             try {
@@ -65,8 +72,15 @@ public final class CatalogAlternatives extends Catalog {
                 // sources must not be offered for playback either.
                 java.util.Set<String> enabledLabels = CatalogHealth.enabledSourceLabels();
                 boolean unreadable = Store.sourcesUnreadable();
-                rows.removeIf(r -> !CatalogDb.labelPublishable(
-                        r.sourceName, enabledLabels, unreadable));
+                int excludedLabel = 0, excludedIdentity = 0, dup = 0;
+                java.util.List<Channel> keptRows = new ArrayList<>();
+                for (Channel r : rows) {
+                    if (CatalogDb.labelPublishable(
+                            r.sourceName, enabledLabels, unreadable))
+                        keptRows.add(r);
+                    else excludedLabel++;
+                }
+                rows = keptRows;
                 for (Channel r : rows)
                     if (r != null && r.url != null) merged.put(r.url, r);
                 // v1.153 owner: connected sources were never invoked
@@ -82,13 +96,30 @@ public final class CatalogAlternatives extends Catalog {
                 if (probe.length() >= 3)
                     extra.addAll(d.loadByNameToken(probe));
                 for (Channel r : extra) {
-                    if (r == null || r.url == null
-                            || merged.containsKey(r.url)) continue;
+                    if (r == null || r.url == null) continue;
+                    if (merged.containsKey(r.url)) { dup++; continue; }
                     if (!CatalogDb.labelPublishable(r.sourceName,
-                            enabledLabels, unreadable)) continue;
+                            enabledLabels, unreadable)) {
+                        excludedLabel++; continue;
+                    }
                     if (IdentityPolicy.sameWork(c, r))
                         merged.put(r.url, r);
+                    else excludedIdentity++;
                 }
+                // v1.154 measurement: how many servers were offered
+                // and why the rest were excluded (counts only, no
+                // names/hosts/credentials in the log).
+                java.util.Set<String> srcs = new java.util.HashSet<>();
+                for (Channel r : merged.values())
+                    if (r.sourceName != null && !r.sourceName.isEmpty())
+                        srcs.add(r.sourceName);
+                Guard.log(Level.INFO, "alternatives",
+                        "offered=" + merged.size()
+                        + " sources=" + srcs.size()
+                        + " excludedLabel=" + excludedLabel
+                        + " excludedIdentity=" + excludedIdentity
+                        + " duplicates=" + dup
+                        + " enabledLabels=" + enabledLabels.size());
                 if (merged.size() > 1) {
                     List<Channel> allRows = new ArrayList<>(merged.values());
                     Map<String, long[]> health = healthSnapshot;
