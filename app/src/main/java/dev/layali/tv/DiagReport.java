@@ -243,6 +243,7 @@ public final class DiagReport {
             sb.append("subtitles openSubtitlesConfigured ")
                     .append(OpenSubsClient.configured())
                     .append(" | subdlConfigured ").append(SubDlClient.configured())
+                    .append(" | subsProxyMode ").append(SubsProxyClient.mode())
                     .append(" | tmdbConfigured ").append(TmdbClient.configured())
                     .append(" | tmdbOwnKey ").append(TmdbClient.hasOwnKey())
                     .append('\n');

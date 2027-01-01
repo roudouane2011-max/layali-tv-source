@@ -712,4 +712,10 @@ Team and league crests: football-logos.cc. Football data provided by the Footbal
     <string name="src_fail_alert_title">Sources failing repeatedly</string>
     <string name="src_fail_alert_msg">These sources failed to connect 3+ times:\n%1$s\nDelete them?</string>
     <string name="src_later">Later</string>
+    <string name="m_subsproxy">Subtitle source order</string>
+    <string name="d_subsproxy">Server proxy (no keys on device) vs my own provider keys</string>
+    <string name="v_proxy_first">Proxy first</string>
+    <string name="v_keys_first">My keys first</string>
+    <string name="v_proxy_only">Proxy only</string>
+    <string name="v_proxy_off">Proxy off</string>
 </resources>

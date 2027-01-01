@@ -29,7 +29,10 @@ public final class SubsHub {
      *  silently (audit 2026-12-27). */
     public static boolean anyConfigured() {
         try {
-            return OpenSubsClient.configured() || SubDlClient.configured();
+            // v1.152: the server proxy needs no device keys, so the
+            // panel must not claim "no keys" while it is enabled.
+            return SubsProxyClient.enabled()
+                    || OpenSubsClient.configured() || SubDlClient.configured();
         } catch (Exception e) {
             return false;
         }
@@ -52,23 +55,43 @@ public final class SubsHub {
             if (sink != null) sink.onSubs(out, true);
             return;
         }
-        try {
-            for (SubtitleFetcher.Sub s : OpenSubsClient.fetchFor(ctx, channelName, group, langs)) {
-                addMissing(out, s);
-            }
-        } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
-        // v1.146: never stop at one file per language — the viewer
-        // chooses among ALL files, so SubDL runs too even when every
-        // preferred language already has a candidate.
-        // Partial: whatever OpenSubtitles found (Arabic first in
-        // the language order) can attach while SubDL still runs.
+        // v1.152: source order is the viewer's Settings choice
+        // ("subsproxy"): proxy first (default), my keys first,
+        // proxy only, or proxy off. Arabic stays first by language
+        // order inside every provider.
+        int mode = SubsProxyClient.mode();
+        boolean proxyFirst = mode == SubsProxyClient.MODE_PROXY_FIRST
+                || mode == SubsProxyClient.MODE_PROXY_ONLY;
+        if (proxyFirst) fetchProxy(ctx, channelName, group, langs, out);
         if (sink != null && !out.isEmpty()) sink.onSubs(new ArrayList<>(out), false);
+        if (mode != SubsProxyClient.MODE_PROXY_ONLY) {
+            try {
+                for (SubtitleFetcher.Sub s : OpenSubsClient.fetchFor(ctx, channelName, group, langs)) {
+                    addMissing(out, s);
+                }
+            } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
+            if (sink != null && !out.isEmpty()) sink.onSubs(new ArrayList<>(out), false);
+            try {
+                for (SubtitleFetcher.Sub s : SubDlClient.fetchFor(ctx, channelName, group, langs)) {
+                    addMissing(out, s);
+                }
+            } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
+        }
+        if (!proxyFirst && mode != SubsProxyClient.MODE_PROXY_OFF) {
+            fetchProxy(ctx, channelName, group, langs, out);
+        }
+        if (sink != null) sink.onSubs(new ArrayList<>(out), true);
+    }
+
+    private static void fetchProxy(Context ctx, String channelName,
+                                   String group, String[] langs,
+                                   List<SubtitleFetcher.Sub> out) {
         try {
-            for (SubtitleFetcher.Sub s : SubDlClient.fetchFor(ctx, channelName, group, langs)) {
+            for (SubtitleFetcher.Sub s : SubsProxyClient.fetchFor(
+                    ctx, channelName, group, langs)) {
                 addMissing(out, s);
             }
         } catch (Exception ignored) { /* intentional: best-effort, failure keeps current state */ }
-        if (sink != null) sink.onSubs(new ArrayList<>(out), true);
     }
 
     private static void addMissing(List<SubtitleFetcher.Sub> out, SubtitleFetcher.Sub s) {

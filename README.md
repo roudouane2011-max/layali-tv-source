@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.151%20(152)-7800CE)
+![Version](https://img.shields.io/badge/version-1.152%20(153)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.151 (152)** in progress (playback-server list merged from full DB, ask-before-switch cannot be bypassed, no ExoPlayer retries on 456, honest connected state; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.152 (153)** in progress (subtitle proxy on the owner's server — keys in server env, never in the APK — Arabic-first, source order adjustable in Settings; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -294,6 +294,12 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
+
+### 2027-01-01 — v1.152 (153): بروكسي ترجمة على خادم المالك
+- New `layali-subs-proxy` on the owner's server (`api.elgoleadevl.com/layali/subs`): SubDL key (when set) lives only in the server env; keyless OpenSubtitles-v3 upstream resolved title→TMDB→IMDb server-side; Arabic-first merge; files stream through the proxy so no key reaches the device.
+- TMDB proxy gained `/layali/tmdb/external` (imdb_id only).
+- Settings: subtitle source order adjustable — proxy first (default) / my keys first / proxy only / proxy off. BYO OpenSubtitles/SubDL keys still work.
+- No Google upload until all errors end (owner order).
 
 ### 2027-01-01 — v1.151 (152): خطة تصليح سيرفرات التشغيل
 - Playback-server list merges resident copies with full DB rows (cap 24, DB cap 64), each row named with its measured state.

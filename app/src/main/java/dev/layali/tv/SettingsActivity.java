@@ -293,6 +293,12 @@ public class SettingsActivity extends LayaliActivity
                 "subfont", 0, vs(R.string.font_cairo, R.string.font_almarai, R.string.font_default)));
         out.add(act(R.drawable.ic_set_subsrc, R.string.subs_sources_title, R.string.d_subsrc, G1, DesignTokens.COLOR_FFFDA4AF,
                 s(R.string.v_open), () -> startActivity(new Intent(this, OpenSubsActivity.class))));
+        // v1.152: subtitle source order adjustable in Settings —
+        // server proxy (keys on the server, none in the APK) vs the
+        // viewer's own provider keys.
+        out.add(val(R.drawable.ic_nav_subs, R.string.m_subsproxy, R.string.d_subsproxy, G1, DesignTokens.COLOR_FFFDA4AF,
+                "subsproxy", 0, vs(R.string.v_proxy_first, R.string.v_keys_first,
+                        R.string.v_proxy_only, R.string.v_proxy_off)));
         out.add(val(R.drawable.ic_set_hide, R.string.set_hide_bad, R.string.d_hidebad, G2, Theme.MUTED_ALERT,
                 "hidebad", 1, vs(R.string.val_off, R.string.val_on)));
         out.add(act(R.drawable.ic_set_health, R.string.health_open, R.string.d_health, G3, DesignTokens.COLOR_FF6EE7B7,

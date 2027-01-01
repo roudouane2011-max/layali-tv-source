@@ -713,4 +713,10 @@
     <string name="src_fail_alert_title">مصادر تفشل تكرارًا</string>
     <string name="src_fail_alert_msg">هذه المصادر فشل اتصالها 3 مرات أو أكثر:\n%1$s\nتحذفها؟</string>
     <string name="src_later">لاحقًا</string>
+    <string name="m_subsproxy">ترتيب مصادر الترجمة</string>
+    <string name="d_subsproxy">بروكسي الخادم بلا مفاتيح على الجهاز مقابل مفاتيحي الخاصة</string>
+    <string name="v_proxy_first">البروكسي أولًا</string>
+    <string name="v_keys_first">مفاتيحي أولًا</string>
+    <string name="v_proxy_only">البروكسي فقط</string>
+    <string name="v_proxy_off">إيقاف البروكسي</string>
 </resources>

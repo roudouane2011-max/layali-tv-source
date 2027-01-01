@@ -33,8 +33,12 @@ public class SettingsTest {
         check("diag merged telemetry", diag.contains("set_telemetry")&&diag.contains("set_telemetry_send_now")&&diag.contains("telemetryLastLine"));
         check("player uses subsize", player.contains("SettingsPolicy.subtitleDp"));
         check("rail clean", nav.contains("TAB_HOME")&&nav.contains("ic_nav_settings")&&nav.contains("AccountActivity.class"));
-        check("version 1.151/152", read("version.properties").contains("versionName=1.151")
-                && read("version.properties").contains("versionCode=152"));
+        check("subsproxy adjustable in settings", set.contains("\"subsproxy\"")
+                && set.contains("v_proxy_first") && set.contains("v_keys_first")
+                && read(pkg+"SubsHub.java").contains("SubsProxyClient.mode()")
+                && read(pkg+"SubsProxyClient.java").contains("api.elgoleadevl.com/layali/subs"));
+        check("version 1.152/153", read("version.properties").contains("versionName=1.152")
+                && read("version.properties").contains("versionCode=153"));
         check("cat quran first variants", CategoryOrderPolicy.rank("Quran")==0&&CategoryOrderPolicy.rank("القرآن الكريم")==0&&CategoryOrderPolicy.rank("قران")==0&&CategoryOrderPolicy.rank("QURAN TV")==0);
         check("cat nature after quran", CategoryOrderPolicy.rank("Nature")==5&&CategoryOrderPolicy.rank("الطبيعة والمناظر")==5&&CategoryOrderPolicy.rank("Landscapes")==5);
         check("cat bein sports variants", CategoryOrderPolicy.rank("beIN SPORTS")==10&&CategoryOrderPolicy.rank("Bein Sport HD")==10&&CategoryOrderPolicy.rank("بين سبورت")==10&&CategoryOrderPolicy.rank("BEIN Sports Arabic")==10);
