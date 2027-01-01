@@ -1,21 +1,211 @@
-<Window x:Class="Layali.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF" Title="LAYALI TV" Width="1540" Height="940" MinWidth="1180" MinHeight="720" WindowStartupLocation="CenterScreen" Background="#090A0D" Foreground="#F4F1E9" FontFamily="Segoe UI" Closing="Window_Closing">
+<Window x:Class="Layali.Desktop.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+ Title="LAYALI TV" Width="1600" Height="980" MinWidth="1240" MinHeight="760"
+ WindowStartupLocation="CenterScreen" Background="#08090C" Foreground="#F7F3E9"
+ FontFamily="Segoe UI" Closing="Window_Closing" UseLayoutRounding="True" SnapsToDevicePixels="True">
  <Window.Resources>
-  <Style TargetType="Button"><Setter Property="Foreground" Value="#F4F1E9"/><Setter Property="Background" Value="#252832"/><Setter Property="BorderBrush" Value="#3A3F49"/><Setter Property="Padding" Value="15,9"/><Setter Property="FontSize" Value="12"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,8,0"/></Style>
-  <Style TargetType="TextBox"><Setter Property="Foreground" Value="#F4F1E9"/><Setter Property="Background" Value="#0C0E12"/><Setter Property="BorderBrush" Value="#343943"/><Setter Property="Padding" Value="12,9"/><Setter Property="FontSize" Value="12"/></Style>
-  <Style TargetType="ListBox"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="#F4F1E9"/></Style>
-  <Style TargetType="ListBoxItem"><Setter Property="Padding" Value="12,11"/><Setter Property="Margin" Value="0,2"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="#30291B"/><Setter Property="TextElement.Foreground" Value="#D6B15E"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1C2028"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
-  <Style TargetType="DataGrid"><Setter Property="Background" Value="#101319"/><Setter Property="Foreground" Value="#F4F1E9"/><Setter Property="BorderThickness" Value="0"/><Setter Property="RowBackground" Value="#101319"/><Setter Property="AlternatingRowBackground" Value="#141820"/><Setter Property="GridLinesVisibility" Value="None"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="CanUserAddRows" Value="False"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="SelectionMode" Value="Single"/><Setter Property="SelectionUnit" Value="FullRow"/><Setter Property="RowHeight" Value="42"/><Setter Property="FontSize" Value="12"/></Style>
-  <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#191D25"/><Setter Property="Foreground" Value="#AEB3BC"/><Setter Property="Padding" Value="12,12"/><Setter Property="BorderThickness" Value="0"/></Style>
+  <LinearGradientBrush x:Key="GoldGradient" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#F0D99B" Offset="0"/><GradientStop Color="#B88E43" Offset="1"/></LinearGradientBrush>
+  <LinearGradientBrush x:Key="HeroGradient" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#252017" Offset="0"/><GradientStop Color="#11141A" Offset="0.56"/><GradientStop Color="#0B0D11" Offset="1"/></LinearGradientBrush>
+  <Style x:Key="Eyebrow" TargetType="TextBlock"><Setter Property="Foreground" Value="#C8A65E"/><Setter Property="FontSize" Value="10"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="CharacterSpacing" Value="180"/></Style>
  </Window.Resources>
- <Grid><Grid.RowDefinitions><RowDefinition Height="72"/><RowDefinition Height="*"/><RowDefinition Height="34"/></Grid.RowDefinitions>
-  <Border Background="#0D0F14" BorderBrush="#242832" BorderThickness="0,0,0,1"><DockPanel Margin="26,0"><StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Border Width="40" Height="40" CornerRadius="12" Background="#282318" BorderBrush="#D6B15E" BorderThickness="1"><TextBlock Text="L" Foreground="#D6B15E" FontSize="25" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel Margin="13,0" VerticalAlignment="Center"><TextBlock Text="LAYALI TV" FontSize="18" FontWeight="Bold"/><TextBlock Text="WINDOWS · CINEMATIC EDITION" Foreground="#D6B15E" FontSize="9"/></StackPanel></StackPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock x:Name="AccountText" Text="GUEST MODE" Foreground="#9A9FA9" VerticalAlignment="Center" Margin="0,0,14,0"/><Button Content="CONNECT PHONE" Click="PairButton_Click"/><Button Content="SYNC" Background="#8D7137" BorderBrush="#D6B15E" Click="SyncButton_Click"/></StackPanel></DockPanel></Border>
-  <Grid Grid.Row="1" Margin="22,18"><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-   <Border Grid.Column="0" Background="#12151B" CornerRadius="16" Padding="15"><DockPanel><StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0"><Separator Background="#30343D" Margin="0,0,0,12"/><Button Content="REFRESH SELECTED" Click="RefreshSelected_Click"/><Button Content="REMOVE SOURCE" Click="RemoveSource_Click" Margin="0,6,0,0"/><TextBlock x:Name="EngineStatusText" Text="Player starting…" Foreground="#D6B15E" FontSize="10" TextWrapping="Wrap" Margin="4,16,4,0"/></StackPanel><StackPanel DockPanel.Dock="Top"><TextBlock Text="YOUR LIBRARY" Foreground="#9A9FA9" FontSize="10" Margin="5,4,0,14"/><Button Content="+  ADD IPTV SOURCE" Background="#8D7137" BorderBrush="#D6B15E" Click="AddSource_Click"/><Button Content="IMPORT M3U FILE" Click="ImportFile_Click" Margin="0,6,0,16"/><TextBlock Text="SOURCES" Foreground="#9A9FA9" FontSize="10" Margin="5,0,0,7"/></StackPanel><ListBox x:Name="SourcesList" SelectionChanged="SourcesList_SelectionChanged"/></DockPanel></Border>
-   <Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="390"/><RowDefinition Height="16"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-    <Border Grid.Row="0" Background="#12151B" CornerRadius="16" Padding="14"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><DockPanel Margin="4,0,4,12"><StackPanel><TextBlock Text="NOW PLAYING" Foreground="#D6B15E" FontSize="10"/><TextBlock x:Name="NowPlayingText" Text="Choose a channel to start watching" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,0"/></StackPanel><TextBlock DockPanel.Dock="Right" Text="BLACK / GOLD" Foreground="#9A9FA9" FontSize="9" VerticalAlignment="Center"/></DockPanel><Border Grid.Row="1" Background="#030405" CornerRadius="10" BorderBrush="#34302A" BorderThickness="1" ClipToBounds="True"><Grid><vlc:VideoView x:Name="VideoSurface"/><StackPanel x:Name="PlaceholderOverlay" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"><TextBlock Text="LAYALI" Foreground="#CBB477" FontSize="34" HorizontalAlignment="Center"/><TextBlock Text="YOUR ENTERTAINMENT, YOUR WAY" Foreground="#777B84" FontSize="9" HorizontalAlignment="Center"/></StackPanel></Grid></Border><DockPanel Grid.Row="2" Margin="3,12,3,0"><TextBlock x:Name="PlaybackStatusText" Text="Ready" Foreground="#9A9FA9" FontSize="10" VerticalAlignment="Center"/><StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Content="PLAY" Click="PlaySelected_Click"/><Button Content="STOP" Click="StopButton_Click"/></StackPanel></DockPanel></Grid></Border>
-    <Border Grid.Row="2" Background="#12151B" CornerRadius="16" Padding="14"><DockPanel><StackPanel DockPanel.Dock="Top"><DockPanel Margin="2,0,2,12"><StackPanel><TextBlock Text="CHANNELS" FontSize="17" FontWeight="SemiBold"/><TextBlock x:Name="ChannelCountText" Text="No playlist loaded" Foreground="#9A9FA9" FontSize="10" Margin="0,3,0,0"/></StackPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"><ComboBox x:Name="CategoryBox" Width="130" Height="34" SelectedIndex="0" SelectionChanged="CategoryBox_SelectionChanged" Background="#0C0E12" Foreground="#F4F1E9"><ComboBoxItem Content="All content"/><ComboBoxItem Content="Live TV"/><ComboBoxItem Content="Movies"/><ComboBoxItem Content="Series"/></ComboBox><TextBox x:Name="SearchBox" Width="250" Height="34" Margin="10,0,0,0" VerticalContentAlignment="Center" ToolTip="Search channels…" TextChanged="SearchBox_TextChanged"/></StackPanel></DockPanel></StackPanel><DataGrid x:Name="ChannelGrid" AutoGenerateColumns="False" MouseDoubleClick="ChannelGrid_MouseDoubleClick"><DataGrid.Columns><DataGridTextColumn Header="CHANNEL" Binding="{Binding Name}" Width="2*"/><DataGridTextColumn Header="CATEGORY" Binding="{Binding Group}" Width="*"/><DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="90"/><DataGridTextColumn Header="SOURCE" Binding="{Binding SourceName}" Width="150"/></DataGrid.Columns></DataGrid></DockPanel></Border>
+
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="78"/><RowDefinition Height="*"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+
+  <!-- Premium top bar -->
+  <Border Grid.Row="0" Background="#0D1015" BorderBrush="#252A33" BorderThickness="0,0,0,1">
+   <Grid Margin="30,0">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <Border Width="44" Height="44" CornerRadius="14" BorderBrush="#D8B66A" BorderThickness="1" Background="#211C12">
+      <Grid><TextBlock Text="L" FontSize="28" FontWeight="Bold" Foreground="#E6C77F" HorizontalAlignment="Center" VerticalAlignment="Center"/><Border Width="5" Height="5" Background="#E6C77F" CornerRadius="3" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,7,0"/></Grid>
+     </Border>
+     <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
+      <TextBlock Text="LAYALI TV" FontSize="19" FontWeight="Bold" Foreground="#F7F3E9"/>
+      <TextBlock Text="CINEMATIC DESKTOP" FontSize="9" Foreground="#C8A65E" Margin="1,2,0,0"/>
+     </StackPanel>
+    </StackPanel>
+    <Border Grid.Column="1" Width="340" Height="40" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#11151B" BorderBrush="#2B313B" BorderThickness="1" CornerRadius="12">
+     <DockPanel Margin="12,0">
+      <TextBlock Text="⌕" FontSize="22" Foreground="#A6AAB2" VerticalAlignment="Center" Margin="0,0,8,2"/>
+      <TextBox x:Name="SearchBox" BorderThickness="0" Background="Transparent" Padding="0" VerticalContentAlignment="Center" ToolTip="Search your library…" TextChanged="SearchBox_TextChanged"/>
+     </DockPanel>
+    </Border>
+    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+     <Border Background="#171B22" BorderBrush="#2C323D" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,12,0">
+      <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#B99550" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBlock x:Name="AccountText" Text="GUEST MODE" Foreground="#C4C7CD" FontSize="10" VerticalAlignment="Center"/></StackPanel>
+     </Border>
+     <Button Content="CONNECT PHONE" Click="PairButton_Click" Margin="0,0,8,0"/>
+     <Button Content="SYNC LIBRARY" Style="{StaticResource GoldButton}" Click="SyncButton_Click" Margin="0"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="82"/><ColumnDefinition Width="252"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+   <!-- Icon rail -->
+   <Border Grid.Column="0" Background="#0B0D11" BorderBrush="#20252D" BorderThickness="0,0,1,0">
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="90"/><RowDefinition Height="*"/><RowDefinition Height="70"/></Grid.RowDefinitions>
+     <Border Width="42" Height="42" CornerRadius="13" Background="#201B12" BorderBrush="#6B5630" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <TextBlock Text="✦" Foreground="#D8B66A" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,18,0,0">
+      <Border Background="#292319" BorderBrush="#6A542F" BorderThickness="1" CornerRadius="13" Width="48" Height="48" Margin="0,0,0,14"><TextBlock Text="⌂" Foreground="#E2C477" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+      <TextBlock Text="DISCOVER" FontSize="8" Foreground="#C9A65D" HorizontalAlignment="Center"/>
+      <Border Width="30" Height="1" Background="#282D35" Margin="0,20,0,18"/>
+      <TextBlock Text="◉" FontSize="22" Foreground="#8E949E" HorizontalAlignment="Center" Margin="0,0,0,7"/>
+      <TextBlock Text="LIVE" FontSize="8" Foreground="#8E949E" HorizontalAlignment="Center"/>
+      <TextBlock Text="▣" FontSize="21" Foreground="#8E949E" HorizontalAlignment="Center" Margin="0,22,0,7"/>
+      <TextBlock Text="MOVIES" FontSize="8" Foreground="#8E949E" HorizontalAlignment="Center"/>
+      <TextBlock Text="▤" FontSize="21" Foreground="#8E949E" HorizontalAlignment="Center" Margin="0,22,0,7"/>
+      <TextBlock Text="SERIES" FontSize="8" Foreground="#8E949E" HorizontalAlignment="Center"/>
+     </StackPanel>
+     <TextBlock Grid.Row="2" Text="V 0.2" FontSize="9" Foreground="#626975" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Grid>
+   </Border>
+
+   <!-- Source library panel -->
+   <Border Grid.Column="1" Background="#101319" BorderBrush="#252A33" BorderThickness="0,0,1,0" Padding="17,22">
+    <DockPanel LastChildFill="True">
+     <StackPanel DockPanel.Dock="Top">
+      <TextBlock Text="YOUR LIBRARY" Style="{StaticResource Eyebrow}" Margin="2,0,0,7"/>
+      <TextBlock Text="Sources" FontSize="23" FontWeight="SemiBold" Margin="1,0,0,18"/>
+      <Button Content="+  ADD IPTV SOURCE" Style="{StaticResource GoldButton}" Click="AddSource_Click" Margin="0,0,0,8"/>
+      <Button Content="↥  IMPORT M3U FILE" Click="ImportFile_Click" Margin="0,0,0,22"/>
+      <DockPanel Margin="2,0,2,9"><TextBlock Text="CONNECTED SOURCES" FontSize="9" Foreground="#858C98" FontWeight="Bold"/><TextBlock Text="●" Foreground="#B99550" FontSize="9" DockPanel.Dock="Right"/></DockPanel>
+     </StackPanel>
+     <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+      <Border Height="1" Background="#292E37" Margin="0,0,0,14"/>
+      <Button Content="↻  REFRESH SELECTED" Click="RefreshSelected_Click" Margin="0,0,0,7"/>
+      <Button Content="REMOVE SOURCE" Click="RemoveSource_Click" Margin="0"/>
+      <TextBlock x:Name="EngineStatusText" Text="Preparing video engine…" Foreground="#C5A45D" FontSize="10" TextWrapping="Wrap" Margin="3,15,3,0"/>
+     </StackPanel>
+     <ListBox x:Name="SourcesList" SelectionChanged="SourcesList_SelectionChanged" ScrollViewer.VerticalScrollBarVisibility="Auto">
+      <ListBox.ItemTemplate>
+       <DataTemplate>
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <Border Width="28" Height="28" CornerRadius="9" Background="#252117" BorderBrush="#514329" BorderThickness="1" VerticalAlignment="Center"><TextBlock Text="▤" Foreground="#D6B66F" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="9,0,0,0">
+          <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding Type}" FontSize="9" Foreground="#858C98" Margin="0,3,0,0"/>
+         </StackPanel>
+        </Grid>
+       </DataTemplate>
+      </ListBox.ItemTemplate>
+     </ListBox>
+    </DockPanel>
+   </Border>
+
+   <!-- Main cinematic canvas -->
+   <Grid Grid.Column="2" Margin="27,20,30,16">
+    <Grid.RowDefinitions><RowDefinition Height="62"/><RowDefinition Height="340"/><RowDefinition Height="18"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+    <Grid Grid.Row="0">
+     <StackPanel VerticalAlignment="Center">
+      <TextBlock Text="WELCOME BACK" Style="{StaticResource Eyebrow}"/>
+      <TextBlock Text="Your world. One screen." FontSize="25" FontWeight="SemiBold" Margin="0,3,0,0"/>
+     </StackPanel>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+      <TextBlock Text="CONTENT" Foreground="#818894" FontSize="9" VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <ComboBox x:Name="CategoryBox" Width="145" Height="37" SelectedIndex="0" SelectionChanged="CategoryBox_SelectionChanged">
+       <ComboBoxItem Content="All content"/><ComboBoxItem Content="Live TV"/><ComboBoxItem Content="Movies"/><ComboBoxItem Content="Series"/>
+      </ComboBox>
+     </StackPanel>
+    </Grid>
+
+    <!-- Hero / player -->
+    <Border Grid.Row="1" CornerRadius="20" Background="{StaticResource HeroGradient}" BorderBrush="#393125" BorderThickness="1" ClipToBounds="True">
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1.18*"/><ColumnDefinition Width="0.82*"/></Grid.ColumnDefinitions>
+      <Border Grid.Column="0" Margin="9" CornerRadius="14" Background="#030405" BorderBrush="#34302A" BorderThickness="1" ClipToBounds="True">
+       <Grid>
+        <vlc:VideoView x:Name="VideoSurface"/>
+        <Border Background="#65000000"/>
+        <StackPanel x:Name="PlaceholderOverlay" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+         <Border Width="76" Height="76" CornerRadius="24" Background="#211C12" BorderBrush="#8B7040" BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,15">
+          <TextBlock Text="L" FontSize="45" FontWeight="Bold" Foreground="#D8B66A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+         </Border>
+         <TextBlock Text="THE CINEMA STARTS HERE" Foreground="#D8C18F" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+         <TextBlock Text="Choose a channel or title from your library" Foreground="#8C929D" FontSize="10" Margin="0,7,0,0" HorizontalAlignment="Center"/>
+        </StackPanel>
+       </Grid>
+      </Border>
+      <Grid Grid.Column="1" Margin="24,22,27,22">
+       <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+       <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="NOW PLAYING" Style="{StaticResource Eyebrow}"/>
+        <TextBlock x:Name="NowPlayingText" Text="Ready for your next story" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,8"/>
+        <TextBlock Text="A premium viewing experience, built around your entertainment." Foreground="#A0A5AE" FontSize="12" TextWrapping="Wrap" LineHeight="21" MaxWidth="360"/>
+        <Border Width="54" Height="2" Background="#B99550" HorizontalAlignment="Left" Margin="0,20,0,0"/>
+       </StackPanel>
+       <StackPanel Grid.Row="1">
+        <TextBlock x:Name="PlaybackStatusText" Text="PLAYER READY" Foreground="#9A9FA9" FontSize="9" Margin="1,0,0,12"/>
+        <StackPanel Orientation="Horizontal">
+         <Button Content="▶  PLAY SELECTED" Style="{StaticResource GoldButton}" Click="PlaySelected_Click" Margin="0,0,9,0"/>
+         <Button Content="Ⅱ  STOP" Click="StopButton_Click" Margin="0"/>
+        </StackPanel>
+       </StackPanel>
+      </Grid>
+     </Grid>
+    </Border>
+
+    <!-- Library cards -->
+    <Grid Grid.Row="3">
+     <Grid.RowDefinitions><RowDefinition Height="52"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <DockPanel Grid.Row="0" LastChildFill="False">
+      <StackPanel VerticalAlignment="Center">
+       <TextBlock Text="EXPLORE YOUR LIBRARY" Style="{StaticResource Eyebrow}"/>
+       <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+        <TextBlock Text="Your channels" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock x:Name="ChannelCountText" Text=" · No playlist loaded" Foreground="#858C98" FontSize="10" VerticalAlignment="Bottom" Margin="10,0,0,3"/>
+       </StackPanel>
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Right" Text="DOUBLE-CLICK TO WATCH" Foreground="#737B87" FontSize="9" VerticalAlignment="Center"/>
+     </DockPanel>
+     <ListBox x:Name="ChannelGrid" Grid.Row="1" MouseDoubleClick="ChannelGrid_MouseDoubleClick" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemContainerStyle>
+       <Style TargetType="ListBoxItem">
+        <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,0,13,14"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+         <Border x:Name="CardBorder" Width="174" Height="220" Background="#12161D" BorderBrush="#252B35" BorderThickness="1" CornerRadius="13" Padding="7">
+          <Grid>
+           <Grid.RowDefinitions><RowDefinition Height="145"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+           <Border CornerRadius="9" Background="#20242B" ClipToBounds="True">
+            <Grid>
+             <Image Source="{Binding Logo}" Stretch="UniformToFill"/>
+             <Border Background="#45000000"/>
+             <TextBlock Text="LAYALI" Foreground="#C9AD70" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.9"/>
+            </Grid>
+           </Border>
+           <StackPanel Grid.Row="1" Margin="4,9,4,0">
+            <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxHeight="34" TextWrapping="Wrap"/>
+            <DockPanel Margin="0,6,0,0"><TextBlock Text="{Binding Group}" Foreground="#8D949F" FontSize="9" TextTrimming="CharacterEllipsis" Width="115"/><TextBlock Text="{Binding Type}" Foreground="#C8A65E" FontSize="8" HorizontalAlignment="Right"/></DockPanel>
+           </StackPanel>
+          </Grid>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="CardBorder" Property="BorderBrush" Value="#B99550"/><Setter TargetName="CardBorder" Property="Background" Value="#1A1D24"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="CardBorder" Property="BorderBrush" Value="#E0C27D"/><Setter TargetName="CardBorder" Property="Background" Value="#292319"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+       </Style>
+      </ListBox.ItemContainerStyle>
+     </ListBox>
+    </Grid>
    </Grid>
   </Grid>
-  <Border Grid.Row="2" Background="#0D0F14" BorderBrush="#242832" BorderThickness="0,1,0,0"><DockPanel Margin="24,0"><TextBlock Text="LAYALI TV · WINDOWS DESKTOP" Foreground="#858B96" FontSize="9" VerticalAlignment="Center"/><TextBlock x:Name="FooterStatusText" DockPanel.Dock="Right" Text="Offline-ready · Sources stay on this PC" Foreground="#858B96" FontSize="9" VerticalAlignment="Center"/></DockPanel></Border>
+
+  <Border Grid.Row="2" Background="#0B0D11" BorderBrush="#20252D" BorderThickness="0,1,0,0">
+   <DockPanel Margin="24,0">
+    <TextBlock Text="✦  LAYALI TV  ·  CINEMATIC DESKTOP" Foreground="#747C88" FontSize="9" VerticalAlignment="Center"/>
+    <TextBlock x:Name="FooterStatusText" DockPanel.Dock="Right" Text="Offline-ready · Your sources stay on this PC" Foreground="#858C98" FontSize="9" VerticalAlignment="Center"/>
+   </DockPanel>
+  </Border>
  </Grid>
 </Window>
