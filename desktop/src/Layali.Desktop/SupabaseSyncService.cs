@@ -155,7 +155,7 @@ public sealed class SupabaseSyncService
         var body = new[] { new { user_id = _state.SupabaseUserId, profile_id = profileId, updated_at = now, device_id = _state.DeviceId, payload = payloadOut } };
         using var push = await SendAsync(HttpMethod.Post, "/rest/v1/layali_sync_records?on_conflict=user_id%2Cprofile_id", body, _state.SupabaseAccessToken, ct, "resolution=merge-duplicates,return=minimal");
         if (!push.IsSuccessStatusCode) throw new InvalidOperationException($"Sync upload failed ({(int)push.StatusCode}): {await push.Content.ReadAsStringAsync(ct)}");
-        _state.Sources = merged.Values.ToList(); _state.LastSyncAt = now; DesktopStore.Save(_state);
+        _state.Sources = localSources.Where(s => s.IsLocalFile).Concat(merged.Values).ToList(); _state.LastSyncAt = now; DesktopStore.Save(_state);
         return $"Synced {merged.Count:N0} source(s) with {_state.SupabaseEmail ?? "your LAYALI account"}.";
     }
 
