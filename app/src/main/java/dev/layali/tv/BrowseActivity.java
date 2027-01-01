@@ -1319,7 +1319,7 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                 if (c.url != null && !c.url.isEmpty()
                         && !urls.add(c.url)) continue;
                 if (!CatalogDb.labelPublishable(c.sourceName, labels,
-                        CatalogHealth.sourcesUnreadable())) continue;
+                        Store.sourcesUnreadable())) continue;
                 if (hideAdult && ContentFilter.isAdult(c)) continue;
                 out.add(c); addedDb++;
             }
