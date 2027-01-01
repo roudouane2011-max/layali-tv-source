@@ -58,7 +58,7 @@ public partial class MainWindow : Window
     {
         var picker = new OpenFileDialog { Filter = "M3U playlists (*.m3u;*.m3u8;*.txt)|*.m3u;*.m3u8;*.txt|All files (*.*)|*.*", Title = "Import an M3U playlist" };
         if (picker.ShowDialog(this) != true) return;
-        var source = new PlaylistSource { Name = Path.GetFileNameWithoutExtension(picker.FileName), Type = "M3U", Url = picker.FileName };
+        var source = new PlaylistSource { Name = Path.GetFileNameWithoutExtension(picker.FileName), Type = "M3U", Url = picker.FileName, IsLocalFile = true };
         _sources.Add(source); SaveSources(); SourcesList.SelectedItem = source;
         await LoadSourceAsync(source);
     }
