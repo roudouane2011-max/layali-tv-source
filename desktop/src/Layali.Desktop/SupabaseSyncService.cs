@@ -59,7 +59,7 @@ public sealed class SupabaseSyncService
         var remoteRows = JsonNode.Parse(await rowsResponse.Content.ReadAsStringAsync(ct)) as JsonArray ?? [];
         var profileId = _state.SyncProfileId;
         var remoteSourceStamp = 0L;
-        var merged = localSources.ToDictionary(SourceKey, Clone, StringComparer.Ordinal);
+        var merged = localSources.Where(s => !s.IsLocalFile).ToDictionary(SourceKey, Clone, StringComparer.Ordinal);
         foreach (var row in remoteRows)
         {
             var id = row?["profile_id"]?.GetValue<string>() ?? "";
@@ -82,7 +82,7 @@ public sealed class SupabaseSyncService
                     Type = (node["type"]?.GetValue<int>() ?? 0) == 1 ? "Xtream" : "M3U",
                     Url = node["url"]?.GetValue<string>() ?? "", Host = node["host"]?.GetValue<string>() ?? "",
                     Username = node["user"]?.GetValue<string>() ?? "", Password = node["pass"]?.GetValue<string>() ?? "",
-                    Enabled = node["enabled"]?.GetValue<bool>() ?? true, UpdatedAt = node["updatedAt"]?.GetValue<long>() ?? stamp
+                    Enabled = node["enabled"]?.GetValue<bool>() ?? true, IsLocalFile = false, UpdatedAt = node["updatedAt"]?.GetValue<long>() ?? stamp
                 };
                 if (string.IsNullOrWhiteSpace(remote.PlaylistUrl)) continue;
                 var key = SourceKey(remote);
@@ -143,7 +143,7 @@ public sealed class SupabaseSyncService
     }
 
     private static string SourceKey(PlaylistSource s) => !string.IsNullOrWhiteSpace(s.Id) ? s.Id : $"{s.Type}|{s.Url}|{s.Host}|{s.Username}";
-    private static PlaylistSource Clone(PlaylistSource s) => new() { Id = s.Id, Name = s.Name, Type = s.Type, Url = s.Url, Host = s.Host, Username = s.Username, Password = s.Password, Enabled = s.Enabled, UpdatedAt = s.UpdatedAt };
+    private static PlaylistSource Clone(PlaylistSource s) => new() { Id = s.Id, Name = s.Name, Type = s.Type, Url = s.Url, Host = s.Host, Username = s.Username, Password = s.Password, Enabled = s.Enabled, IsLocalFile = s.IsLocalFile, UpdatedAt = s.UpdatedAt };
     private static byte[] DeriveKey(string account) => Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes("layali-sync:" + account), Encoding.UTF8.GetBytes("layali-sync-v1:" + account), 120_000, HashAlgorithmName.SHA256, 32);
     private static string Encrypt(string account, string plain) => EncryptWithKey(DeriveKey(account), plain, "l1:");
     private static string EncryptWithKey(byte[] key, string plain, string prefix)
