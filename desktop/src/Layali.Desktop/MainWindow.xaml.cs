@@ -12,7 +12,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-
         try
         {
             Core.Initialize();
@@ -32,34 +31,21 @@ public partial class MainWindow : Window
 
     private void PlayButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_libVlc is null || _mediaPlayer is null)
-        {
-            PlaybackStatusText.Text = "The playback engine is unavailable.";
-            return;
-        }
-
+        if (_libVlc is null || _mediaPlayer is null) { PlaybackStatusText.Text = "The playback engine is unavailable."; return; }
         var input = MediaUrlTextBox.Text.Trim();
-        if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            PlaybackStatusText.Text = "Enter a valid HTTP or HTTPS media URL.";
-            return;
-        }
+        if (!Uri.TryCreate(input, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        { PlaybackStatusText.Text = "Enter a valid HTTP or HTTPS media URL."; return; }
 
         try
         {
             _mediaPlayer.Stop();
             _currentMedia?.Dispose();
             _currentMedia = new Media(_libVlc, uri);
+            PlaceholderOverlay.Visibility = Visibility.Collapsed;
             var started = _mediaPlayer.Play(_currentMedia);
-            PlaybackStatusText.Text = started
-                ? "Playback request sent to LibVLC."
-                : "LibVLC did not start playback. Check the stream and network.";
+            PlaybackStatusText.Text = started ? "Playback request sent to LibVLC." : "LibVLC did not start playback. Check the stream and network.";
         }
-        catch (Exception ex)
-        {
-            PlaybackStatusText.Text = $"Playback error: {ex.Message}";
-        }
+        catch (Exception ex) { PlaybackStatusText.Text = $"Playback error: {ex.Message}"; }
     }
 
     private void StopButton_Click(object sender, RoutedEventArgs e)
@@ -67,6 +53,7 @@ public partial class MainWindow : Window
         _mediaPlayer?.Stop();
         _currentMedia?.Dispose();
         _currentMedia = null;
+        PlaceholderOverlay.Visibility = Visibility.Visible;
         PlaybackStatusText.Text = "Playback stopped.";
     }
 
