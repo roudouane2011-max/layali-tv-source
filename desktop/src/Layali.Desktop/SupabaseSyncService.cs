@@ -83,8 +83,19 @@ public sealed class SupabaseSyncService
             foreach (var node in sourceRows)
             {
                 if (node is null) continue;
-                var remote = node.Deserialize<PlaylistSource>(Json);
-                if (remote is null || string.IsNullOrWhiteSpace(remote.PlaylistUrl)) continue;
+                var remote = new PlaylistSource
+                {
+                    Id = node["sid"]?.GetValue<string>() ?? Guid.NewGuid().ToString("N"),
+                    Name = node["name"]?.GetValue<string>() ?? "Synced source",
+                    Type = (node["type"]?.GetValue<int>() ?? 0) == 1 ? "Xtream" : "M3U",
+                    Url = node["url"]?.GetValue<string>() ?? "",
+                    Host = node["host"]?.GetValue<string>() ?? "",
+                    Username = node["user"]?.GetValue<string>() ?? "",
+                    Password = node["pass"]?.GetValue<string>() ?? "",
+                    Enabled = node["enabled"]?.GetValue<bool>() ?? true,
+                    UpdatedAt = node["updatedAt"]?.GetValue<long>() ?? stamp
+                };
+                if (string.IsNullOrWhiteSpace(remote.PlaylistUrl)) continue;
                 var key = SourceKey(remote);
                 if (!merged.TryGetValue(key, out var current) || remote.UpdatedAt > current.UpdatedAt)
                     merged[key] = remote;
@@ -181,9 +192,7 @@ public sealed class SupabaseSyncService
     }
 
     private static string Encrypt(string account, string plain) => EncryptWithKey(DeriveKey(account), plain, "l1:");
-    private static string Decrypt(string account, string cipher) => DecryptWithKey(DeriveKey(account), cipher, "l1:");
-
-    private static string EncryptWithKey(byte[] key, string plain, string prefix)
+        private static string EncryptWithKey(byte[] key, string plain, string prefix)
     {
         var nonce = RandomNumberGenerator.GetBytes(12);
         var data = Encoding.UTF8.GetBytes(plain);
