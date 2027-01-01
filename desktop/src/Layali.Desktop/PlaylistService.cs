@@ -79,7 +79,7 @@ public static class PlaylistService
 
     private static string Attribute(string line, string key)
     {
-        var match = Regex.Match(line, $@"(?:^|\\s){Regex.Escape(key)}=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var match = Regex.Match(line, $@"(?:^|\s){Regex.Escape(key)}=""([^""]*)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         return match.Success ? WebUtility.HtmlDecode(match.Groups[1].Value) : "";
     }
 
