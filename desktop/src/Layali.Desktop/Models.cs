@@ -8,6 +8,7 @@ public sealed class PlaylistSource
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "Playlist";
     public string Type { get; set; } = "M3U";
+    public bool IsLocalFile { get; set; }
     public string Url { get; set; } = "";
     public string Host { get; set; } = "";
     public string Username { get; set; } = "";
@@ -17,6 +18,7 @@ public sealed class PlaylistSource
 
     [JsonIgnore]
     public string SafeLabel => string.IsNullOrWhiteSpace(Name) ? Type : Name;
+    public override string ToString() => SafeLabel;
     [JsonIgnore]
     public string PlaylistUrl => Type == "Xtream"
         ? $"{Host.TrimEnd('/')}/get.php?username={Uri.EscapeDataString(Username)}&password={Uri.EscapeDataString(Password)}&type=m3u_plus&output=ts"
