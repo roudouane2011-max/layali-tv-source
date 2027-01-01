@@ -261,6 +261,9 @@ abstract class PlayerActivityLayer1 extends LayaliActivity {
      *  chosen in player settings for manualServerKey's title only;
      *  null = automatic best. Cleared when the title changes. */
     String manualServerUrl;
+
+    /** Ask-before-switch dialog is up (owner 2027-01-01). */
+    boolean switchAskPending;
     String manualServerKey;
 
     /** Position to keep across a manual server switch (VOD). */

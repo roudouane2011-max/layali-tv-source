@@ -33,6 +33,17 @@ public class StremioPolicyTest {
         String player = read("app/src/main/java/dev/layali/tv/PlayerActivityLayer3.java");
         check("player explains resolve codes", player.contains("R.string.stremio_no_stream")
             && player.contains("R.string.stremio_torrent_only"));
+        // v1.149: torrent direct-only, play stub, ask-before-switch, remembered server
+        String gradle = read("app/build.gradle");
+        check("torrent lib direct only", gradle.contains("directImplementation 'org.libtorrent4j")
+            && !gradle.contains("playImplementation 'org.libtorrent4j")
+            && !gradle.contains("\n    implementation 'org.libtorrent4j"));
+        check("play torrent stub honest", read("app/src/play/java/dev/layali/tv/TorrentEngine.java")
+            .contains("torrent-only"));
+        check("ask before switch", player.contains("player_server_switch_msg")
+            && player.contains("switchToAlternativeAsk"));
+        check("manual server remembered by label", player.contains("trackChoice(c.key(), 77)")
+            && player.contains("saveTrackChoice(cur.key(), 77"));
         System.out.println("StremioPolicyTest "+pass+"/"+(pass+fail));
         if(fail>0) System.exit(1);
     }

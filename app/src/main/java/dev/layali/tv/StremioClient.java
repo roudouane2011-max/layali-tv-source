@@ -23,7 +23,8 @@ import dev.layali.tv.guard.Level;
 
 /**
  * Stremio addon client: manifest -> catalogs -> metas -> streams (plain HTTP REST, no SDK).
- * Only direct http(s) streams are playable here; torrent (infoHash) streams are reported.
+ * Direct http(s) streams play as-is; torrent (infoHash) streams resolve
+ * through TorrentEngine in the direct flavour only (owner 2027-01-01).
  */
 public final class StremioClient {
     private StremioClient() {}
@@ -132,6 +133,9 @@ public final class StremioClient {
             // (measured "no-stream" failures otherwise leave playable channels dead).
             urls = new ArrayList<>();
             boolean torrentOnly = false;
+            String torrentHash = null;
+            int torrentFileIdx = -1;
+            java.util.List<String> torrentTrackers = new java.util.ArrayList<>();
             java.util.LinkedHashSet<String> candTypes = new java.util.LinkedHashSet<>();
             candTypes.add(type);
             candTypes.add("tv");
@@ -167,7 +171,18 @@ public final class StremioClient {
                                     synchronized (STREAM_SUBS) { STREAM_SUBS.put(u, sl); }
                                 }
                             }
-                        } else if (st.has("infoHash")) torrentOnly = true;
+                        } else if (st.has("infoHash")) {
+                            torrentOnly = true;
+                            if (torrentHash == null) {
+                                torrentHash = st.optString("infoHash");
+                                torrentFileIdx = st.optInt("fileIdx", -1);
+                                JSONArray srcs = st.optJSONArray("sources");
+                                if (srcs != null) for (int k = 0; k < srcs.length(); k++) {
+                                    String sv = srcs.optString(k);
+                                    if (sv.startsWith("tracker:")) torrentTrackers.add(sv.substring(8));
+                                }
+                            }
+                        }
                     }
                     if (!found.isEmpty()) {
                         urls = found;
@@ -176,6 +191,12 @@ public final class StremioClient {
                 } catch (Exception ignored) {
                     // type not served by this addon: try the next candidate
                 }
+            }
+            if (urls.isEmpty() && torrentHash != null && !torrentHash.isEmpty()) {
+                // Direct flavour: local torrent engine serves the file over
+                // 127.0.0.1 HTTP. Play stub throws torrent-only (honest).
+                urls = new java.util.ArrayList<>();
+                urls.add(TorrentEngine.resolve(torrentHash, torrentFileIdx, torrentTrackers));
             }
             if (urls.isEmpty()) throw new IOException(torrentOnly ? "torrent-only" : "no-stream");
             synchronized (STREAM_CACHE) { STREAM_CACHE.put(marker, urls); }

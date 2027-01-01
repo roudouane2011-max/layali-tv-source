@@ -210,7 +210,7 @@
     <string name="stremio_stream_only">\u26a0 %1$s answers but has no catalogs: stream-only addon, it adds no content and needs a configured link from its site to return streams</string>
     <string name="stremio_needs_config">\u26a0 %1$s needs configuration: paste the configured manifest link generated on the addon site</string>
     <string name="stremio_no_stream">The addon returned no stream for this title. A configured link may be required.</string>
-    <string name="stremio_torrent_only">The addon returned torrent streams only, which this app does not play.</string>
+    <string name="stremio_torrent_only">The addon returned torrent streams only, which this version does not play.</string>
     <string name="source_stalker_host_hint">Portal URL, e.g. http://server:8000</string>
     <string name="source_stalker_mac_hint">MAC address (XX:XX:XX:XX:XX:XX)</string>
     <string name="preset_dz">Algeria (FTA)</string>
@@ -285,6 +285,10 @@
     <string name="player_alt_used">Playing from: %1$s</string>
     <string name="player_server">Playback server</string>
     <string name="player_server_auto">Auto (best)</string>
+    <string name="player_server_switch_title">Playback server</string>
+    <string name="player_server_switch_msg">This server is not responding. Switch to another server?</string>
+    <string name="player_server_switch_yes">Switch server</string>
+    <string name="player_server_switch_no">Stay</string>
     <string name="sources_reconnect">Reconnect</string>
     <string name="sources_reconnected">Connected</string>
     <string name="sources_still_down">Still unreachable: %1$s</string>

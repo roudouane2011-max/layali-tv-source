@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.148%20(149)-7800CE)
+![Version](https://img.shields.io/badge/version-1.149%20(150)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.148 (149)** in progress (honest Stremio source test: stream-only addons with zero catalogs warn instead of showing connected, configured addon links preserved, Arabic no-stream/torrent-only player messages; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.149 (150)** in progress (torrent playback in the direct flavour only — Play stays clean with no torrent code/library; playback servers: auto-best default, on-demand list, ask before switching on failure, manual choice remembered; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -294,6 +294,10 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
+
+### 2027-01-01 — v1.149 (150): تورنت مباشرة فقط + سيرفرات تشغيل
+- Torrent (infoHash) Stremio streams play in the direct flavour via a local libtorrent engine serving 127.0.0.1 HTTP with Range; Play flavour carries a stub only, no torrent code or native library.
+- Playback servers: auto-best by default, server list on demand in the player, ask before switching on failure, manual choice remembered by source label.
 
 ### 2027-01-01 — v1.148 (149): اختبار Stremio صادق
 

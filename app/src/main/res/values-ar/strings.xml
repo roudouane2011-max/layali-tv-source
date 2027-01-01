@@ -210,7 +210,7 @@
     <string name="stremio_stream_only">\u26a0 %1$s ترد لكن بلا كتالوج: إضافة بث فقط، لا تضيف محتوى وتحتاج رابطًا مُهيّأً من موقعها لتعطي روابط</string>
     <string name="stremio_needs_config">\u26a0 %1$s تحتاج تهيئة: الصق رابط المانيفست المُهيّأ المولّد من موقع الإضافة</string>
     <string name="stremio_no_stream">الإضافة لم ترجع أي بث لهذا العنوان. قد تحتاج رابطًا مُهيّأً.</string>
-    <string name="stremio_torrent_only">الإضافة أرجعت بث تورنت فقط، والتطبيق لا يشغّله.</string>
+    <string name="stremio_torrent_only">الإضافة أرجعت بث تورنت فقط، وهذه النسخة لا تشغّله.</string>
     <string name="source_stalker_host_hint">رابط البوابة، مثال http://server:8000</string>
     <string name="source_stalker_mac_hint">عنوان MAC ‏(XX:XX:XX:XX:XX:XX)</string>
     <string name="preset_dz">الجزائر (مجاني)</string>
@@ -285,6 +285,10 @@
     <string name="player_alt_used">يُشغَّل من: %1$s</string>
     <string name="player_server">سيرفر التشغيل</string>
     <string name="player_server_auto">تلقائي (الأفضل)</string>
+    <string name="player_server_switch_title">سيرفر التشغيل</string>
+    <string name="player_server_switch_msg">هذا السيرفر لا يرد. نبدّل إلى سيرفر آخر؟</string>
+    <string name="player_server_switch_yes">بدّل السيرفر</string>
+    <string name="player_server_switch_no">ابقَ</string>
     <string name="sources_reconnect">إعادة اتصال</string>
     <string name="sources_reconnected">تم الاتصال</string>
     <string name="sources_still_down">ما زال لا يرد: %1$s</string>

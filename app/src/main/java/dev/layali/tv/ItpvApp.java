@@ -13,6 +13,7 @@ public class ItpvApp extends Application {
         // must be initialized by hand or plot translation fails silently
         // (PlotTranslator swallows Throwable). No-op in the play flavour.
         MlKitInit.ensure(this);
+        TorrentEngine.init(this); // direct flavour only; play stub is a no-op
         ExpiryReminder.ensureScheduled(this);
     }
 

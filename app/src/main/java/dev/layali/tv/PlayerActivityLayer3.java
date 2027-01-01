@@ -834,6 +834,9 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                     @Override public void onClick(View v) {
                         manualServerUrl = null;
                         manualServerKey = null;
+                        // Owner 2027-01-01: remember the manual choice;
+                        // picking Auto forgets it.
+                        StoreTracks.saveTrackChoice(cur.key(), 77, "");
                         manualSwitchResumeMs = seekable() && player != null
                                 ? player.getCurrentPosition() : -1;
                         closeOpenPanel();
@@ -860,6 +863,9 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                 @Override public void onClick(View v) {
                     manualServerUrl = copy.url;
                     manualServerKey = cur.key();
+                    // Remember by source label only (no URL/credentials).
+                    StoreTracks.saveTrackChoice(cur.key(), 77,
+                            copy.sourceName == null ? "" : copy.sourceName);
                     manualSwitchResumeMs = seekable() && player != null
                             ? player.getCurrentPosition() : -1;
                     closeOpenPanel();
@@ -883,6 +889,29 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
      */
     void applyPlaybackServerChoice(Channel c) {
         if (c == null || c.url == null || c.url.isEmpty()) return;
+        // Remembered manual server (owner 2027-01-01): restore by label.
+        if (manualServerUrl == null) {
+            try {
+                String remembered = StoreTracks.trackChoice(c.key(), 77);
+                if (!remembered.isEmpty()) {
+                    if (remembered.equals(c.sourceName)) {
+                        manualServerUrl = c.url;
+                        manualServerKey = c.key();
+                    } else {
+                        for (Channel alt : CatalogAlternatives.alternativesFor(c)) {
+                            if (alt != null && remembered.equals(alt.sourceName)
+                                    && alt.url != null && !alt.url.isEmpty()) {
+                                manualServerUrl = alt.url;
+                                manualServerKey = c.key();
+                                break;
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+                Guard.ignored("player", ignored);
+            }
+        }
         boolean manual = manualServerUrl != null
                 && c.key().equals(manualServerKey);
         if (!manual && CatalogHealth.healthStateFor(c.url) < 1) return;
@@ -926,7 +955,51 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
 
     boolean switchToAlternative(boolean differentSourceOnly,
                                 boolean avoidHevc) {
+        return switchToAlternativeAsk(differentSourceOnly, avoidHevc, true);
+    }
+
+    boolean switchToAlternativeAsk(boolean differentSourceOnly,
+                                boolean avoidHevc, boolean ask) {
         if (list == null || pos < 0 || pos >= list.size()) return false;
+        // Owner decision 2027-01-01: ask before switching servers on
+        // failure. Only when a real alternative exists; once per ask,
+        // the confirmed switch itself never re-asks.
+        if (ask && !switchAskPending) {
+            try {
+                Channel cur0 = list.get(pos);
+                boolean hasAlt = false;
+                for (Channel alt : CatalogAlternatives.alternativesFor(cur0)) {
+                    if (alt != null && alt.url != null && !alt.url.isEmpty()
+                            && !alt.url.equals(currentPlayKey())
+                            && !triedUrls.contains(alt.url)) { hasAlt = true; break; }
+                }
+                if (hasAlt) {
+                    switchAskPending = true;
+                    spinner.setVisibility(View.GONE);
+                    new android.app.AlertDialog.Builder(this)
+                            .setTitle(R.string.player_server_switch_title)
+                            .setMessage(R.string.player_server_switch_msg)
+                            .setCancelable(false)
+                            .setPositiveButton(R.string.player_server_switch_yes,
+                                    (d, w) -> {
+                                        switchAskPending = false;
+                                        if (!switchToAlternativeAsk(
+                                                differentSourceOnly, avoidHevc, false)) {
+                                            showSwitchDeclinedError();
+                                        }
+                                    })
+                            .setNegativeButton(R.string.player_server_switch_no,
+                                    (d, w) -> {
+                                        switchAskPending = false;
+                                        showSwitchDeclinedError();
+                                    })
+                            .show();
+                    return true;
+                }
+            } catch (Throwable ignored) {
+                Guard.ignored("player", ignored);
+            }
+        }
         if (!flap.allow(SystemClock.elapsedRealtime())) return false;
         // Rank copies of the same unified channel by MEASURED StreamScore:
         // healthy/unknown first, suspect next, dead last; tried URLs skipped.
@@ -1000,6 +1073,15 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         return false;
     }
 
+
+    /** Viewer declined the server switch (or none was left): honest error. */
+    void showSwitchDeclinedError() {
+        bufferDeadlineAt = 0;
+        spinner.setVisibility(View.GONE);
+        if (errorText != null) errorText.setText(getString(R.string.player_failed));
+        if (errorBox != null) errorBox.setVisibility(View.VISIBLE);
+        if (retryBtn != null) retryBtn.requestFocus();
+    }
 
     void handleStall(final Diagnosis.Cause cause) {
         if (!currentGenMatches()) return; // stale item's stall
