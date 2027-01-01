@@ -73,3 +73,4 @@ LiveCardPolicyTest
 LiveGridPolicyTest
 LiveProbePolicyTest
 SourceCleanupPolicyTest
+StremioPolicyTest

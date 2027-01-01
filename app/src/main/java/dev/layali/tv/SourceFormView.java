@@ -400,6 +400,17 @@ public class SourceFormView extends android.widget.ScrollView {
         if (s.type == Source.STREMIO) {
             JSONObject man = new JSONObject(httpGetLimited(s.stremioBase() + "/manifest.json", 1_000_000));
             int cats = man.optJSONArray("catalogs") == null ? 0 : man.optJSONArray("catalogs").length();
+            JSONObject hints = man.optJSONObject("behaviorHints");
+            boolean cfgReq = hints != null && hints.optBoolean("configurationRequired", false);
+            // A manifest answering is not a working source (MediaFusion measured
+            // 2027-01-01: catalogs [] and empty stream replies). Say so plainly.
+            int v = StremioPolicy.verdict(cats, cfgReq, s.stremioBase());
+            if (v == StremioPolicy.NEEDS_CONFIG) {
+                return getContext().getString(R.string.stremio_needs_config, man.optString("name"));
+            }
+            if (v == StremioPolicy.STREAM_ONLY) {
+                return getContext().getString(R.string.stremio_stream_only, man.optString("name"));
+            }
             return "\u2713 Stremio OK · " + man.optString("name") + " · " + cats + " catalogs";
         }
         if (s.type == Source.STALKER) {

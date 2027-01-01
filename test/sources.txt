@@ -118,3 +118,4 @@ LiveGridPolicy
 
 LiveProbePolicy
 SourceCleanupPolicy
+StremioPolicy

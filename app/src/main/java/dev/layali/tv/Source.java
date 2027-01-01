@@ -33,7 +33,11 @@ public final class Source {
     }
 
     public boolean valid() {
-        if (type == M3U || type == STREMIO || type == FREE) {
+        if (type == STREMIO) {
+            // Configured addon links may arrive as stremio://.../manifest.json.
+            return StremioPolicy.acceptable(url);
+        }
+        if (type == M3U || type == FREE) {
             return isHttp(url);
         }
         if (type == STALKER) {
@@ -52,14 +56,9 @@ public final class Source {
         return h;
     }
 
-    /** Stremio addon base URL (no trailing slash, no manifest.json suffix). */
+    /** Stremio addon base URL; configured config segment preserved (StremioPolicy). */
     public String stremioBase() {
-        String u = url == null ? "" : url.trim();
-        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
-        if (u.toLowerCase(Locale.ROOT).endsWith("/manifest.json")) {
-            u = u.substring(0, u.length() - "/manifest.json".length());
-        }
-        return u;
+        return StremioPolicy.normalizeBase(url);
     }
 
     /** Stalker portal.php endpoint derived from the user-pasted portal URL. */

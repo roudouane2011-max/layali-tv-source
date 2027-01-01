@@ -486,7 +486,15 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                         if (switchToAlternative()) return;
                         bufferDeadlineAt = 0; // error owns the screen now
                         spinner.setVisibility(View.GONE);
-                        if (errorText != null) errorText.setText(getString(R.string.player_failed) + "\n" + fe);
+                        if (errorText != null) {
+                            // Honest words for addon resolve failures, never raw codes.
+                            String why = StremioPolicy.isTorrentOnly(fe)
+                                    ? getString(R.string.stremio_torrent_only)
+                                    : StremioPolicy.isNoStream(fe)
+                                            ? getString(R.string.stremio_no_stream)
+                                            : fe;
+                            errorText.setText(getString(R.string.player_failed) + "\n" + why);
+                        }
                         errorBox.setVisibility(View.VISIBLE);
                         retryBtn.requestFocus();
                     }
