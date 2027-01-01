@@ -41,8 +41,18 @@ public final class ImageLoader {
     private static final int DOWNLOAD_CAP_HIGH = 3 * 1024 * 1024;
     private static final int DOWNLOAD_CAP_LOW = 2 * 1024 * 1024;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    /** Negative cache (v1.150): cacheKey -> unrequestable-until ms.
+     *  404/400 learn for 7 days, 429 pauses the whole host 1 hour. */
     private static final Map<String, Long> FAILED = Collections.synchronizedMap(new HashMap<String, Long>());
-    private static final long FAILED_RETRY_MS = 60_000L;
+    private static final Map<String, Long> HOST_FAILED = Collections.synchronizedMap(new HashMap<String, Long>());
+    private static final ThreadLocal<Integer> LAST_HTTP = new ThreadLocal<>();
+    private static boolean negativeHit(String cacheKey, String url) {
+        long now = System.currentTimeMillis();
+        Long until = FAILED.get(cacheKey);
+        if (until != null && now < until) return true;
+        Long hostUntil = HOST_FAILED.get(ResourceGovernor.imageHost(url));
+        return hostUntil != null && now < hostUntil;
+    }
 
     private static final LruCache<String, Bitmap> CACHE;
     static {
@@ -242,9 +252,7 @@ public final class ImageLoader {
         final String cacheKey = cleanUrl + "#" + bucket(reqW) + "x" + bucket(reqH)
                 + (lowEnd ? "#low" : "");
         if (CACHE.get(cacheKey) != null) return;
-        Long failedAt = FAILED.get(cacheKey);
-        if (failedAt != null
-                && System.currentTimeMillis() - failedAt < FAILED_RETRY_MS) return;
+        if (negativeHit(cacheKey, cleanUrl)) return;
         // Register BEFORE enqueue: duplicate prefetches coalesce, and a
         // visible load for the same key joins this download (promoting it)
         // instead of starting a second one. Empty waiter list = pure
@@ -435,16 +443,13 @@ public final class ImageLoader {
         }
         image.setImageDrawable(null);
         image.setColorFilter(DesignTokens.COLOR_33FFFFFF);
-        Long failedAt = FAILED.get(cacheKey);
         // Backoff covers crests too (priority < 0): a dead crest URL was
         // re-downloaded on every Hero bind. Backdrop stays exempt so the
         // Hero can retry its scene; crest onError draws the shield.
-        if (!backdrop && failedAt != null
-                && System.currentTimeMillis() - failedAt < FAILED_RETRY_MS) {
+        if (!backdrop && negativeHit(cacheKey, cleanUrl)) {
             if (onError != null) onError.run();
             return;
         }
-        if (failedAt != null) FAILED.remove(cacheKey);
 
         synchronized (IN_FLIGHT) {
             List<Waiter> waiters = IN_FLIGHT.get(cacheKey);
@@ -526,8 +531,18 @@ public final class ImageLoader {
         List<Waiter> waiters;
         synchronized (IN_FLIGHT) { waiters = IN_FLIGHT.remove(cacheKey); }
         if (bitmap == null) {
-            if (FAILED.size() > 512) FAILED.clear(); // bounded failure map
-            FAILED.put(cacheKey, System.currentTimeMillis());
+            if (FAILED.size() > 2048) FAILED.clear(); // bounded failure map
+            Integer code = LAST_HTTP.get();
+            int http = code == null ? 0 : code;
+            long until = System.currentTimeMillis()
+                    + ResourceGovernor.imageNegativeTtlMs(http);
+            FAILED.put(cacheKey, until);
+            if (ResourceGovernor.imageHostWide(http)) {
+                String urlPart = cacheKey;
+                int hash = urlPart.lastIndexOf('#');
+                if (hash > 0) urlPart = urlPart.substring(0, hash);
+                HOST_FAILED.put(ResourceGovernor.imageHost(urlPart), until);
+            }
             Guard.count("img.fail");
             final List<Waiter> failed = waiters;
             MAIN.post(() -> {
@@ -812,6 +827,7 @@ public final class ImageLoader {
             connection.setRequestProperty("User-Agent", "LayaliTV/1.1 (Android)");
             connection.setRequestProperty("Accept", "image/webp,image/png,image/jpeg,image/*,*/*;q=0.8");
             int status = connection.getResponseCode();
+            LAST_HTTP.set(status);
             if (status < 200 || status >= 300) {
                 DiagLog.log(appCtxHolder, "host=" + new URL(url).getHost()
                         + " status=" + status);
@@ -836,6 +852,7 @@ public final class ImageLoader {
             }
             return output.toByteArray();
         } catch (Throwable t) {
+            if (t instanceof java.net.UnknownHostException) LAST_HTTP.set(-2);
             DiagLog.log(appCtxHolder, "download failed: "
                     + t.getClass().getSimpleName());
             return null;

@@ -57,6 +57,7 @@ ExpiryPolicyTest
 ZapPolicyTest
 TrailerPolicyTest
 FallbackPolicyTest
+ResourceGovernorTest
 RecoveryPolicyTest
 ChannelPanelPolicyTest
 ProfileLockPolicyTest

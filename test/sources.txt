@@ -39,6 +39,7 @@ SplashMotion
 FreshnessPolicy
 LazyPolicy
 RefreshPolicy
+ResourceGovernor
 FreeCatalog
 SleepPolicy
 FavUndo

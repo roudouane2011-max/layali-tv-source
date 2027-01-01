@@ -971,7 +971,12 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                 for (Channel alt : CatalogAlternatives.alternativesFor(cur0)) {
                     if (alt != null && alt.url != null && !alt.url.isEmpty()
                             && !alt.url.equals(currentPlayKey())
-                            && !triedUrls.contains(alt.url)) { hasAlt = true; break; }
+                            && !triedUrls.contains(alt.url)
+                            // v1.150 lease: a copy from the SAME account
+                            // cannot heal a connection limit.
+                            && !(differentSourceOnly && ResourceGovernor
+                                    .sameAccount(alt.url, currentPlayKey())))
+                        { hasAlt = true; break; }
                 }
                 if (hasAlt) {
                     switchAskPending = true;
@@ -1012,6 +1017,15 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         }
         List<Channel> ordered = FallbackPolicy.order(cands, currentPlayKey(), triedUrls,
                 differentSourceOnly, cur.sourceName, avoidHevc);
+        if (differentSourceOnly) {
+            // v1.150: different SOURCE NAME is not enough — 33 sources
+            // can share one panel account. Same account never retried.
+            List<Channel> diff = new ArrayList<>();
+            for (Channel alt : ordered)
+                if (!ResourceGovernor.sameAccount(alt.url, currentPlayKey()))
+                    diff.add(alt);
+            ordered = diff;
+        }
         if (avoidHevc && !ordered.isEmpty()) {
             // The reused player keeps its track selector: flip the
             // video preference to AVC-first for the new copy too.
@@ -1388,8 +1402,15 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
             // different source; otherwise stop with the honest
             // limit message. Manual retry stays the viewer's choice.
             Guard.count("player.error.limit");
+            // v1.150 circuit breaker per account: 60 s, repeat 5 min.
+            String acct = ResourceGovernor.accountKey(playKey);
+            ResourceGovernor.BREAKER.recordLimit(acct,
+                    SystemClock.elapsedRealtime());
             if (switchToAlternative(true)) return;
-            showStreamError(getString(R.string.err_limit), detail);
+            long waitS = ResourceGovernor.BREAKER.remainingMs(acct,
+                    SystemClock.elapsedRealtime()) / 1000;
+            showStreamError(getString(R.string.err_limit)
+                    + (waitS > 0 ? " (" + waitS + "s)" : ""), detail);
             return;
         }
         // Transient: ladder 1/2/4/8/15s inside the flap budget.

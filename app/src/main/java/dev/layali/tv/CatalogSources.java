@@ -334,7 +334,15 @@ public final class CatalogSources extends Catalog {
                 || (db() != null && CatalogPublish.safeDbCount() > 0);
         List<Source> sources = new ArrayList<>();
         List<Source> deferredDead = new ArrayList<>();
+        // v1.150 single-flight: duplicate entries of the same account
+        // (M3U + derived Xtream, or the same panel added twice) download
+        // ONCE per refresh; the first entry wins, rows keep its label.
+        java.util.Set<String> seenFingerprints = new HashSet<>();
+        int dupSkipped = 0;
         for (Source s : sourcesIn) {
+            String fp = ResourceGovernor.sourceFingerprint(s.url, s.host, s.user);
+            if (!fp.isEmpty() && s.type != Source.FREE
+                    && !seenFingerprints.add(fp)) { dupSkipped++; continue; }
             if (!forceDownload && !attemptedThisSession.add(CatalogHealth.sourceKey(s))) {
                 continue; // one non-manual attempt per source per session
             }
@@ -349,6 +357,8 @@ public final class CatalogSources extends Catalog {
             }
             sources.add(s);
         }
+        if (dupSkipped > 0) Guard.log(Level.INFO, "catalog",
+                "single-flight: skipped " + dupSkipped + " duplicate-account source(s)");
         if (!deferredDead.isEmpty()) {
             Guard.log(Level.INFO, "catalog", "cold open: skipped " + deferredDead.size()
                     + " known-dead source(s) inside backoff; health probe deferred");

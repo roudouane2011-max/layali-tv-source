@@ -365,6 +365,7 @@ public final class SubtitleFetcher {
     public static final int SUB_NONE = 3;
     public static final int SUB_NO_KEYS = 4;
     public static final int SUB_FAILED = 5;
+    public static final int SUB_NO_ARABIC = 6;
 
     /** Visible panel status for the external-subtitle fetch. Pure.
      *  Failure / missing keys used to be completely silent. */
@@ -380,6 +381,10 @@ public final class SubtitleFetcher {
                 return "\u0644\u0645 \u062a\u064f\u0648\u062c\u062f \u062a\u0631\u062c\u0645\u0629\u060c \u0648\u0644\u0627 \u0645\u0641\u0627\u062a\u064a\u062d OpenSubtitles/SubDL \u0644\u0644\u0628\u062d\u062b \u0627\u0644\u062e\u0627\u0631\u062c\u064a (\u0623\u0636\u0641\u0647\u0627 \u0645\u0646 \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a)";
             case SUB_FAILED:
                 return "\u0641\u0634\u0644 \u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u0627\u0644\u062a\u0631\u062c\u0645\u0629 \u0627\u0644\u062e\u0627\u0631\u062c\u064a\u0629";
+            case SUB_NO_ARABIC:
+                return "\u0644\u0627 \u062a\u0631\u062c\u0645\u0629 \u0639\u0631\u0628\u064a\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u0639\u0646\u0648\u0627\u0646\u060c \u0648\u0627\u0644\u0645\u062a\u0627\u062d \u0645\u0648\u0635\u0648\u0644 \u0644\u0644\u0627\u062e\u062a\u064a\u0627\u0631"
+                        + (attachedLangs == null || attachedLangs.isEmpty()
+                                ? "" : ": " + attachedLangs);
             case SUB_NONE:
                 return "\u0644\u0645 \u062a\u064f\u0648\u062c\u062f \u062a\u0631\u062c\u0645\u0629 \u062e\u0627\u0631\u062c\u064a\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u0639\u0646\u0648\u0627\u0646";
             default:

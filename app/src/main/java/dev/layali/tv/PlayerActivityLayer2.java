@@ -684,7 +684,16 @@ abstract class PlayerActivityLayer2 extends PlayerActivityLayer1 {
                     : SubtitleFetcher.SUB_FAILED;
         } else if (!subs.isEmpty()) {
             attachLateSubs(subs, titleKey);
-            subFetchState = SubtitleFetcher.SUB_ATTACHED;
+            // v1.150 broker honesty: files exist but none Arabic is
+            // stated, never silently substituted (owner decision).
+            boolean anyArabic = false;
+            for (SubtitleFetcher.Sub sub : subs)
+                if (sub != null && "ar".equals(
+                        SubtitleFetcher.normLang(sub.lang))) anyArabic = true;
+            subFetchState = ResourceGovernor.subtitleState(true, true, anyArabic)
+                    == ResourceGovernor.SubState.NO_ARABIC
+                    ? SubtitleFetcher.SUB_NO_ARABIC
+                    : SubtitleFetcher.SUB_ATTACHED;
         } else if (attachedSubs != null && !attachedSubs.isEmpty()) {
             subFetchState = SubtitleFetcher.SUB_ATTACHED;
         } else {

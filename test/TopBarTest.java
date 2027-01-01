@@ -160,8 +160,8 @@ public class TopBarTest {
         check("hero no circular arrows, dots+remote kept", !carousel.contains("pagerArrow")
                 && !carousel.contains("arrowBg") && carousel.contains("buildDots")
                 && carousel.contains("dispatchKeyEvent"));
-        check("version 1.149/150", read("version.properties").contains("versionName=1.149")
-                && read("version.properties").contains("versionCode=150"));
+        check("version 1.150/151", read("version.properties").contains("versionName=1.150")
+                && read("version.properties").contains("versionCode=151"));
         System.out.println("TopBarTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);
     }
