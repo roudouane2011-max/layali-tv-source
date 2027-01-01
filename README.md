@@ -11,7 +11,7 @@
 على الهاتف، بنفس الحزمة.
 
 [![CI](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml/badge.svg)](https://github.com/roudouane2011-max/layali-tv-source/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.154%20(155)-7800CE)
+![Version](https://img.shields.io/badge/version-1.155%20(156)-7800CE)
 ![minSdk](https://img.shields.io/badge/minSdk-24-3DDC84?logo=android&logoColor=white)
 ![targetSdk](https://img.shields.io/badge/targetSdk-34-3DDC84?logo=android&logoColor=white)
 ![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -35,7 +35,7 @@
 > for Android TV and phones — one APK, a cinematic remote-first TV UI and a
 > touch-first phone UI over a single shared core. It ships with **no
 > content**: users bring their own M3U / Xtream / Stalker / Stremio sources.
-> Current build: **v1.154 (155)** in progress (field repair: external SRT subtitles parsed to Media3 cues instead of killing playback, all enabled Xtream sources merged in Movies/Series with per-copy source identity, M3U DB rows join browse, beIN shelves count category-less channels, sync calm during playback; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
+> Current build: **v1.155 (156)** in progress (thin client /v1: when signed in and the owner's home catalogue server answers capabilities thin:true, the TV loads package/browse/search pages from PostgreSQL instead of downloading/parsing every playlist locally; lists carry no provider URLs, /v1/play resolves inside the player, 456 refusals report centrally; any failure falls back to the local catalogue unchanged; torrent direct flavour only, Play clean; no Google upload until all errors end); minSdk 24, Java 17, Media3/ExoPlayer,
 > local SQLite catalogue with paged reads, fail-closed test gate in CI.
 
 ---
@@ -294,6 +294,9 @@ tools/run-tests.sh                        # Linux/macOS/CI — بلا Android SD
 
 > كل تعديل يُسجَّل هنا فور إجرائه. الحالة: **في هذا الباتش** = موجود في الكود الآن.
 > تُحدَّث الحالة بعد البناء والتحقق على جهاز المالك.
+
+### 2027-01-01 — v1.155 (156): ربط التلفاز بالعقد الرفيع /v1
+- `ThinClient` probes `/v1/capabilities` (home LAN first, Tailscale second, Supabase Bearer); thin:true loads package hero/rows + first browse page per kind as the resident set and skips local playlist download/parse entirely. Browse category/search and Live beIN shelves fetch server pages and union them in. Thin records carry `thin://<workId>` only — no provider URL in any list; the player resolves via `/v1/play`, strict alternatives via `/v1/item`, and provider refusals (456) post to `/v1/play/report` for a central cooldown. Server failure = local catalogue path unchanged.
 
 ### 2027-01-01 — v1.154 (155): إصلاح ميداني — ترجمة تقتل الفيلم + سيرفرات اثنين + رفوف beIN
 - External subtitles are parsed into Media3 cues (`ProgressiveMediaSource` + `SubtitleExtractor`) instead of raw SRT fed to the text renderer (field: 25 playback errors, film looped every few seconds); a subtitle fault is now a text-track layer only, never a server switch.

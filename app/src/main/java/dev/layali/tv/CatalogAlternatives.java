@@ -49,6 +49,13 @@ public final class CatalogAlternatives extends Catalog {
      *  Falls back to a small indexed DB query when the key is not in the in-memory map. */
     static public List<Channel> alternativesFor(Channel c) {
         if (c == null) return Collections.emptyList();
+        // Thin: strict same-work alternatives come from the server
+        // (/v1/item), prefetched async; never local name matching.
+        if (!c.thinId.isEmpty()) {
+            ThinClient.prefetchAlternatives(c);
+            java.util.List<Channel> thin = ThinClient.alternatives(c);
+            return thin.isEmpty() ? java.util.Collections.singletonList(c) : thin;
+        }
         String k = unifiedKey(c);
         // v1.151: resident map alone hid copies (owner: only 2 servers
         // shown of 31 connected). Always merge the full DB rows.

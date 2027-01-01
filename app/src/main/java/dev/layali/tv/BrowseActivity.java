@@ -149,7 +149,11 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         showInstantFirstPage();
         String presetQuery = getIntent().getStringExtra("query");
         if (presetQuery != null && !presetQuery.isEmpty() && search != null) search.setText(presetQuery);
-        if (("movies".equals(mode) || "series".equals(mode)) && XtreamCatalog.hasXtreamSource()) {
+        if (ThinClient.active()) {
+            // Thin: server pages, no Xtream catalogue download.
+            ThinClient.fetchBrowse("movies".equals(mode) ? "movie" : "series",
+                    curGroup, null, () -> h.post(() -> scheduleFilter(true)));
+        } else if (("movies".equals(mode) || "series".equals(mode)) && XtreamCatalog.hasXtreamSource()) {
             xtreamMode = true;
             loadXtreamForMode();
         }
@@ -1024,6 +1028,8 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
                             ? View.VISIBLE : View.GONE);
                 cancelDelayed(filterTask);
                 postDelayed(filterTask, 220);
+                if (ThinClient.active()) ThinClient.fetchSearch(ed.toString(),
+                        () -> h.post(() -> scheduleFilter(false)));
             }
         });
 
@@ -1692,7 +1698,10 @@ public class BrowseActivity extends LayaliActivity implements Catalog.Listener {
         tv.setTextSize(13);
         final String g = group;
         tv.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { cancelPendingFocus(); curGroup = g; refreshChips(); gridEntryPos = 0; lastGridPos = 0; pendingGridFocus = true; applyFilter(); }
+            @Override public void onClick(View v) { cancelPendingFocus(); curGroup = g; refreshChips(); gridEntryPos = 0; lastGridPos = 0; pendingGridFocus = true; applyFilter();
+                if (ThinClient.active()) ThinClient.fetchBrowse(
+                        "movies".equals(mode) ? "movie" : "series", g, null,
+                        () -> h.post(() -> scheduleFilter(true))); }
         }); // choosing a category lands focus in the grid (owner complaint)
         tv.setOnKeyListener((v, keyCode, e) -> {
             if (e.getAction() == android.view.KeyEvent.ACTION_DOWN

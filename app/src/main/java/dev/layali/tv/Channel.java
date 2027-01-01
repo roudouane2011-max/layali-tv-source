@@ -13,6 +13,8 @@ public final class Channel {
     public final String sourceName;
     /** Provider rating (Xtream VOD/series), "" when unknown. */
     public final String rating;
+    /** Thin-client work id (server /v1), "" for local records. */
+    public final String thinId;
 
     /** Cached content classification (live/movie/series), -1 until first use. */
     private int kindCache = -1;
@@ -49,6 +51,13 @@ public final class Channel {
     public Channel(String name, String url, String group, String logo,
                    String ua, String referrer, String cookie, String epgId, String sourceName,
                    String rating) {
+        this(name, url, group, logo, ua, referrer, cookie, epgId, sourceName, rating, "");
+    }
+
+    public Channel(String name, String url, String group, String logo,
+                   String ua, String referrer, String cookie, String epgId, String sourceName,
+                   String rating, String thinId) {
+        this.thinId = thinId == null ? "" : thinId;
         this.name = name == null ? "" : name;
         this.url = url;
         this.group = group == null ? "" : group;
@@ -64,7 +73,8 @@ public final class Channel {
 
     /** Copy of this channel tagged with its origin source (for unified alternatives). */
     public Channel withSource(String source) {
-        Channel copy = new Channel(name, url, group, logo, ua, referrer, cookie, epgId, source, rating);
+        Channel copy = new Channel(name, url, group, logo, ua, referrer, cookie, epgId, source, rating, thinId);
+        copy.kindCache = kindCache;
         copy.cleanTitleCache = cleanTitleCache; // same name, same clean title
         copy.normalizedNameCache = normalizedNameCache; // same name, same search form
         return copy;
@@ -106,6 +116,9 @@ public final class Channel {
         }
         return v;
     }
+
+    /** Thin records arrive classified by the server; never re-infer. */
+    public void presetKind(int kind) { kindCache = kind; }
 
     /** Live vs movie vs series, inferred once from group/URL tokens (cheap for large catalogues). */
     public int kind() {

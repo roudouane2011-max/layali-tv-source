@@ -427,7 +427,8 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
             trackSelector.setParameters(b.build());
         }
         String marker = forcedUrl != null ? forcedUrl : (ch.url == null ? "" : ch.url);
-        if (marker.startsWith("stalker://") || marker.startsWith("stremio://")) {
+        if (marker.startsWith("thin://")
+                || marker.startsWith("stalker://") || marker.startsWith("stremio://")) {
             stopOldSource(); // nothing plays under the resolve spinner
             spinner.setVisibility(View.VISIBLE);
             // Overall deadline covers resolve + buffering: a hung
@@ -442,14 +443,19 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
                     // Resolve through the record's ORIGIN source (its label), not the
                     // active source — a stremio:// rep from a non-active addon must
                     // fetch its manifest from that addon, otherwise HTTP 404.
-                    Source s = CatalogHealth.sourceByLabel(ch.sourceName);
+                    Source s = marker.startsWith("thin://") ? null
+                            : CatalogHealth.sourceByLabel(ch.sourceName);
                     boolean wantStalker = marker.startsWith("stalker://");
-                    if (s == null || (wantStalker && s.type != Source.STALKER)
-                            || (!wantStalker && s.type != Source.STREMIO)) {
-                        s = StoreSources.loadSource();
+                    if (!marker.startsWith("thin://")) {
+                        if (s == null || (wantStalker && s.type != Source.STALKER)
+                                || (!wantStalker && s.type != Source.STREMIO)) {
+                            s = StoreSources.loadSource();
+                        }
+                        if (s == null) throw new java.io.IOException("no-source");
                     }
-                    if (s == null) throw new java.io.IOException("no-source");
-                    resolved = marker.startsWith("stalker://")
+                    resolved = marker.startsWith("thin://")
+                            ? ThinClient.resolvePlay(marker)
+                            : marker.startsWith("stalker://")
                             ? StalkerClient.resolveStream(s, marker.substring("stalker://".length()))
                             : StremioClient.resolveStreamUrl(s, marker);
                 } catch (Exception e) {
@@ -1360,6 +1366,10 @@ abstract class PlayerActivityLayer3 extends PlayerActivityLayer2 {
         }
         StreamErrors.Kind kind = StreamErrors.classify(httpCode, detail);
         Guard.log(Level.ERROR, "player", "playback failed: " + detail + " kind=" + kind);
+        // Thin: report provider refusal so the 456 cooldown is
+        // central across TV/phone/PC (contract /v1/play/report).
+        if (httpCode > 0 && list != null && pos >= 0 && pos < list.size())
+            ThinClient.reportRefusal(list.get(pos).url, httpCode);
         boolean channelUaPinned = list != null && pos >= 0
                 && pos < list.size() && !list.get(pos).ua.isEmpty();
         // Recoverable-in-place failures are not measured as a dead

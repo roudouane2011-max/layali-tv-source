@@ -217,6 +217,8 @@ public class SearchActivity extends LayaliActivity implements Catalog.Listener {
                 // 250ms debounce and not after the slowest stage.
                 showSearching();
                 postDelayed(searchTask, 250);
+                if (ThinClient.active()) ThinClient.fetchSearch(ed.toString(),
+                        () -> runOnUiThread(() -> runSearch(ed.toString().trim())));
             }
         });
         search.setOnEditorActionListener((v, actionId, ev) -> {

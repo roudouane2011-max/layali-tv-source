@@ -26,7 +26,7 @@ public class GlassTest {
         check("chip down enters grid", browse.contains("Down enters grid"));
         check("detail compact buttons", detail.contains("tv ? 190") && !detail.contains("actions.addView(play, new LinearLayout.LayoutParams(0, WRAP, 1f))"));
         check("gold only current, focus white", theme.contains("current ? ACCENT : TEXT") && theme.contains("current ? GOLD : TEXT") && !theme.contains("icon.setColorFilter(ACCENT); // gold"));
-        check("version 1.154/155", read("version.properties").contains("versionName=1.154"));
+        check("version 1.155/156", read("version.properties").contains("versionName=1.155"));
         check("fav section gold moves", browse.contains("TAB_FAV"));
         System.out.println("GlassTest: "+pass+" passed, "+fail+" failed");
         if(fail>0) System.exit(1);

@@ -53,6 +53,16 @@ public final class CatalogSources extends Catalog {
         if (enabled.isEmpty()) return;
         CatalogPublish.publish(State.LOADING, "");
         io.execute(() -> {
+            // Thin client first (owner decision 2027-01-01): server
+            // carries the index; no local playlist download/parse at
+            // all when capabilities say thin. Any failure falls
+            // through to the local path below, unchanged.
+            java.util.List<Channel> thinResident = ThinClient.bootResident();
+            if (thinResident != null) {
+                alternatives = Collections.emptyMap();
+                CatalogPublish.publishChannels(thinResident, "");
+                return;
+            }
             // Instant start from the ready on-disk snapshot. Inside the 6h
             // freshness window that is ALL that happens: zero network, zero
             // playlist parse, zero merge, zero DB rewrite (fast-load policy).
@@ -154,7 +164,16 @@ public final class CatalogSources extends Catalog {
             return;
         }
         CatalogPublish.publish(State.LOADING, "");
-        io.execute(() -> loadAllEnabled(enabled, true, Collections.<String>emptySet()));
+        io.execute(() -> {
+            if (ThinClient.active()) {
+                java.util.List<Channel> thinResident = ThinClient.bootResident();
+                if (thinResident != null) {
+                    CatalogPublish.publishChannels(thinResident, "");
+                    return;
+                }
+            }
+            loadAllEnabled(enabled, true, Collections.<String>emptySet());
+        });
     }
 
 

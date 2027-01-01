@@ -110,6 +110,15 @@ public class LiveActivity extends LayaliActivity implements Catalog.Listener {
         if (shown.isEmpty()) stateView.showLoading(getString(R.string.state_loading));
         String presetQuery = getIntent().getStringExtra("query");
         if (presetQuery != null && !presetQuery.isEmpty() && search != null) search.setText(presetQuery);
+        if (ThinClient.active()) {
+            // Thin: live page + beIN shelves from the server.
+            Runnable again = () -> runOnUiThread(() -> {
+                lastChipsAll = null; buildChips(); applyFilter();
+            });
+            ThinClient.fetchBrowse("live", null, null, again);
+            for (String shelf : new String[]{"sports4k", "sportshd", "sportssd", "entertainment"})
+                ThinClient.fetchBrowse("live", null, shelf, again);
+        }
         if (Catalog.get().state() != Catalog.State.READY && !hasLocalLive()) {
             // onStart's setListener re-delivers the state; this only
             // avoids a blank first frame before that.

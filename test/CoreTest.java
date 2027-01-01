@@ -178,6 +178,18 @@ public class CoreTest {
         Source cs = new Source();
         check("source content defaults", cs.showLive && cs.showMovies && cs.showSeries && !cs.allowAdult);
 
+        // thin client record: server-classified kind, opaque id, no provider url
+        Channel thin = new Channel("Film (2026)", "thin://w_abc", "Movies", "",
+                "", "", "", "", "Xtream: Main", "", "w_abc");
+        thin.presetKind(Channel.KIND_MOVIE);
+        check("thin id kept", "w_abc".equals(thin.thinId));
+        check("thin kind preset", thin.kind() == Channel.KIND_MOVIE);
+        check("thin withSource keeps id+kind",
+                "w_abc".equals(thin.withSource("X").thinId)
+                        && thin.withSource("X").kind() == Channel.KIND_MOVIE);
+        check("local record has no thin id",
+                new Channel("BBC", "http://h/1.ts", "News", "").thinId.isEmpty());
+
         System.out.println("RESULT: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
