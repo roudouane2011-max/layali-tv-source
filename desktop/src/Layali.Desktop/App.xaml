@@ -1,0 +1,25 @@
+<Application x:Class="Layali.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <Color x:Key="LayaliBackground">#090A0D</Color>
+        <Color x:Key="LayaliSurface">#12151B</Color>
+        <Color x:Key="LayaliGold">#D6B15E</Color>
+        <Color x:Key="LayaliText">#F4F1E9</Color>
+        <Color x:Key="LayaliMuted">#969BA5</Color>
+        <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource LayaliBackground}" />
+        <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource LayaliSurface}" />
+        <SolidColorBrush x:Key="GoldBrush" Color="{StaticResource LayaliGold}" />
+        <SolidColorBrush x:Key="TextBrush" Color="{StaticResource LayaliText}" />
+        <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource LayaliMuted}" />
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource LayaliText}" />
+            <Setter Property="Background" Value="#242832" />
+            <Setter Property="BorderBrush" Value="#3A3F49" />
+            <Setter Property="Padding" Value="16,10" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+    </Application.Resources>
+</Application>

@@ -1,0 +1,109 @@
+<Window x:Class="Layali.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+        Title="LAYALI TV Desktop"
+        Width="1440" Height="900" MinWidth="1100" MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BackgroundBrush}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="Almarai, Segoe UI">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="76" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="72" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#0D0F14" BorderBrush="#242832" BorderThickness="0,0,0,1">
+            <DockPanel Margin="30,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="38" Height="38" CornerRadius="12" Background="#252116" BorderBrush="{StaticResource GoldBrush}" BorderThickness="1">
+                        <TextBlock Text="L" Foreground="{StaticResource GoldBrush}" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="LAYALI TV" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="DESKTOP  •  CINEMATIC EDITION" FontSize="9" CharacterSpacing="180" Foreground="{StaticResource GoldBrush}" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Right" Text="PHASE 0.5  /  PLAYER PROTOTYPE" Foreground="{StaticResource MutedBrush}" FontSize="10" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="28,24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="{StaticResource SurfaceBrush}" CornerRadius="18" Padding="18">
+                <StackPanel>
+                    <TextBlock Text="WORKSPACE" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="4,5,0,18"/>
+                    <Border Background="#282318" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                        <TextBlock Text="◉   Player Lab" Foreground="{StaticResource GoldBrush}" FontWeight="SemiBold"/>
+                    </Border>
+                    <TextBlock Text="▤   Live TV" Foreground="{StaticResource MutedBrush}" Margin="12,12"/>
+                    <TextBlock Text="▣   Movies" Foreground="{StaticResource MutedBrush}" Margin="12,12"/>
+                    <TextBlock Text="▧   Series" Foreground="{StaticResource MutedBrush}" Margin="12,12"/>
+                    <TextBlock Text="⚙   Settings" Foreground="{StaticResource MutedBrush}" Margin="12,12"/>
+                    <Separator Margin="0,22" Background="#30343D"/>
+                    <TextBlock Text="ENGINE STATUS" Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="4,0,0,10"/>
+                    <TextBlock x:Name="EngineStatusText" Text="Initializing…" Foreground="{StaticResource GoldBrush}" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Text="No account or playlist is configured in this prototype." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Background="{StaticResource SurfaceBrush}" CornerRadius="18" Padding="18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="4,0,4,14">
+                        <StackPanel>
+                            <TextBlock Text="Playback laboratory" FontSize="21" FontWeight="SemiBold"/>
+                            <TextBlock Text="Validate native video rendering before building the full desktop experience." Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <Border DockPanel.Dock="Right" BorderBrush="#5B4A27" BorderThickness="1" CornerRadius="20" Padding="10,5" VerticalAlignment="Center">
+                            <TextBlock Text="BLACK  /  GOLD" Foreground="{StaticResource GoldBrush}" FontSize="9"/>
+                        </Border>
+                    </DockPanel>
+
+                    <Border Grid.Row="1" Background="#030405" CornerRadius="12" BorderBrush="#34302A" BorderThickness="1" ClipToBounds="True">
+                        <Grid>
+                            <vlc:VideoView x:Name="VideoSurface" />
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock Text="LAYALI" Foreground="#CBB477" FontSize="34" FontWeight="Light" HorizontalAlignment="Center"/>
+                                <TextBlock Text="PLAYER PROTOTYPE" Foreground="#777B84" FontSize="10" CharacterSpacing="220" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="2" Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="MediaUrlTextBox" Height="42" VerticalContentAlignment="Center" Padding="12,0"
+                                 Background="#0A0C10" Foreground="{StaticResource TextBrush}" BorderBrush="#383D47"
+                                 CaretBrush="{StaticResource GoldBrush}" FontSize="12"
+                                 ToolTip="Enter a media URL you are authorized to access."/>
+                        <Button Grid.Column="1" Content="PLAY STREAM" Margin="10,0,0,0" Background="#8D7137"
+                                BorderBrush="#D6B15E" Click="PlayButton_Click" />
+                        <Button Grid.Column="2" Content="STOP" Margin="8,0,0,0" Click="StopButton_Click" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Background="#0D0F14" BorderBrush="#242832" BorderThickness="0,1,0,0">
+            <DockPanel Margin="30,0">
+                <TextBlock Text="LAYALI TV  •  WINDOWS DESKTOP" Foreground="{StaticResource MutedBrush}" FontSize="10" VerticalAlignment="Center"/>
+                <TextBlock x:Name="PlaybackStatusText" DockPanel.Dock="Right" Text="Ready — provide an authorized HTTP(S) stream URL" Foreground="{StaticResource MutedBrush}" FontSize="10" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
