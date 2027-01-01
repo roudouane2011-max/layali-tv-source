@@ -58,6 +58,7 @@ public sealed class SupabaseSyncService
         if (!rowsResponse.IsSuccessStatusCode) throw new InvalidOperationException($"Sync download failed ({(int)rowsResponse.StatusCode}).");
         var remoteRows = JsonNode.Parse(await rowsResponse.Content.ReadAsStringAsync(ct)) as JsonArray ?? [];
         var profileId = _state.SyncProfileId;
+        JsonObject? remotePayloadTemplate = null;
         var remoteSourceStamp = 0L;
         var remoteWipedAt = 0L;
         var unsupportedRemote = new Dictionary<string, JsonNode>(StringComparer.Ordinal);
@@ -68,6 +69,8 @@ public sealed class SupabaseSyncService
             var id = row?["profile_id"]?.GetValue<string>() ?? "";
             var stamp = row?["updated_at"]?.GetValue<long>() ?? 0;
             if (string.IsNullOrWhiteSpace(profileId)) profileId = id;
+            if (!string.IsNullOrWhiteSpace(id) && id == profileId && row?["payload"] is JsonObject profilePayload)
+                remotePayloadTemplate = (JsonObject)profilePayload.DeepClone();
             var encrypted = row?["payload"]?["sources_enc_blob"]?.GetValue<string>() ?? "";
             if (string.IsNullOrWhiteSpace(encrypted)) continue;
             var plain = Decrypt(_state.SupabaseUserId!, encrypted);
@@ -139,12 +142,16 @@ public sealed class SupabaseSyncService
             ["sources"] = sourceArray, ["tombstones"] = tombArray, ["wipedAt"] = remoteWipedAt
         };
         var encryptedSources = Encrypt(_state.SupabaseUserId!, sourceRootOut.ToJsonString());
-        var payloadOut = new
+        var payloadOut = remotePayloadTemplate ?? new JsonObject
         {
-            name = "Windows", color = 0, kids = false, fav_stamps = new { }, fav_tombs = new { },
-            sources_enc_blob = encryptedSources, history_enc_blob = Encrypt(_state.SupabaseUserId!, "{\"entries\":[],\"tombs\":{}}"),
-            applang = -1, applang_at = 0, v = 3, prof_tombs = new { }, settings = new { }
+            ["name"] = "Default", ["color"] = 0, ["kids"] = false,
+            ["fav_stamps"] = new JsonObject(), ["fav_tombs"] = new JsonObject(),
+            ["applang"] = -1, ["applang_at"] = 0, ["v"] = 3,
+            ["prof_tombs"] = new JsonObject(), ["settings"] = new JsonObject()
         };
+        // Keep the selected Android profile's favourites, history, settings and metadata intact.
+        // This Windows phase owns only the encrypted source-list field.
+        payloadOut["sources_enc_blob"] = encryptedSources;
         var body = new[] { new { user_id = _state.SupabaseUserId, profile_id = profileId, updated_at = now, device_id = _state.DeviceId, payload = payloadOut } };
         using var push = await SendAsync(HttpMethod.Post, "/rest/v1/layali_sync_records?on_conflict=user_id%2Cprofile_id", body, _state.SupabaseAccessToken, ct, "resolution=merge-duplicates,return=minimal");
         if (!push.IsSuccessStatusCode) throw new InvalidOperationException($"Sync upload failed ({(int)push.StatusCode}): {await push.Content.ReadAsStringAsync(ct)}");
