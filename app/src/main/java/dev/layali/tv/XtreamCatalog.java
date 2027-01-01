@@ -727,7 +727,6 @@ public final class XtreamCatalog {
                 Guard.log(Level.INFO, "xtream", "vod loaded: " + vod.size()
                         + " movies from " + srcs.size() + " sources, "
                         + vodCats.size() + " categories");
-                }
             } catch (Throwable t) {
                 Guard.log(Level.WARN, "xtream", "vod load failed: " + t.getClass().getSimpleName());
             } finally {
@@ -844,7 +843,6 @@ public final class XtreamCatalog {
                 Guard.log(Level.INFO, "xtream", "series loaded: " + series.size()
                         + " shows from " + srcs.size() + " sources, "
                         + seriesCats.size() + " categories");
-                }
             } catch (Throwable t) {
                 Guard.log(Level.WARN, "xtream", "series load failed: " + t.getClass().getSimpleName());
             } finally {
